@@ -69,6 +69,14 @@ export async function getRoute(
   };
 }
 
+/** The streets from one place to another as [lng, lat] points, thinned out for drawing. */
+export async function getWay(from: [number, number], to: [number, number]): Promise<[number, number][]> {
+  const data = await osrmFetch(
+    `${config.osrm.url}/route/v1/driving/${from.join()};${to.join()}?overview=simplified&geometries=geojson`,
+  );
+  return data.routes?.[0]?.geometry.coordinates ?? [];
+}
+
 /**
  * Check if the OSRM service is reachable.
  */

@@ -1,22 +1,33 @@
-import { FastifyInstance } from 'fastify';
-import rateLimit from '@fastify/rate-limit';
-import { getPublicTracking } from './service.js';
+import type { FastifyInstance, FastifyRequest } from 'fastify';
+import { z } from 'zod';
+import { trackingThanksSchema, trackingWishSchema } from '@homer-io/shared';
+import { getPublicTracking, saveThanks, saveWish } from './service.js';
 
+const orderIdOf = (request: FastifyRequest) => z.object({ orderId: z.string().uuid() }).parse(request.params).orderId;
+
+/**
+ * Counted per link and address, not per address alone: a family on one wifi, or
+ * a whole town behind one phone company's address, watches without a "too many".
+ */
+const perLink = (max: number) => ({
+  config: {
+    rateLimit: {
+      max,
+      timeWindow: '1 minute',
+      keyGenerator: (request: FastifyRequest) => `${request.ip}:${request.url.split('?')[0]}`,
+    },
+  },
+});
+
+/** The page a customer opens from a text message. Whoever has the link is not signed in. */
 export async function publicRoutes(app: FastifyInstance) {
-  // Tighter rate limit for public tracking — 30 requests/min per IP
-  await app.register(rateLimit, { max: 30, timeWindow: '1 minute' });
+  app.addHook('onSend', async (_request, reply) => { reply.header('Cache-Control', 'no-store'); });
 
-  // GET /api/public/track/:orderId — public tracking, no auth
-  app.get('/track/:orderId', async (request, reply) => {
-    const { orderId } = request.params as { orderId: string };
+  app.get('/track/:orderId', perLink(120), async (request) => getPublicTracking(orderIdOf(request)));
 
-    // Basic UUID format validation
-    const uuidRegex = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-    if (!uuidRegex.test(orderId)) {
-      return reply.badRequest('Invalid order ID format');
-    }
+  app.post('/track/:orderId/wish', { ...perLink(10), bodyLimit: 4096 }, async (request) =>
+    saveWish(orderIdOf(request), trackingWishSchema.parse(request.body)));
 
-    const tracking = await getPublicTracking(orderId);
-    return tracking;
-  });
+  app.post('/track/:orderId/thanks', { ...perLink(5), bodyLimit: 4096 }, async (request) =>
+    saveThanks(orderIdOf(request), trackingThanksSchema.parse(request.body).text));
 }

@@ -6,6 +6,7 @@ export const brandingSchema = z.object({
   logoUrl: z.string().optional(),
   primaryColor: z.string().regex(/^#[0-9a-fA-F]{6}$/).optional(),
   companyName: z.string().max(255).optional(),
+  phone: z.string().max(20).optional(),
 });
 export type Branding = z.infer<typeof brandingSchema>;
 

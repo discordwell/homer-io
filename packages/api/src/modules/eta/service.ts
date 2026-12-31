@@ -42,6 +42,7 @@ export async function calculateRouteETAs(
       sequence: o.stopSequence ?? 0,
       lat: Number(o.deliveryLat),
       lng: Number(o.deliveryLng),
+      serviceDurationMinutes: o.serviceDurationMinutes ?? undefined,
     }));
 
   // Full fallback chain: Google (cached) → OSRM → haversine
@@ -90,6 +91,7 @@ export async function recalculateFromDriverPosition(
       sequence: o.stopSequence ?? 0,
       lat: Number(o.deliveryLat),
       lng: Number(o.deliveryLng),
+      serviceDurationMinutes: o.serviceDurationMinutes ?? undefined,
     }));
 
   // OSRM only — fast, no API cost, suitable for high-frequency calls
@@ -158,6 +160,7 @@ async function loadRouteContext(routeId: string, tenantId: string) {
       stopSequence: orders.stopSequence,
       deliveryLat: orders.deliveryLat,
       deliveryLng: orders.deliveryLng,
+      serviceDurationMinutes: orders.serviceDurationMinutes,
     })
     .from(orders)
     .where(
