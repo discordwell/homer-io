@@ -8,6 +8,7 @@ import { apiKeys } from '../lib/db/schema/api-keys.js';
 import { users } from '../lib/db/schema/users.js';
 import { cacheGet, cacheSet } from '../lib/cache.js';
 import { logger } from '../lib/logger.js';
+import { visit } from '../lib/presence.js';
 
 export interface JwtPayload {
   id: string;
@@ -66,6 +67,7 @@ export async function authenticate(request: FastifyRequest, reply: FastifyReply)
       .catch((err: unknown) =>
         logger.warn({ err, keyId: key.id, tenantId: key.tenantId }, '[auth] Failed to update API key lastUsedAt'),
       );
+    await visit(key.tenantId);
     return;
   }
 
@@ -75,6 +77,7 @@ export async function authenticate(request: FastifyRequest, reply: FastifyReply)
   } catch {
     return reply.unauthorized('Invalid or expired token');
   }
+  await visit(request.user.tenantId);
 }
 
 export function requireRole(minRole: Role) {

@@ -50,6 +50,7 @@ import { pharmacyRoutes } from './modules/pharmacy/routes.js';
 import { restaurantRoutes } from './modules/restaurant/routes.js';
 import { groceryRoutes } from './modules/grocery/routes.js';
 import { furnitureRoutes } from './modules/furniture/routes.js';
+import { startDemoSimulator, stopDemoSimulator } from './modules/demo/simulator.js';
 
 const app = Fastify({
   // Restrict proxy trust to prevent X-Forwarded-* spoofing
@@ -196,6 +197,7 @@ const signals = ['SIGINT', 'SIGTERM'];
 for (const signal of signals) {
   process.on(signal, async () => {
     app.log.info(`Received ${signal}, shutting down...`);
+    stopDemoSimulator();
     await app.close();
     process.exit(0);
   });
@@ -207,6 +209,7 @@ try {
   initSocketIO(app.server);
   app.log.info(`HOMER.io API running at http://${config.host}:${config.port}`);
   app.log.info('Socket.IO attached to HTTP server on /fleet namespace');
+  startDemoSimulator();
   // Kick off telematics poll scheduler (no-op on non-leader instances via PG advisory lock).
   startTelematicsPollScheduler().catch((err) => app.log.warn({ err }, 'telematics scheduler failed to start'));
 } catch (err) {

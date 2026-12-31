@@ -6,6 +6,7 @@ import { drivers } from '../../lib/db/schema/drivers.js';
 import { proofOfDelivery } from '../../lib/db/schema/proof-of-delivery.js';
 import { activityLog } from '../../lib/db/schema/activity-log.js';
 import { NotFoundError } from '../../lib/errors.js';
+import { visit } from '../../lib/presence.js';
 
 export async function getPublicTracking(orderId: string) {
   // Find order by ID — no tenantId filter (public endpoint)
@@ -16,6 +17,7 @@ export async function getPublicTracking(orderId: string) {
     .limit(1);
 
   if (!order) throw new NotFoundError('Order not found');
+  void visit(order.tenantId);
 
   // Extract first name only for privacy
   const firstName = order.recipientName.split(' ')[0];
