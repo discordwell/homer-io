@@ -1,5 +1,6 @@
 /**
- * One color per van, the same on the map, in the plan lanes and on the badges.
+ * One color per driver, kept in the database with the driver (`drivers.color`):
+ * the same on the board, on Today, on every map and on the driver's phone.
  * `line` is drawn on the basemap, `ink` is the text on a fill of that color.
  */
 export interface VanColor {
@@ -18,6 +19,6 @@ const COLORS: VanColor[] = [
   { line: '#A3B82A', ink: '#141802' },
 ];
 
-export function vanColor(index: number): VanColor {
-  return COLORS[((index % COLORS.length) + COLORS.length) % COLORS.length];
+export function vanColor(color: number): VanColor {
+  return COLORS[color % COLORS.length];
 }

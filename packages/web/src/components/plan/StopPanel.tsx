@@ -26,7 +26,6 @@ export function StopPanel({ day, times, jobId, ownVan, quotes, onMove, onShift, 
   const own = times.find((t) => t.vanId === ownVan);
   const place = own?.stops.findIndex((s) => s.jobId === jobId) ?? -1;
   const stop = own?.stops[place];
-  const index = (v: string) => day.problem.vans.findIndex((x) => x.id === v);
   const sorted = useMemo(() => [...quotes].sort(([, a], [, b]) =>
     a.lacks.length - b.lacks.length || a.change.over.length - b.change.over.length || weigh(a.change) - weigh(b.change)), [quotes]);
 
@@ -43,7 +42,7 @@ export function StopPanel({ day, times, jobId, ownVan, quotes, onMove, onShift, 
       {card.note && <p className="pb-note">{card.note}</p>}
       {own && ownVan && (
         <div className="pb-own">
-          <span className="pb-dot" style={{ background: vanColor(index(ownVan)).line }} />
+          <span className="pb-dot" style={{ background: vanColor(day.vans[ownVan].color).line }} />
           <span>Stop {place + 1} of {own.stops.length}, {day.vans[ownVan].name}</span>
           <button type="button" className="pb-icon" disabled={place === 0} onClick={() => onShift(-1)} aria-label="Earlier"><EarlierIcon /></button>
           <button type="button" className="pb-icon" disabled={place === own.stops.length - 1} onClick={() => onShift(1)} aria-label="Later"><LaterIcon /></button>
@@ -56,7 +55,7 @@ export function StopPanel({ day, times, jobId, ownVan, quotes, onMove, onShift, 
           return (
             <li key={v}>
               <button type="button" disabled={q.lacks.length > 0} onClick={() => onMove(v)} onPointerEnter={(e) => { if (e.pointerType === 'mouse') onPreview(v); }} onFocus={() => onPreview(v)}>
-                <span className="pb-dot" style={{ background: vanColor(index(v)).line }} />
+                <span className="pb-dot" style={{ background: vanColor(day.vans[v].color).line }} />
                 <b>{day.vans[v].name}</b>
                 <span className="pb-cost">{cost.bad ? <em>{cost.bad}</em> : cost.drive}</span>
                 {q.best && <span className="pb-best">Best</span>}
@@ -82,7 +81,7 @@ interface VanPanelProps {
 export function VanPanel({ day, time, onStop, onOff, onClose }: VanPanelProps) {
   const card = day.vans[time.vanId];
   const van = day.problem.vans.find((v) => v.id === time.vanId)!;
-  const color = vanColor(day.problem.vans.indexOf(van));
+  const color = vanColor(card.color);
   const parcels = time.stops.reduce((n, s) => n + (day.stops[s.jobId].parcels ?? 0), 0);
   const room = van.capacity?.count;
   return (

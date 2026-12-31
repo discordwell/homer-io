@@ -19,7 +19,7 @@ export default function PlanMorning({ data, plan, onSend, onClose }: { data: Day
   const [day, setDay] = useState<BoardDay>(() => ({
     date: new Date().toISOString().slice(0, 10), units: 'imperial', plan, problem: problemOf(data),
     stops: Object.fromEntries(data.orders.map((o) => [o.id, { name: o.name, street: `${o.street}, ${o.area}`, at: o.at, parcels: o.size ?? 1, note: o.note }])),
-    vans: Object.fromEntries(data.vans.map((v) => [v.id, { name: v.name, vehicle: v.vehicle }])),
+    vans: Object.fromEntries(data.vans.map((v, i) => [v.id, { name: v.name, color: i, vehicle: v.vehicle }])),
     start: { label: data.name, at: data.at, guessed: false }, workday: [OPENS, OPENS + 4 * 60 * MINUTE],
   }));
   const shown = useMemo(() => ({ ...day, geometry: streetsOf(data, day.plan) }), [data, day]);

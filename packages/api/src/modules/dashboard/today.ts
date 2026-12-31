@@ -54,7 +54,6 @@ export async function getToday(tenantId: string, now = Date.now()): Promise<Toda
       .leftJoin(orgSettings, eq(orgSettings.tenantId, tenants.id)).where(eq(tenants.id, tenantId)).limit(1),
     db.select({ driver: drivers, vehicle: { name: vehicles.name, type: vehicles.type } }).from(drivers)
       .leftJoin(vehicles, eq(drivers.currentVehicleId, vehicles.id))
-      // The order the planning board uses, so that a van has one color everywhere.
       .where(eq(drivers.tenantId, tenantId)).orderBy(asc(drivers.name), asc(drivers.id)),
     db.select().from(routes)
       .where(and(eq(routes.tenantId, tenantId), inArray(routes.status, ['draft', 'planned', 'in_progress']),
@@ -103,6 +102,7 @@ export async function getToday(tenantId: string, now = Date.now()): Promise<Toda
     return {
       id: driver.id,
       name: driver.name,
+      color: driver.color,
       vehicle: vehicle?.name ?? null,
       phone: driver.phone,
       state: running ? 'out' : round ? 'sent' : driver.status === 'offline' ? 'off' : 'in',

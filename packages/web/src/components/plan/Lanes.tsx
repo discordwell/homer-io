@@ -93,7 +93,7 @@ interface LaneProps {
 }
 
 const Lane = memo(function Lane({ id, index, card, time, hours, width, units, cards, jobs, shift, sent, selected, tabStop, heldStop, pins, asking, over, own, quote, onHover, onStopDown, onStopFocus, onVan }: LaneProps) {
-  const color = vanColor(index);
+  const color = vanColor(card.color);
   const [pointed, setPointed] = useState<string | null>(null);
   const at = (t: number) => `${share(t, hours)}%`;
   const wide = (s: number) => `${(s / (hours[1] - hours[0])) * 100}%`;

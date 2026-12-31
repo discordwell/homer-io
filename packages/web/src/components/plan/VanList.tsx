@@ -22,7 +22,7 @@ export function VanList({ day, times, hours, open, onOpen, onStop, onOff }: VanL
       {day.problem.vans.map((v, i) => {
         const t = times[i];
         const card = day.vans[v.id];
-        const color = vanColor(i);
+        const color = vanColor(card.color);
         const bad = t.lateStops > 0 ? `${count(t.lateStops, 'customer')} late` : t.over.length ? tooMuch(t.over) : t.overtime >= 300 ? `${span(t.overtime)} overtime` : '';
         return (
           <li key={v.id} style={{ '--van': color.line, '--ink': color.ink } as React.CSSProperties} data-empty={!t.stops.length || undefined}>

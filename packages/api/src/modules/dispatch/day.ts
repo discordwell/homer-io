@@ -226,6 +226,7 @@ export async function loadDay(tenantId: string, wanted?: string, now = new Date(
     problem: { jobs, vans, travel }, stops,
     vans: Object.fromEntries(working.map((d) => [d.id, {
       name: d.name,
+      color: d.color,
       vehicle: vehicleOf(d.currentVehicleId)?.name,
       out: (date === today && running.some((r) => r.driverId === d.id)) || undefined,
     }])),

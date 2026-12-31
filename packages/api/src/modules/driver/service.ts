@@ -34,13 +34,14 @@ export async function getDay(tenantId: string, userId: string): Promise<DriverDa
     .orderBy(asc(routes.plannedStartAt), asc(routes.createdAt));
   if (mine.length === 0) return { routes: [] };
 
-  const [stops, [tenant]] = await Promise.all([
+  const [stops, [tenant], [{ color }]] = await Promise.all([
     db.select().from(orders)
       .where(and(eq(orders.tenantId, tenantId), inArray(orders.routeId, mine.map((r) => r.id))))
       .orderBy(asc(orders.stopSequence), asc(orders.createdAt)),
     db.select({ settings: tenants.settings, units: orgSettings.units }).from(tenants)
       .leftJoin(orgSettings, eq(orgSettings.tenantId, tenants.id))
       .where(eq(tenants.id, tenantId)).limit(1),
+    db.select({ color: drivers.color }).from(drivers).where(eq(drivers.id, driverId)),
   ]);
   const { enabledFeatures = [] } = (tenant?.settings ?? {}) as { enabledFeatures?: string[] };
   const show = {
@@ -55,6 +56,7 @@ export async function getDay(tenantId: string, userId: string): Promise<DriverDa
       return {
         id: route.id,
         name: route.name,
+        color,
         state: route.status === 'in_progress' ? 'running' : route.status === 'completed' ? 'done' : 'planned',
         startAt: route.plannedStartAt?.toISOString() ?? null,
         firstAt: firstAt(route.plannedStartAt, home, own[0]),

@@ -27,24 +27,24 @@ export function PlanMap({ day, shown, times, active, focusVan, zoomVan, onStop }
   const line = (ids: string[]): LngLat[] => [day.start.at, ...ids.map((id) => day.stops[id].at), day.start.at];
 
   // What stays while a stop is held. It does not depend on where the stop is held.
-  const routes = useMemo(() => day.problem.vans.flatMap((v, i): MapRoute[] => {
+  const routes = useMemo(() => day.problem.vans.flatMap((v): MapRoute[] => {
     const ids = day.plan.routes[v.id] ?? [];
     if (!ids.length) return [];
-    return [{ id: v.id, color: vanColor(i).line, coords: streets[v.id] ?? line(ids), straight: !streets[v.id], dim: quiet && v.id !== strong }];
+    return [{ id: v.id, color: vanColor(day.vans[v.id].color).line, coords: streets[v.id] ?? line(ids), straight: !streets[v.id], dim: quiet && v.id !== strong }];
     // eslint-disable-next-line react-hooks/exhaustive-deps -- `line` reads only the day
   }), [day, streets, quiet, strong]);
   const stops = useMemo(() => [
     ...day.plan.left.map((id): MapStop => ({ id, at: day.stops[id].at, state: 'waiting', dim: quiet && id !== active })),
-    ...timesOf(day.problem, day.plan).flatMap((t, i) => stopsOf(day, t, i, active, quiet && t.vanId !== strong)),
+    ...timesOf(day.problem, day.plan).flatMap((t) => stopsOf(day, t, active, quiet && t.vanId !== strong)),
   ], [day, active, quiet, strong]);
 
   // The routes the move would change, as they would be.
   const preview = useMemo(() => {
     if (!changes) return undefined;
-    const changed = times.flatMap((t, i) => (t.stops.map((s) => s.jobId).join() === (day.plan.routes[t.vanId] ?? []).join() ? [] : [{ t, i }]));
+    const changed = times.flatMap((t) => (t.stops.map((s) => s.jobId).join() === (day.plan.routes[t.vanId] ?? []).join() ? [] : [t]));
     return {
-      routes: changed.filter(({ t }) => t.stops.length).map(({ t, i }): MapRoute => ({ id: t.vanId, color: vanColor(i).line, coords: line(t.stops.map((s) => s.jobId)), straight: true })),
-      stops: changed.flatMap(({ t, i }) => stopsOf(day, t, i, active, false)),
+      routes: changed.filter((t) => t.stops.length).map((t): MapRoute => ({ id: t.vanId, color: vanColor(day.vans[t.vanId].color).line, coords: line(t.stops.map((s) => s.jobId)), straight: true })),
+      stops: changed.flatMap((t) => stopsOf(day, t, active, false)),
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- `line` reads only the day
   }, [changes, day, times, active]);
@@ -62,8 +62,8 @@ export function PlanMap({ day, shown, times, active, focusVan, zoomVan, onStop }
   return <MapView ref={map} routes={routes} stops={stops} preview={preview} places={places} fitKey={`${day.date} ${Object.values(day.plan.routes).some((r) => r.length)}`} padding={30} onStopClick={onStop} />;
 }
 
-function stopsOf(day: FullDay, time: VanTiming, van: number, active: string | null, dim: boolean): MapStop[] {
-  const color = vanColor(van);
+function stopsOf(day: FullDay, time: VanTiming, active: string | null, dim: boolean): MapStop[] {
+  const color = vanColor(day.vans[time.vanId].color);
   return time.stops.map((s, n) => ({
     id: s.jobId, at: day.stops[s.jobId].at, label: String(n + 1),
     color: s.late > 0 ? '#EF4444' : color.line, ink: s.late > 0 ? '#FFFFFF' : color.ink,

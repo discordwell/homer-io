@@ -2,7 +2,7 @@ import { eq, and, sql, ilike } from 'drizzle-orm';
 import type { CreateVehicleInput, CreateDriverInput, PaginationInput } from '@homer-io/shared';
 import { db } from '../../lib/db/index.js';
 import { vehicles } from '../../lib/db/schema/vehicles.js';
-import { drivers, driverStatusEnum } from '../../lib/db/schema/drivers.js';
+import { drivers, driverStatusEnum, freeColor } from '../../lib/db/schema/drivers.js';
 import { NotFoundError } from '../../lib/errors.js';
 import { logActivity } from '../../lib/activity.js';
 
@@ -95,6 +95,7 @@ export async function createDriver(tenantId: string, input: CreateDriverInput) {
       userId: input.userId,
       skillTags: input.skillTags,
       externalId: input.externalId,
+      color: freeColor(tenantId),
     })
     .returning();
   logActivity({ tenantId, action: 'driver_created', entityType: 'driver', entityId: driver.id });

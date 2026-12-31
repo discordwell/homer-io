@@ -55,6 +55,7 @@ export async function seedDemoOrg(tenantId: string, near?: { lat?: number; lng?:
     phone: `(415) 555-01${String(10 + i)}`,
     status: 'available' as const,
     currentVehicleId: vans[i].id,
+    color: i,
     // Side by side in front of the shop.
     currentLat: String(shop.lat + 0.00006 * (i - 2)),
     currentLng: String(shop.lng + 0.0001 * (i - 2)),

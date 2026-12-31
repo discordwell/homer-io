@@ -15,6 +15,8 @@ export interface StopCard {
 
 export interface VanCard {
   name: string;
+  /** Which of the van colors: the driver's own, the same on every screen. */
+  color: number;
   vehicle?: string;
   /** Still out on an earlier route; the shift in the problem starts when it is back. */
   out?: boolean;

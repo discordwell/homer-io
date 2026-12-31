@@ -3,7 +3,7 @@ import * as argon2 from 'argon2';
 import { randomBytes } from 'crypto';
 import type { InviteUserInput, Role } from '@homer-io/shared';
 import { db } from '../../lib/db/index.js';
-import { drivers } from '../../lib/db/schema/drivers.js';
+import { drivers, freeColor } from '../../lib/db/schema/drivers.js';
 import { users } from '../../lib/db/schema/users.js';
 import { tenants } from '../../lib/db/schema/tenants.js';
 import { HttpError } from '../../lib/errors.js';
@@ -57,7 +57,7 @@ export async function inviteUser(
       .where(and(eq(drivers.tenantId, tenantId), isNull(drivers.userId), sql`lower(${drivers.email}) = ${user.email}`))
       .returning({ id: drivers.id });
     if (linked.length === 0) {
-      await db.insert(drivers).values({ tenantId, userId: user.id, name: user.name, email: user.email, status: 'available' });
+      await db.insert(drivers).values({ tenantId, userId: user.id, name: user.name, email: user.email, status: 'available', color: freeColor(tenantId) });
     }
   }
 

@@ -47,7 +47,7 @@ export function TodayView({ today, seen, onAgain }: TodayViewProps) {
   const [mapOnly, setMapOnly] = useState(false);
   const [narrow] = useState(() => window.matchMedia('(max-width: 768px)').matches);
   const map = useRef<HomerMapHandle>(null);
-  const colorOf = useMemo(() => new Map(today.vans.map((v, i) => [v.id, vanColor(i)])), [today.vans]);
+  const colorOf = useMemo(() => new Map(today.vans.map((v) => [v.id, vanColor(v.color)])), [today.vans]);
   const lines = useMemo(() => new Map(today.vans.flatMap((v) => (v.round?.line ? [[v.id, decodePolyline(v.round.line)] as const] : []))), [today.vans]);
 
   const drawn = useMemo(() => {

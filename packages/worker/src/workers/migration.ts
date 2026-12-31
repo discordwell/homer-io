@@ -13,6 +13,7 @@ import {
   integrationVehicles,
   orders,
   drivers,
+  freeColor,
   vehicles,
 } from '../lib/schema.js';
 
@@ -460,7 +461,7 @@ async function processApiDrivers(
         const prefixedId = `${platform}_${ext.externalId}`;
         if (existingExtIds.has(prefixedId)) { progress.drivers.imported++; continue; }
         const [newDriver] = await db.insert(drivers).values({
-          tenantId, name: ext.name, email: ext.email || undefined, phone: ext.phone || undefined, externalId: `${platform}_${ext.externalId}`,
+          tenantId, name: ext.name, email: ext.email || undefined, phone: ext.phone || undefined, externalId: `${platform}_${ext.externalId}`, color: freeColor(tenantId),
         }).returning();
         await db.insert(integrationDrivers).values({
           tenantId, migrationJobId, driverId: newDriver.id, externalDriverId: ext.externalId, platform, rawData: ext.rawData, syncStatus: 'synced',
@@ -696,6 +697,7 @@ export async function processMigration(job: Job<MigrationJobData>) {
                 email: row.email || row.driver_email || undefined,
                 phone: row.phone || row.driver_phone || undefined,
                 externalId: extId || undefined,
+                color: freeColor(tenantId),
               }).returning();
 
               await db.insert(integrationDrivers).values({
