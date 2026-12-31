@@ -1,8 +1,9 @@
-import { eq, and } from 'drizzle-orm';
+import { eq, and, isNull, sql } from 'drizzle-orm';
 import * as argon2 from 'argon2';
 import { randomBytes } from 'crypto';
 import type { InviteUserInput, Role } from '@homer-io/shared';
 import { db } from '../../lib/db/index.js';
+import { drivers } from '../../lib/db/schema/drivers.js';
 import { users } from '../../lib/db/schema/users.js';
 import { tenants } from '../../lib/db/schema/tenants.js';
 import { HttpError } from '../../lib/errors.js';
@@ -48,6 +49,17 @@ export async function inviteUser(
       isActive: users.isActive,
       createdAt: users.createdAt,
     });
+
+  // A driver's account is of use only with a driver behind it: the one from the
+  // fleet with this address, or a new one.
+  if (input.role === 'driver') {
+    const linked = await db.update(drivers).set({ userId: user.id })
+      .where(and(eq(drivers.tenantId, tenantId), isNull(drivers.userId), sql`lower(${drivers.email}) = ${user.email}`))
+      .returning({ id: drivers.id });
+    if (linked.length === 0) {
+      await db.insert(drivers).values({ tenantId, userId: user.id, name: user.name, email: user.email, status: 'available' });
+    }
+  }
 
   await logActivity({
     tenantId,

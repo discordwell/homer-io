@@ -405,7 +405,7 @@ export async function completeStop(
 
   if (!order) throw new NotFoundError('Order not found on this route');
 
-  const now = tapTime(result.completedAt, route.actualStartAt);
+  const now = tapTime(result.completedAt);
 
   const ended = await db.transaction(async (tx) => {
     // Of two requests at once, only one ends the stop and counts it.

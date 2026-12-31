@@ -33,6 +33,8 @@ const { podRoutes } = await import('../modules/pod/routes.js');
 const { podLink } = await import('../modules/pod/service.js');
 const { fileRoutes } = await import('../modules/files/routes.js');
 const { tapTime } = await import('../lib/tap-time.js');
+const { phoneLinkRoutes } = await import('../modules/driver/phone-link.js');
+const { sign } = await import('../lib/signed.js');
 
 beforeEach(() => { answers.length = 0; notified.mockClear(); });
 
@@ -54,15 +56,25 @@ describe('ending a stop twice', () => {
   });
 });
 
-describe('the time a phone tells', () => {
-  const began = new Date(Date.now() - 3_600_000);
-  it('is kept when it can be true', () => {
-    const tapped = new Date(Date.now() - 60_000).toISOString();
-    expect(tapTime(tapped, began).toISOString()).toBe(tapped);
+describe('a phone link', () => {
+  it('opens no office account, even when its owner also drives', async () => {
+    const app = Fastify();
+    await app.register(phoneLinkRoutes);
+    const until = Math.floor(Date.now() / 1000) + 60;
+    answers.push([{ id: 'd', userId: 'boss' }], [{ id: 'boss', role: 'owner', isActive: true }]);
+    const res = await app.inject({ method: 'POST', url: `/d.${until}.${sign('phone', 'd', until)}` });
+    expect(res.statusCode).toBe(403);
   });
-  it('is held between the start of the route and now when the clock is wrong', () => {
-    expect(tapTime('2020-01-01T00:00:00.000Z', began)).toEqual(began);
-    expect(tapTime('2099-01-01T00:00:00.000Z', began).getTime()).toBeLessThanOrEqual(Date.now());
+});
+
+describe('the time a phone tells', () => {
+  it('is kept when it can be true', () => {
+    const tapped = new Date(Date.now() - 5 * 3_600_000).toISOString();
+    expect(tapTime(tapped).toISOString()).toBe(tapped);
+  });
+  it('is held between yesterday and now when the clock is wrong', () => {
+    expect(tapTime('2020-01-01T00:00:00.000Z').getTime()).toBeGreaterThan(Date.now() - 25 * 3_600_000);
+    expect(tapTime('2099-01-01T00:00:00.000Z').getTime()).toBeLessThanOrEqual(Date.now());
   });
 });
 

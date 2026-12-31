@@ -5,13 +5,13 @@ import { useToast } from '../Toast.js';
 import { FormField } from '../FormField.js';
 import { Street } from '../tracking/Street.js';
 import { shopStyle } from '../tracking/shop-colors.js';
-import { sampleTracking, type SampleShop } from '../tracking/samples.js';
 import '../tracking/tracking.css';
 import './shop-card.css';
 
 const COLORS = { Raspberry: '#B4235A', Orange: '#C4561A', Green: '#2E7D3B', Teal: '#0E7C66', Blue: '#1F5C99', Violet: '#6741A8', Charcoal: '#3B4148' };
 
-const SAMPLE: Record<string, SampleShop> = { florist: 'flowers', furniture: 'furniture' };
+/** A van one stop away, for the picture. */
+const ON_THE_WAY = { is: 'on_way', stopsBefore: 1, window: null, van: null } as const;
 
 /** The shop as its customers see it: name, phone and color on the tracking page. */
 export function ShopCard() {
@@ -22,8 +22,6 @@ export function ShopCard() {
   const [draft, setDraft] = useState<Partial<typeof saved>>({});
   const [saving, setSaving] = useState(false);
   const shop = { companyName: '', phone: '', primaryColor: COLORS.Blue, ...saved, ...draft };
-  const [now] = useState(Date.now);
-  const sample = sampleTracking(SAMPLE[orgSettings?.industry ?? ''] ?? 'pharmacy', 'one', now);
   const name = shop.companyName || 'Your shop';
 
   async function save(e: FormEvent) {
@@ -46,7 +44,7 @@ export function ShopCard() {
       <div className="tk shop-card-sky" style={shopStyle(shop.primaryColor, theme)}>
         <div className="tk-sky">
           <div className="tk-shop"><b>{name}</b>{shop.phone && <span className="tk-call">Call</span>}</div>
-          <Street data={{ ...sample, shop: { ...sample.shop, name } }} height={180} />
+          <Street data={{ state: ON_THE_WAY, shop: { name }, thing: 'package', street: '248', late: null }} height={180} />
         </div>
       </div>
       <form onSubmit={save}>

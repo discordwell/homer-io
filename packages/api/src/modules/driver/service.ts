@@ -81,12 +81,12 @@ function toStop(order: typeof orders.$inferSelect, show: { healthData: boolean; 
     from: order.timeWindowStart?.toISOString() ?? null,
     until: order.timeWindowEnd?.toISOString() ?? null,
     parcels: order.packageCount,
+    weight: weight > 0 ? `${Math.max(1, Math.round(weight))} ${show.weightUnit}` : null,
     extras: [
-      weight > 0 && `${Math.max(1, Math.round(weight))} ${show.weightUnit}`,
       order.isColdChain && 'Keep cold',
       (order.crewSize ?? 1) > 1 && `${order.crewSize} people`,
       order.assemblyRequired && 'Assemble there',
-      order.haulAway && 'Take the old one along',
+      order.haulAway && 'Take the old one back',
       due > 0 && `Collect $${due.toFixed(2)}`,
     ].filter((line) => typeof line === 'string'),
     note: show.healthData ? order.notes : order.hipaaSafeNotes,
@@ -117,12 +117,15 @@ function firstAt(start: Date | null, home: LngLatPair | null, first?: DriverStop
 export async function startRoute(tenantId: string, userId: string, routeId: string, startedAt?: string) {
   const driverId = await findDriverByUserId(tenantId, userId);
   if (!driverId) throw new NotFoundError('No driver profile linked to this user');
-  const [route] = await db.select({ status: routes.status }).from(routes)
+  const [route] = await db.select({ status: routes.status, startedAt: routes.actualStartAt }).from(routes)
     .where(and(eq(routes.id, routeId), eq(routes.tenantId, tenantId), eq(routes.driverId, driverId)))
     .limit(1);
   if (!route) throw new NotFoundError('This route is not yours');
+  const at = tapTime(startedAt);
   if (route.status !== 'in_progress' && route.status !== 'completed') {
-    await transitionRouteStatus(tenantId, routeId, 'in_progress', userId, tapTime(startedAt));
+    await transitionRouteStatus(tenantId, routeId, 'in_progress', userId, at);
+  } else if (startedAt && route.startedAt && at < route.startedAt) {
+    await db.update(routes).set({ actualStartAt: at }).where(eq(routes.id, routeId)); // the office was later than the driver
   }
   return { success: true };
 }

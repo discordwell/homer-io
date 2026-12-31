@@ -1,5 +1,5 @@
 import { createHash } from 'crypto';
-import { eq, and } from 'drizzle-orm';
+import { eq, and, lte } from 'drizzle-orm';
 import { db } from '../../lib/db/index.js';
 import { proofOfDelivery } from '../../lib/db/schema/proof-of-delivery.js';
 import { orders } from '../../lib/db/schema/orders.js';
@@ -33,8 +33,9 @@ export async function uploadPodFiles(
 }
 
 /**
- * Create a Proof of Delivery record for an order. There is one per order: a
- * repeat (a phone that lost the answer sends again) gets the first one back.
+ * Create the Proof of Delivery of an order. There is one per order. A phone
+ * that lost the answer sends the same again, which changes nothing; a second
+ * attempt on another day takes the place of the first.
  */
 export async function createPod(
   tenantId: string,
@@ -54,30 +55,35 @@ export async function createPod(
 
   if (!order) throw new NotFoundError('Order not found');
 
+  const proof = {
+    tenantId,
+    orderId,
+    routeId: order.routeId,
+    driverId,
+    signatureUrl: input.signatureUrl ?? null,
+    photoUrls: input.photoUrls ?? [],
+    notes: input.notes ?? null,
+    recipientNameSigned: input.recipientNameSigned ?? null,
+    locationLat: input.locationLat?.toString() ?? null,
+    locationLng: input.locationLng?.toString() ?? null,
+    // ID verification (cannabis compliance)
+    idPhotoUrl: input.idPhotoUrl ?? null,
+    idNumber: input.idNumber ? input.idNumber.slice(-4) : null,
+    idDob: input.idDob ?? null,
+    idExpirationDate: input.idExpirationDate ?? null,
+    idNameOnId: input.idNameOnId ?? null,
+    idVerifiedAt: input.idVerifiedAt ? new Date(input.idVerifiedAt) : null,
+    ageVerified: input.ageVerified ?? false,
+    capturedAt: tapTime(input.capturedAt),
+  };
   const [pod] = await db
     .insert(proofOfDelivery)
-    .values({
-      tenantId,
-      orderId,
-      routeId: order.routeId,
-      driverId,
-      signatureUrl: input.signatureUrl ?? null,
-      photoUrls: input.photoUrls ?? [],
-      notes: input.notes ?? null,
-      recipientNameSigned: input.recipientNameSigned ?? null,
-      locationLat: input.locationLat?.toString() ?? null,
-      locationLng: input.locationLng?.toString() ?? null,
-      // ID verification (cannabis compliance)
-      idPhotoUrl: input.idPhotoUrl ?? null,
-      idNumber: input.idNumber ? input.idNumber.slice(-4) : null,
-      idDob: input.idDob ?? null,
-      idExpirationDate: input.idExpirationDate ?? null,
-      idNameOnId: input.idNameOnId ?? null,
-      idVerifiedAt: input.idVerifiedAt ? new Date(input.idVerifiedAt) : null,
-      ageVerified: input.ageVerified ?? false,
-      capturedAt: tapTime(input.capturedAt),
+    .values(proof)
+    .onConflictDoUpdate({
+      target: proofOfDelivery.orderId,
+      set: proof,
+      setWhere: lte(proofOfDelivery.capturedAt, proof.capturedAt),
     })
-    .onConflictDoNothing({ target: proofOfDelivery.orderId })
     .returning();
 
   if (!pod) return findPod(tenantId, orderId);

@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { routeStartSchema } from '@homer-io/shared';
 import { authenticate, requireRole } from '../../plugins/auth.js';
 import { getDay, startRoute, getCurrentRoute, getUpcomingRoutes, updateDriverStatus, getDriverProfile } from './service.js';
+import { createPhoneLink } from './phone-link.js';
 import { createDriverInvite, redeemDriverInvite, listDriverInvites, validateInviteToken } from './invite-service.js';
 
 const updateStatusSchema = z.object({
@@ -47,6 +48,12 @@ export async function driverRoutes(app: FastifyInstance) {
   app.get('/profile', { preHandler: [requireRole('driver')] }, async (request) => {
     const { tenantId, id: userId } = request.user;
     return getDriverProfile(tenantId, userId);
+  });
+
+  // POST /api/driver/:driverId/phone-link — a link that signs this driver in on their phone (dispatcher+)
+  app.post('/:driverId/phone-link', { preHandler: [requireRole('dispatcher')] }, async (request) => {
+    const { driverId } = request.params as { driverId: string };
+    return createPhoneLink(request.user.tenantId, request.user.id, driverId);
   });
 
   // ── Quick-Invite (temp driver onboarding) ──────────────────────────

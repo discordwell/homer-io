@@ -1,8 +1,6 @@
 import { useState, useEffect, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
-import { HeroMap } from './HeroMap.js';
-import { useHeroGeolocation } from './useHeroGeolocation.js';
-import { getNearestCity } from './nearestCity.js';
+import { LiveHero } from './LiveHero.js';
 import './home.css';
 import { ThemeToggle } from '../ThemeToggle.js';
 
@@ -33,135 +31,6 @@ function Nav() {
       <ThemeToggle compact className="hp-nav-theme" />
       <Link to="/register" className="hp-nav-cta">Start free</Link>
     </nav>
-  );
-}
-
-/* ---- Chat Preview (auto-playing) ---- */
-
-function ChatPreview({ city = 'Oakland' }: { city?: string }) {
-  const [cycle, setCycle] = useState(0);
-  const [step, setStep] = useState(0);
-  // Reset `step` whenever the cycle advances — adjust state during render.
-  const [seenCycle, setSeenCycle] = useState(0);
-  if (seenCycle !== cycle) {
-    setSeenCycle(cycle);
-    setStep(0);
-  }
-
-  useEffect(() => {
-    const delays = [800, 2400, 4000, 6800, 8500, 10200];
-    const timers = delays.map((d, i) => setTimeout(() => setStep(i + 1), d));
-    const reset = setTimeout(() => setCycle(c => c + 1), 15000);
-    return () => { timers.forEach(clearTimeout); clearTimeout(reset); };
-  }, [cycle]);
-
-  return (
-    <div className="chat-preview">
-      <div className="chat-head">
-        <span className="dot" />
-        <span>HOMER copilot</span>
-      </div>
-      <div className="chat-body">
-        {step >= 1 && (
-          <div className="c-msg user">3 new pickups in {city}. Who&apos;s nearby?</div>
-        )}
-        {step === 2 && (
-          <div className="c-typing"><i /><i /><i /></div>
-        )}
-        {step >= 3 && (
-          <div className="c-msg homer">
-            <div className="c-tool">Checked 4 active drivers</div>
-            <div className="c-tool">Calculated proximity</div>
-            <div style={{ marginTop: 6 }}>
-              Marcus Chen is <strong style={{ color: 'var(--t1)' }}>0.8 mi away</strong> on
-              Route&nbsp;#847 with room for 3 more stops. Want me to add them?
-            </div>
-          </div>
-        )}
-        {step >= 4 && (
-          <div className="c-msg user">Do it, and notify the customers</div>
-        )}
-        {step === 5 && (
-          <div className="c-typing"><i /><i /><i /></div>
-        )}
-        {step >= 6 && (
-          <div className="c-msg homer">
-            <div className="c-tool">Added 3 stops to Route #847</div>
-            <div className="c-tool">Re-optimized route</div>
-            <div className="c-tool">Sent 3 customer notifications</div>
-            <div style={{ marginTop: 6 }}>
-              Done. Marcus&apos;s new ETA: <strong style={{ color: 'var(--t1)' }}>4:45 PM</strong>.
-              All customers notified with updated windows.
-            </div>
-          </div>
-        )}
-      </div>
-    </div>
-  );
-}
-
-/* ---- Hero ---- */
-
-/** Build demo URL with geolocation params when available */
-function useDemoUrl(): string {
-  const geo = useHeroGeolocation();
-  if (geo.lat != null && geo.lng != null) {
-    return `/demo?lat=${geo.lat}&lng=${geo.lng}`;
-  }
-  return '/demo';
-}
-
-function Hero() {
-  const geo = useHeroGeolocation();
-  const city = getNearestCity(geo.lat, geo.lng);
-  const demoUrl = useDemoUrl();
-
-  return (
-    <section className="hero">
-      <div className="hero-map-wrap"><HeroMap /></div>
-      <div className="hero-overlay" />
-      <div className="hero-content">
-        <div className="hero-text">
-          <span className="hero-eyebrow">AI Dispatch Copilot</span>
-          <h1 className="hero-h1">
-            Talk to<br />your <em>fleet</em>.
-          </h1>
-          <p className="hero-sub">
-            Tell HOMER what you need&mdash;routing, dispatch, driver&nbsp;coordination,
-            customer&nbsp;updates. Like having a senior dispatcher who never&nbsp;sleeps.
-          </p>
-          <div className="hero-buttons">
-            <Link to="/register" className="btn-primary">Start free &rarr;</Link>
-            {/* human-requested: CTA links to interactive demo */}
-            <Link to={demoUrl} className="btn-outline">See how it works</Link>
-          </div>
-        </div>
-        <ChatPreview city={city} />
-      </div>
-      <div className="hero-scroll">
-        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-          <polyline points="6 9 12 15 18 9" />
-        </svg>
-      </div>
-    </section>
-  );
-}
-
-/* ---- Proof strip ---- */
-
-function ProofStrip() {
-  return (
-    <div className="proof-strip">
-      <span><span className="live-dot" /> LIVE</span>
-      <span className="sep">|</span>
-      <span>12 drivers active</span>
-      <span className="sep">|</span>
-      <span>47 deliveries today</span>
-      <span className="sep">|</span>
-      <span>98.2% on-time</span>
-      <span className="sep">|</span>
-      <span>Bay Area, CA</span>
-    </div>
   );
 }
 
@@ -438,7 +307,6 @@ function PricingSection() {
 /* ---- Final CTA ---- */
 
 function FinalCTA() {
-  const demoUrl = useDemoUrl();
   return (
     <div className="final-cta">
       <Reveal>
@@ -448,7 +316,7 @@ function FinalCTA() {
         </p>
         <div className="final-cta-buttons">
           <Link to="/register" className="btn-primary">Get started free &rarr;</Link>
-          <Link to={demoUrl} className="btn-outline">Try the demo</Link>
+          <Link to="/demo" className="btn-outline">Try the demo</Link>
         </div>
       </Reveal>
     </div>
@@ -482,8 +350,8 @@ export function HomePage() {
   return (
     <div className="hp">
       <Nav />
-      <Hero />
-      <ProofStrip />
+      <LiveHero shop="flowers" start="/register" startLabel="Start free" title={<>Plan the day.<br />Watch it <em>arrive</em>.</>}
+        text="Orders, vans and customers of a small delivery fleet on one screen." />
       <NLOpsSection />
       <LearningSection />
       <FeaturesSection />

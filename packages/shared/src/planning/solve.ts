@@ -22,8 +22,8 @@ export interface SolveOptions {
   seed?: number;
 }
 
-/** A stop left out costs as much as this much driving, times its priority. */
-const LEFT_OUT = 6 * 3600;
+/** A stop is left out only when it would be this late; a higher priority waits longer. */
+const LEFT_OUT = LATE_WEIGHT * 2 * 3600;
 const REMOVE_AVERAGE = 10;
 const STRING_MAX = 10;
 const BLINK = 0.01;
@@ -188,7 +188,7 @@ export function solvePlan(problem: PlanProblem, options: SolveOptions = {}): Pla
         for (let p = 0; p <= r.jobs.length; p++) {
           const c = insertCost(v, r, j, p, best);
           // Now and then a better place is overlooked, which keeps the search from circling.
-          if (c < best && rand() >= BLINK) { best = c; bestV = v; bestP = p; }
+          if (c < best && (bestV < 0 || rand() >= BLINK)) { best = c; bestV = v; bestP = p; }
         }
       }
       if (bestV < 0) { out.push(j); continue; }

@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { api } from '../api/client.js';
 import { useFleetStore } from '../stores/fleet.js';
 import { DataTable, type Column } from '../components/DataTable.js';
 import { Badge } from '../components/Badge.js';
@@ -29,6 +30,7 @@ export function DriversPage() {
   const [modalOpen, setModalOpen] = useState(false);
   const [editId, setEditId] = useState<string | null>(null);
   const [deleteId, setDeleteId] = useState<string | null>(null);
+  const [phoneLink, setPhoneLink] = useState<{ name: string; phone: string | null; url: string } | null>(null);
   const [form, setForm] = useState<CreateDriverInput>(emptyForm);
   const [skillInput, setSkillInput] = useState('');
 
@@ -49,9 +51,11 @@ export function DriversPage() {
       render: (d) => (d.skillTags as string[]).length > 0 ? (d.skillTags as string[]).join(', ') : '—',
     },
     {
-      key: 'actions', header: '', width: 100,
+      key: 'actions', header: '', width: 180,
       render: (d) => (
         <div style={{ display: 'flex', gap: 8 }}>
+          <button onClick={(e) => { e.stopPropagation(); void openPhoneLink(d); }}
+            style={{ ...actionBtnStyle, whiteSpace: 'nowrap' }}>Phone link</button>
           <button onClick={(e) => { e.stopPropagation(); openEdit(d); }}
             style={actionBtnStyle}>Edit</button>
           <button onClick={(e) => { e.stopPropagation(); setDeleteId(d.id); }}
@@ -60,6 +64,21 @@ export function DriversPage() {
       ),
     },
   ];
+
+  async function openPhoneLink(driver: typeof drivers[0]) {
+    try {
+      const { url } = await api.post<{ url: string }>(`/driver/${driver.id}/phone-link`, {});
+      setPhoneLink({ name: driver.name, phone: driver.phone, url });
+    } catch (err) {
+      toast(err instanceof Error ? err.message : 'Failed', 'error');
+    }
+  }
+
+  async function copyPhoneLink(url: string) {
+    await navigator.clipboard.writeText(url);
+    toast('Link copied', 'success');
+    setPhoneLink(null);
+  }
 
   function openEdit(driver: typeof drivers[0]) {
     setEditId(driver.id);
@@ -162,11 +181,33 @@ export function DriversPage() {
         </form>
       </Modal>
 
+      <Modal open={!!phoneLink} onClose={() => setPhoneLink(null)} title={`${phoneLink?.name}'s phone`}>
+        {phoneLink && (
+          <>
+            <p style={{ color: C.dim, fontSize: 14, marginBottom: 16 }}>
+              Send this link to {phoneLink.name}. It opens the route on that phone, without a password. Good for 3 days.
+            </p>
+            <FormField label="Link">
+              <input value={phoneLink.url} readOnly onFocus={(e) => e.target.select()} style={linkStyle} />
+            </FormField>
+            <div style={{ display: 'flex', gap: 12, justifyContent: 'flex-end', marginTop: 8 }}>
+              {phoneLink.phone && <a href={`sms:${phoneLink.phone}?&body=${encodeURIComponent(phoneLink.url)}`} style={{ ...cancelBtnStyle, textDecoration: 'none' }}>Text it</a>}
+              <button type="button" onClick={() => void copyPhoneLink(phoneLink.url)} style={primaryBtnStyle}>Copy link</button>
+            </div>
+          </>
+        )}
+      </Modal>
+
       <ConfirmDialog open={!!deleteId} onClose={() => setDeleteId(null)} onConfirm={handleDelete}
         title="Delete Driver" message="Are you sure you want to delete this driver? This action cannot be undone." />
     </div>
   );
 }
+
+const linkStyle: React.CSSProperties = {
+  width: '100%', padding: 12, borderRadius: 8, background: C.bg, border: `1px solid ${C.borderStrong}`,
+  color: C.text, fontSize: 14, fontFamily: F.mono, boxSizing: 'border-box',
+};
 
 const cancelBtnStyle: React.CSSProperties = {
   padding: '10px 20px', borderRadius: 8, background: C.bg3,

@@ -49,7 +49,7 @@ function sceneOf(state: TrackingState): Scene {
 }
 
 interface StreetProps {
-  data: Pick<TrackingData, 'state' | 'shop' | 'thing' | 'street' | 'late'>;
+  data: Pick<TrackingData, 'state' | 'thing' | 'street' | 'late'> & { shop: { name: string } };
   height?: number;
 }
 
