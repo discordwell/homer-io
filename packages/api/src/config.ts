@@ -126,7 +126,8 @@ export const config = {
   },
 
   osrm: {
-    url: process.env.OSRM_URL || 'http://localhost:5000',
+    // Empty means there is no street router: distances are estimated.
+    url: process.env.OSRM_URL ?? 'http://localhost:5000',
   },
 
   google: {

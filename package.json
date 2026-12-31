@@ -8,6 +8,7 @@
     "packages/*"
   ],
   "scripts": {
+    "demo": "node scripts/demo.mjs",
     "dev": "vite",
     "dev:api": "npm run dev -w @homer-io/api",
     "dev:web": "npm run dev -w @homer-io/web",

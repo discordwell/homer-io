@@ -10,6 +10,7 @@ import type { CVRPTWInput, CVRPTWResult, VehicleCapacity, OrderDemand, TimeWindo
 import { computeRouteETAs } from './google-routes.js';
 import { haversineDistance, estimateTravelMinutes } from '../geo.js';
 import { dwellTimesMinutes } from '@homer-io/shared';
+import { config } from '../../config.js';
 import { cacheGet, cacheSet } from '../cache.js';
 import { logger } from '../logger.js';
 
@@ -20,6 +21,7 @@ const FALLBACK_COUNTER_KEY = 'routing:haversine_fallbacks';
 const FALLBACK_COUNTER_TTL = 86400; // 24h rolling window
 
 async function trackFallback(context: string, error?: unknown) {
+  if (!config.osrm.url) return;
   logger.error({ err: error, context }, '[ROUTING FALLBACK] OSRM unreachable, using haversine');
   try {
     // Increment Redis counter for monitoring/alerting

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link, Navigate, useSearchParams } from 'react-router-dom';
 import type { AuthResponse } from '@homer-io/shared';
 import { api } from '../api/client.js';
@@ -14,9 +14,11 @@ export function EnterPage() {
   const email = params.get('as');
   const signedIn = useAuthStore((s) => s.isAuthenticated);
   const [error, setError] = useState('');
+  const asked = useRef(false);
 
   useEffect(() => {
-    if (!email || useAuthStore.getState().isAuthenticated) return;
+    if (!email || asked.current || useAuthStore.getState().isAuthenticated) return;
+    asked.current = true;
     api.post<AuthResponse>('/auth/demo-session', { email })
       .then((auth) => useAuthStore.getState().setAuth(auth))
       .catch((err: unknown) => setError(err instanceof Error ? err.message : 'That did not work.'));
