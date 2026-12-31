@@ -1,4 +1,4 @@
-import { eq, and, sql, inArray, notInArray } from 'drizzle-orm';
+import { desc, eq, and, sql, inArray, notInArray } from 'drizzle-orm';
 import type { PaginationInput, CreateRouteInput, StopResult } from '@homer-io/shared';
 import { db } from '../../lib/db/index.js';
 import { routes, routeStatusEnum } from '../../lib/db/schema/routes.js';
@@ -124,7 +124,7 @@ export async function listRoutes(tenantId: string, pagination: PaginationInput, 
   const [items, countResult] = await Promise.all([
     db.select().from(routes).where(where)
       .limit(limit).offset(offset)
-      .orderBy(routes.createdAt),
+      .orderBy(desc(routes.createdAt)),
     db.select({ count: sql<number>`count(*)` }).from(routes).where(where),
   ]);
 
