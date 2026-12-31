@@ -84,7 +84,7 @@ describe('Mobile Responsive: Component class bindings', () => {
   it('DashboardLayout has mobile sidebar logic', () => {
     const layout = readSrc('./DashboardLayout.tsx');
     expect(layout).toContain('mobileSidebarOpen');
-    expect(layout).toContain('mobile-menu-toggle');
+    expect(layout).toContain('TabBar');
     expect(layout).toContain('sidebar-backdrop');
     expect(layout).toContain('useIsMobile');
   });

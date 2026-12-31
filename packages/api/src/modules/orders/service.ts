@@ -340,7 +340,7 @@ export async function batchAssignToRoute(tenantId: string, orderIds: string[], r
     // Single bulk UPDATE with a CASE WHEN expression so each order gets its
     // per-input-index sequence number in one round-trip instead of N.
     const cases = orderIds.map(
-      (id, i) => sql`WHEN ${id} THEN ${baseSeq + i + 1}`,
+      (id, i) => sql`WHEN ${id} THEN ${baseSeq + i + 1}::int`,
     );
     const stopSequenceExpr = sql`CASE ${orders.id} ${sql.join(cases, sql` `)} END`;
 

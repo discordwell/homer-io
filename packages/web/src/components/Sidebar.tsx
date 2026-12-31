@@ -67,7 +67,7 @@ export function TabBar({ onMore, moreOpen }: { onMore: () => void; moreOpen: boo
   return (
     <nav className="tabbar" aria-label="Main pages">
       {WORK.filter((i) => i.icon !== 'routes').map((item) => <Item key={item.path} item={item} unread={item.icon === 'messages' ? unread : 0} />)}
-      <button type="button" className="sidebar-link mobile-menu-toggle" onClick={onMore} aria-expanded={moreOpen}>
+      <button type="button" className="sidebar-link" onClick={onMore} aria-expanded={moreOpen}>
         <span className="icon"><Icon name={moreOpen ? 'close' : 'more'} /></span>
         <span className="label">More</span>
       </button>
