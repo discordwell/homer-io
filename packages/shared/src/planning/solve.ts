@@ -22,8 +22,8 @@ export interface SolveOptions {
   seed?: number;
 }
 
-/** A stop left out costs as much as this much driving, times its priority. */
-const LEFT_OUT = 6 * 3600;
+/** A stop is left out only when it would be this late; a higher priority waits longer. */
+const LEFT_OUT = LATE_WEIGHT * 2 * 3600;
 const REMOVE_AVERAGE = 10;
 const STRING_MAX = 10;
 const BLINK = 0.01;
