@@ -10,7 +10,7 @@ import { routes } from '../../lib/db/schema/routes.js';
 import { notificationTemplates } from '../../lib/db/schema/notification-templates.js';
 import { config } from '../../config.js';
 import { generateIndustryOrders } from '../auth/industry-data.js';
-import { BAY_AREA_LOCATIONS } from '../auth/demo-seed.js';
+import { sfPlaces } from '../demo/places.js';
 
 /** Per-tenant cooldown for sample data loading (60 seconds) */
 const sampleDataCooldowns = new Map<string, number>();
@@ -160,7 +160,7 @@ export async function loadSampleData(tenantId: string): Promise<{ success: boole
   const parsed = industrySchema.safeParse(tenant?.industry);
   const industry: Industry = parsed.success ? parsed.data : 'courier';
   const count = 15 + Math.floor(Math.random() * 6); // 15-20
-  const orderData = generateIndustryOrders(industry, count, BAY_AREA_LOCATIONS);
+  const orderData = generateIndustryOrders(industry, count, sfPlaces);
 
   if (orderData.length === 0) {
     return { success: true, ordersCreated: 0 };

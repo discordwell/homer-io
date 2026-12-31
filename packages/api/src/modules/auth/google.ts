@@ -184,7 +184,7 @@ export async function googleOrgChoice(app: FastifyInstance, input: OrgChoiceInpu
     .catch(err => logger.error({ err }, '[google-auth] Stripe customer creation failed'));
 
   if (input.choice === 'demo') {
-    await seedDemoOrg(result.tenant.id, { industry: 'courier' });
+    await seedDemoOrg(result.tenant.id);
   }
 
   const auth = await generateAuthResponse(app, result.user);

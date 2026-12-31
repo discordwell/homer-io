@@ -126,8 +126,8 @@ describe('Notification template recipientType column', () => {
 describe('Florist demo data', () => {
   it('generates florist orders with sender/gift data', async () => {
     const { generateIndustryOrders } = await import('../modules/auth/industry-data.js');
-    const { BAY_AREA_LOCATIONS } = await import('../modules/auth/demo-seed.js');
-    const orders = generateIndustryOrders('florist', 20, BAY_AREA_LOCATIONS.slice(0, 5));
+    const { sfPlaces } = await import('../modules/demo/places.js');
+    const orders = generateIndustryOrders('florist', 20, sfPlaces.slice(0, 5));
     expect(orders.length).toBe(20);
 
     // At least some orders should be gifts (80% probability, so statistically ~16/20)
@@ -145,8 +145,8 @@ describe('Florist demo data', () => {
 
   it('non-gift florist orders have no sender data', async () => {
     const { generateIndustryOrders } = await import('../modules/auth/industry-data.js');
-    const { BAY_AREA_LOCATIONS } = await import('../modules/auth/demo-seed.js');
-    const orders = generateIndustryOrders('florist', 50, BAY_AREA_LOCATIONS.slice(0, 5));
+    const { sfPlaces } = await import('../modules/demo/places.js');
+    const orders = generateIndustryOrders('florist', 50, sfPlaces.slice(0, 5));
     const nonGifts = orders.filter(o => !o.isGift);
     // Some should be non-gifts (20% probability)
     for (const order of nonGifts) {
@@ -156,8 +156,8 @@ describe('Florist demo data', () => {
 
   it('non-florist industries do not generate sender data', async () => {
     const { generateIndustryOrders } = await import('../modules/auth/industry-data.js');
-    const { BAY_AREA_LOCATIONS } = await import('../modules/auth/demo-seed.js');
-    const orders = generateIndustryOrders('courier', 10, BAY_AREA_LOCATIONS.slice(0, 5));
+    const { sfPlaces } = await import('../modules/demo/places.js');
+    const orders = generateIndustryOrders('courier', 10, sfPlaces.slice(0, 5));
     for (const order of orders) {
       expect(order.senderName).toBeUndefined();
       expect(order.isGift).toBeUndefined();

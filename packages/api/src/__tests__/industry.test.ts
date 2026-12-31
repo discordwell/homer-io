@@ -1,6 +1,6 @@
 import { describe, it, expect, vi } from 'vitest';
-import { generateIndustryOrders, INDUSTRY_ORDER_TEMPLATES, pickIndustryItem } from '../modules/auth/industry-data.js';
-import { BAY_AREA_LOCATIONS, generateDemoOrders } from '../modules/auth/demo-seed.js';
+import { generateIndustryOrders, INDUSTRY_ORDER_TEMPLATES } from '../modules/auth/industry-data.js';
+import { sfPlaces } from '../modules/demo/places.js';
 
 // Mock config for onboarding service import
 vi.mock('../../config.js', () => ({
@@ -81,7 +81,7 @@ describe('Industry order templates', () => {
 });
 
 describe('generateIndustryOrders', () => {
-  const locations = BAY_AREA_LOCATIONS.slice(0, 5);
+  const locations = sfPlaces.slice(0, 5);
 
   it('generates the requested number of orders', () => {
     const orders = generateIndustryOrders('courier', 10, locations);
@@ -141,39 +141,6 @@ describe('generateIndustryOrders', () => {
         expect(o.createdAt).toBeInstanceOf(Date);
       });
     }
-  });
-});
-
-describe('pickIndustryItem', () => {
-  it('returns a string for each industry', () => {
-    const industries = ['courier', 'restaurant', 'florist', 'pharmacy', 'cannabis', 'grocery', 'furniture', 'other'] as const;
-    for (const industry of industries) {
-      const item = pickIndustryItem(industry);
-      expect(typeof item).toBe('string');
-      expect(item.length).toBeGreaterThan(0);
-    }
-  });
-});
-
-describe('generateDemoOrders with industry', () => {
-  it('generates industry-flavored orders when industry is provided', () => {
-    const orders = generateDemoOrders(undefined, 'pharmacy');
-    expect(orders.length).toBeGreaterThanOrEqual(15);
-    // Industry-flavored orders have the richer schema
-    orders.forEach(o => {
-      expect(o.recipientName).toBeDefined();
-      expect(o.deliveryAddress).toBeDefined();
-      expect('requiresSignature' in o).toBe(true);
-    });
-  });
-
-  it('generates generic orders without industry (backward compat)', () => {
-    const orders = generateDemoOrders();
-    expect(orders.length).toBeGreaterThanOrEqual(15);
-    orders.forEach(o => {
-      expect(o.recipientName).toBeDefined();
-      expect(o.deliveryAddress).toBeDefined();
-    });
   });
 });
 

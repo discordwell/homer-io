@@ -8,7 +8,6 @@ import { users } from '../../lib/db/schema/users.js';
 import { cacheGet, cacheSet, cacheDelete } from '../../lib/cache.js';
 import { seedDemoOrg } from './demo-seed.js';
 import { generateAuthResponse } from './service.js';
-import { getNearestCity } from '../../lib/geocoding.js';
 import { isDisposableEmail } from './disposable-domains.js';
 import { HttpError } from '../../lib/errors.js';
 import type { AuthResponse } from '@homer-io/shared';
@@ -112,12 +111,6 @@ export async function handleDemoSession(
   await cacheSet(lockKey, true, 30); // 30s lock TTL
 
   try {
-    // Resolve city name for tenant naming
-    const cityName = body.city
-      || (body.lat != null && body.lng != null
-        ? getNearestCity(body.lat, body.lng).city
-        : 'Demo');
-
     const slug = `demo-${randomBytes(4).toString('hex')}`;
 
     // Create tenant + user in transaction (use submitted email)
@@ -125,7 +118,7 @@ export async function handleDemoSession(
       const [tenant] = await tx
         .insert(tenants)
         .values({
-          name: `Demo — ${cityName}`,
+          name: 'Poppy Lane Flowers',
           slug,
           isDemo: true,
         })

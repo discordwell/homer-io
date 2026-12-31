@@ -1,6 +1,17 @@
 import type { Industry } from '@homer-io/shared';
 import type { GeneratedAddress } from '../../lib/geocoding.js';
-import { RECIPIENT_FIRST, RECIPIENT_LAST } from './demo-seed.js';
+
+const RECIPIENT_FIRST = [
+  'Emma', 'Liam', 'Olivia', 'Noah', 'Ava', 'Ethan', 'Sophia', 'Mason',
+  'Isabella', 'James', 'Mia', 'Benjamin', 'Charlotte', 'Lucas', 'Amelia',
+  'Henry', 'Harper', 'Alexander', 'Evelyn', 'Daniel',
+];
+
+const RECIPIENT_LAST = [
+  'Smith', 'Johnson', 'Williams', 'Brown', 'Jones', 'Garcia', 'Miller',
+  'Davis', 'Rodriguez', 'Martinez', 'Hernandez', 'Lopez', 'Gonzalez',
+  'Wilson', 'Anderson', 'Thomas', 'Taylor', 'Moore', 'Jackson', 'Martin',
+];
 
 // ---------------------------------------------------------------------------
 // Per-industry order templates
@@ -222,7 +233,6 @@ export { TEMPLATES as INDUSTRY_ORDER_TEMPLATES };
 
 // ---------------------------------------------------------------------------
 // Generate industry-flavored orders
-// (Recipient name pools imported from demo-seed.ts)
 // ---------------------------------------------------------------------------
 
 export interface IndustryOrderData {
@@ -427,12 +437,4 @@ export function generateIndustryOrders(
       ...(haulAway ? { haulAway } : {}),
     };
   });
-}
-
-/**
- * Generate an industry-flavored item description for historical/analytics orders.
- * Lighter than full generateIndustryOrders — just returns the item text.
- */
-export function pickIndustryItem(industry: Industry): string {
-  return pick(TEMPLATES[industry].items);
 }

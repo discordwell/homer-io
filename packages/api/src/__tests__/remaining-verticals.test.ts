@@ -116,8 +116,8 @@ describe('DB schema — new vertical columns', () => {
 describe('Restaurant demo data', () => {
   it('generates restaurant orders with high priority', async () => {
     const { generateIndustryOrders } = await import('../modules/auth/industry-data.js');
-    const { BAY_AREA_LOCATIONS } = await import('../modules/auth/demo-seed.js');
-    const orders = generateIndustryOrders('restaurant', 10, BAY_AREA_LOCATIONS.slice(0, 5));
+    const { sfPlaces } = await import('../modules/demo/places.js');
+    const orders = generateIndustryOrders('restaurant', 10, sfPlaces.slice(0, 5));
     orders.forEach(o => expect(o.priority).toBe('high'));
   });
 });
@@ -125,8 +125,8 @@ describe('Restaurant demo data', () => {
 describe('Grocery demo data', () => {
   it('generates grocery orders with temperature zones', async () => {
     const { generateIndustryOrders } = await import('../modules/auth/industry-data.js');
-    const { BAY_AREA_LOCATIONS } = await import('../modules/auth/demo-seed.js');
-    const orders = generateIndustryOrders('grocery', 30, BAY_AREA_LOCATIONS.slice(0, 5));
+    const { sfPlaces } = await import('../modules/demo/places.js');
+    const orders = generateIndustryOrders('grocery', 30, sfPlaces.slice(0, 5));
     const withZones = orders.filter(o => o.temperatureZone);
     expect(withZones.length).toBe(30); // all
     const frozen = orders.filter(o => o.temperatureZone === 'frozen');
@@ -137,8 +137,8 @@ describe('Grocery demo data', () => {
 describe('Furniture demo data', () => {
   it('generates furniture orders with crew/assembly/haul-away', async () => {
     const { generateIndustryOrders } = await import('../modules/auth/industry-data.js');
-    const { BAY_AREA_LOCATIONS } = await import('../modules/auth/demo-seed.js');
-    const orders = generateIndustryOrders('furniture', 30, BAY_AREA_LOCATIONS.slice(0, 5));
+    const { sfPlaces } = await import('../modules/demo/places.js');
+    const orders = generateIndustryOrders('furniture', 30, sfPlaces.slice(0, 5));
 
     const twoPerson = orders.filter(o => o.crewSize === 2);
     expect(twoPerson.length).toBeGreaterThan(10); // ~70%

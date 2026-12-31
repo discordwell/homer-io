@@ -99,8 +99,8 @@ describe('HIPAA-safe driver view', () => {
 describe('Pharmacy demo data', () => {
   it('generates pharmacy orders with controlled/cold chain/prescriber data', async () => {
     const { generateIndustryOrders } = await import('../modules/auth/industry-data.js');
-    const { BAY_AREA_LOCATIONS } = await import('../modules/auth/demo-seed.js');
-    const orders = generateIndustryOrders('pharmacy', 50, BAY_AREA_LOCATIONS.slice(0, 5));
+    const { sfPlaces } = await import('../modules/demo/places.js');
+    const orders = generateIndustryOrders('pharmacy', 50, sfPlaces.slice(0, 5));
     expect(orders.length).toBe(50);
 
     // All pharmacy orders should have patient DOB and prescriber
