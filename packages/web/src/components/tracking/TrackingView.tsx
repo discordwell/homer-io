@@ -28,7 +28,7 @@ export function TrackingView({ data, now, onWish, onThanks, lostSince, mapReady 
   const words = say(data, now);
   const van = 'van' in state ? state.van : null;
   // Nothing on this page answers "so when?", only the shop can.
-  const needsCall = shop.phone && (state.is === 'cancelled' || (state.is === 'planned' && data.late));
+  const askShop = state.is === 'cancelled' || (state.is === 'planned' && data.late);
 
   return (
     <div className="tk" style={style} data-state={state.is}>
@@ -57,7 +57,7 @@ export function TrackingView({ data, now, onWish, onThanks, lostSince, mapReady 
               {data.todo.map((todo) => <li key={todo.kind}><Icon name={todo.kind} />{sayTodo(todo)}</li>)}
             </ul>
           )}
-          {needsCall && <a className="tk-go" href={telephone(shop.phone!)}>Call {shop.name}</a>}
+          {askShop && shop.phone && <a className="tk-go" href={telephone(shop.phone)}>Call {shop.name}</a>}
           {data.canWrite && state.is !== 'missed' && <Note data={data} onWish={onWish} />}
           {state.is === 'delivered' && <Thanks data={data} onThanks={onThanks} />}
         </div>
@@ -67,7 +67,7 @@ export function TrackingView({ data, now, onWish, onThanks, lostSince, mapReady 
         {state.is === 'delivered' && (gift?.message || state.photos[0]) && (
           <div className="tk-arrived">
             {gift?.message && <GiftCard message={gift.message} from={gift.from} />}
-            {state.photos[0] && <img className="tk-photo" src={state.photos[0]} alt="Where it was left" />}
+            {state.photos[0] && <img className="tk-photo" src={state.photos[0]} alt="Photo of the delivery" />}
           </div>
         )}
       </div>
@@ -89,7 +89,7 @@ export function TrackingNothing({ kind, onRetry }: { kind: 'unknown' | 'down'; o
       <div className="tk-sky">
         <div className="tk-when">
           <h1>{unknown ? 'No delivery here' : 'No answer'}</h1>
-          <p>{unknown ? 'Open the link in your text message again, or ask the shop that sent it.' : 'We could not load your delivery. It is still on its way.'}</p>
+          <p>{unknown ? 'Open the link in your text message again, or ask the shop that sent it.' : 'This page could not load. It changes nothing about your delivery.'}</p>
         </div>
         <EmptyLot />
       </div>
