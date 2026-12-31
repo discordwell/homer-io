@@ -33,6 +33,8 @@ const { podRoutes } = await import('../modules/pod/routes.js');
 const { podLink } = await import('../modules/pod/service.js');
 const { fileRoutes } = await import('../modules/files/routes.js');
 const { tapTime } = await import('../lib/tap-time.js');
+const { phoneLinkRoutes } = await import('../modules/driver/phone-link.js');
+const { sign } = await import('../lib/signed.js');
 
 beforeEach(() => { answers.length = 0; notified.mockClear(); });
 
@@ -51,6 +53,17 @@ describe('ending a stop twice', () => {
   it('refuses another result', async () => {
     alreadyEnded();
     await expect(completeStop('shop', 'r', 'o', { status: 'failed' })).rejects.toMatchObject({ statusCode: 422 });
+  });
+});
+
+describe('a phone link', () => {
+  it('opens no office account, even when its owner also drives', async () => {
+    const app = Fastify();
+    await app.register(phoneLinkRoutes);
+    const until = Math.floor(Date.now() / 1000) + 60;
+    answers.push([{ id: 'd', userId: 'boss' }], [{ id: 'boss', role: 'owner', isActive: true }]);
+    const res = await app.inject({ method: 'POST', url: `/d.${until}.${sign('phone', 'd', until)}` });
+    expect(res.statusCode).toBe(403);
   });
 });
 

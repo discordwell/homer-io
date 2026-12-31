@@ -44,6 +44,8 @@ export async function phoneLinkRoutes(app: FastifyInstance) {
   app.post('/:code', async (request) => {
     const user = await accountOf(driverOf((request.params as { code: string }).code));
     if (!user.isActive) throw new HttpError(403, 'This account is closed. Ask the office.');
+    // An owner who also drives has an owner's account; the office must not be able to hand that out.
+    if (user.role !== 'driver') throw new HttpError(403, 'You have an office account. Sign in with your email.');
     return generateAuthResponse(app, user);
   });
 }
