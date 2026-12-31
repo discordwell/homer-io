@@ -1,7 +1,8 @@
 import type { LayerSpecification } from 'maplibre-gl';
 import type { ResolvedTheme } from '../../stores/theme.js';
 
-export const OVERLAY_SOURCES = ['hm-routes', 'hm-stops'] as const;
+/** Content that stays, and above it content that changes many times a second, so that only little is drawn anew. */
+export const OVERLAYS = ['hm', 'hm-preview'] as const;
 
 const TONE: Record<ResolvedTheme, { ring: string; waiting: string; done: string; failed: string; halo: string }> = {
   dark: { ring: '#0B101A', waiting: '#E7ECF4', done: '#34445C', failed: '#EF4444', halo: '#0B101A' },
@@ -9,27 +10,27 @@ const TONE: Record<ResolvedTheme, { ring: string; waiting: string; done: string;
 };
 
 /** Routes and stops, drawn by the GL renderer so that 300 stops stay smooth. */
-export function overlayLayers(theme: ResolvedTheme): LayerSpecification[] {
+export function overlayLayers(theme: ResolvedTheme, name: (typeof OVERLAYS)[number]): LayerSpecification[] {
   const t = TONE[theme];
   const opacity = ['case', ['get', 'dim'], 0.18, ['get', 'done'], 0.35, 0.95] as unknown as number;
   return [
     {
-      id: 'hm-route-halo', type: 'line', source: 'hm-routes', filter: ['!', ['get', 'straight']],
+      id: `${name}-route-halo`, type: 'line', source: `${name}-routes`, filter: ['!', ['get', 'straight']],
       layout: { 'line-cap': 'round', 'line-join': 'round' },
       paint: { 'line-color': t.halo, 'line-width': 7, 'line-opacity': ['case', ['get', 'dim'], 0, 0.55] },
     },
     {
-      id: 'hm-route', type: 'line', source: 'hm-routes', filter: ['!', ['get', 'straight']],
+      id: `${name}-route`, type: 'line', source: `${name}-routes`, filter: ['!', ['get', 'straight']],
       layout: { 'line-cap': 'round', 'line-join': 'round' },
       paint: { 'line-color': ['get', 'color'], 'line-width': ['interpolate', ['linear'], ['zoom'], 10, 2.4, 15, 4.5], 'line-opacity': opacity },
     },
     {
-      id: 'hm-route-straight', type: 'line', source: 'hm-routes', filter: ['get', 'straight'],
+      id: `${name}-route-straight`, type: 'line', source: `${name}-routes`, filter: ['get', 'straight'],
       layout: { 'line-cap': 'round', 'line-join': 'round' },
       paint: { 'line-color': ['get', 'color'], 'line-width': 2.4, 'line-dasharray': [0.4, 2], 'line-opacity': opacity },
     },
     {
-      id: 'hm-stop', type: 'circle', source: 'hm-stops',
+      id: `${name}-stop`, type: 'circle', source: `${name}-stops`,
       paint: {
         'circle-radius': ['interpolate', ['linear'], ['zoom'],
           10, ['match', ['get', 'state'], 'next', 6, 'done', 3, 4.5],
@@ -44,7 +45,7 @@ export function overlayLayers(theme: ResolvedTheme): LayerSpecification[] {
       },
     },
     {
-      id: 'hm-stop-label', type: 'symbol', source: 'hm-stops', minzoom: 11.6,
+      id: `${name}-stop-label`, type: 'symbol', source: `${name}-stops`, minzoom: 11.6,
       filter: ['!=', ['get', 'state'], 'done'],
       layout: {
         'text-field': ['get', 'label'], 'text-font': ['Noto Sans Bold'],

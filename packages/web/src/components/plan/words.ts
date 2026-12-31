@@ -1,0 +1,67 @@
+import type { DayBoard, PlanChange, VanTiming } from '@homer-io/shared/planning';
+
+const time = new Intl.DateTimeFormat(undefined, { hour: 'numeric', minute: '2-digit', timeZone: 'UTC' });
+const hour = new Intl.DateTimeFormat(undefined, { hour: 'numeric', timeZone: 'UTC' });
+// "10:24" where the axis already says morning or afternoon.
+const short = (text: string) => text.replace(/\s?[AP]M$/i, '');
+
+/** Seconds on the clock of the day, as people write the time. */
+export const clock = (t: number) => time.format(t * 1000);
+export const clockShort = (t: number) => short(clock(t));
+export const hourName = (t: number) => hour.format(t * 1000);
+
+export function count(n: number, one: string, many = `${one}s`): string {
+  return `${n} ${n === 1 ? one : many}`;
+}
+
+export function span(seconds: number): string {
+  const min = Math.round(Math.abs(seconds) / 60);
+  if (min < 60) return `${min} min`;
+  return min % 60 ? `${Math.floor(min / 60)} h ${min % 60} min` : `${min / 60} h`;
+}
+
+export function far(meters: number, units: DayBoard['units']): string {
+  const n = Math.abs(meters) / (units === 'metric' ? 1000 : 1609.344);
+  return `${n < 10 ? n.toFixed(1) : Math.round(n)} ${units === 'metric' ? 'km' : 'mi'}`;
+}
+
+const OVER: Record<string, string> = { weight: 'too heavy', volume: 'too full', count: 'too many parcels', stops: 'too many stops' };
+export const tooMuch = (over: string[]) => over.map((o) => OVER[o] ?? 'too much').join(', ');
+
+export interface Cost {
+  /** What a customer or the driver would feel. */
+  bad: string;
+  /** The driving: "+6 min, +2.1 km". */
+  drive: string;
+}
+
+export function costInWords(change: PlanChange, units: DayBoard['units']): Cost {
+  const bad: string[] = [];
+  if (change.over.length) bad.push(tooMuch(change.over));
+  if (change.lateStops > 0) bad.push(`${count(change.lateStops, 'customer')} late`);
+  else if (change.lateSeconds >= 60) bad.push(`${span(change.lateSeconds)} later`);
+  if (change.overtime >= 60) bad.push(`${span(change.overtime)} overtime`);
+  if (Math.abs(change.driveSeconds) < 30 && Math.abs(change.driveMeters) < 300) return { bad: bad.join(', '), drive: 'No extra driving' };
+  const signed = (n: number, text: string) => (/^0(\.0)? /.test(text) ? [] : [`${n > 0 ? '+' : '−'}${text}`]);
+  const drive = [...signed(change.driveSeconds, span(change.driveSeconds)), ...signed(change.driveMeters, far(change.driveMeters, units))];
+  return { bad: bad.join(', '), drive: drive.join(', ') };
+}
+
+/** The one thing to know about the day, and whether it is good news. */
+export function headline(day: DayBoard, times: VanTiming[]): { text: string; tone: 'todo' | 'bad' | 'good' | 'quiet' } {
+  const left = day.plan.left.length;
+  const placed = times.reduce((n, t) => n + t.stops.length, 0);
+  if (left + placed === 0) return { text: 'No open orders', tone: 'quiet' };
+  if (placed === 0) return { text: `${count(left, 'order')} to plan`, tone: 'todo' };
+  const late = times.reduce((n, t) => n + t.lateStops, 0);
+  const full = times.find((t) => t.over.length);
+  const long = [...times].sort((a, b) => b.overtime - a.overtime)[0];
+  const bad = [
+    left && `${count(left, 'order')} without a van`,
+    late && `${count(late, 'customer')} late`,
+  ].filter(Boolean).join(', ');
+  if (bad) return { text: bad, tone: 'bad' };
+  if (full) return { text: `${day.vans[full.vanId].name}: ${tooMuch(full.over)}`, tone: 'bad' };
+  if (long.overtime >= 300) return { text: `${day.vans[long.vanId].name} works ${span(long.overtime)} too long`, tone: 'bad' };
+  return { text: 'Everyone on time', tone: 'good' };
+}

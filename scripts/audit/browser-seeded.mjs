@@ -405,32 +405,6 @@ const DRIVER_UPCOMING_ROUTES = [
   },
 ];
 
-const DISPATCH_PREVIEW = {
-  routes: [
-    {
-      id: 'dispatch-route-1',
-      name: 'Auto Dispatch 1',
-      driverName: 'Alex Rivera',
-      totalStops: 4,
-      estimatedDistance: 11.4,
-      reasoning: 'Balanced cold-chain urgency with current vehicle location.',
-      status: 'planned',
-    },
-    {
-      id: 'dispatch-route-2',
-      name: 'Auto Dispatch 2',
-      driverName: 'Taylor Kim',
-      totalStops: 3,
-      estimatedDistance: 8.1,
-      reasoning: 'Kept signature-required stops clustered downtown.',
-      status: 'planned',
-    },
-  ],
-  unassignedOrderIds: [],
-  totalOrders: 7,
-  totalDrivers: 2,
-};
-
 const ROUTE_RISK = [
   {
     orderId: 'order-1001',
@@ -1187,16 +1161,6 @@ function createApiHandler(scenario, state) {
       return;
     }
 
-    if (pathname === '/dispatch/auto-dispatch' && method === 'POST') {
-      await fulfillJson(route, DISPATCH_PREVIEW);
-      return;
-    }
-
-    if (pathname === '/dispatch/auto-dispatch/confirm' && method === 'POST') {
-      await fulfillJson(route, { success: true });
-      return;
-    }
-
     if (pathname === '/driver/current-route' && method === 'GET') {
       await fulfillJson(route, fixtures.driverCurrentRoute);
       return;
@@ -1513,50 +1477,15 @@ async function checkOwnerOrdersBillingBlocked(page, result, issues) {
 }
 
 async function checkOwnerRoutesPopulated(page, result, issues) {
-  const evidence = [result.screenshotPaths.top];
   await ensureVisible(
     page,
-    page.getByText(/AI Auto-Dispatch/i),
+    page.getByRole('button', { name: /plan the day/i }),
     issues,
     'P1',
-    'Routes route hides the auto-dispatch panel',
-    'The routes page should show the auto-dispatch surface when routes and unassigned orders are present.',
-    evidence,
+    'Routes route does not lead to the plan board',
+    'The routes page should lead to the board that plans all open orders.',
+    [result.screenshotPaths.top],
   );
-
-  const runButton = page.getByRole('button', { name: /run auto-dispatch/i });
-  if (!await ensureVisible(
-    page,
-    runButton,
-    issues,
-    'P2',
-    'Routes route does not expose the auto-dispatch CTA',
-    'The routes page should let the operator run auto-dispatch from the main panel.',
-    evidence,
-  )) {
-    return;
-  }
-
-  if (await runButton.isDisabled()) {
-    issues.push(issue(
-      'P2',
-      'Auto-dispatch CTA is disabled despite available work and drivers',
-      'With unassigned orders and available drivers in the fixture, auto-dispatch should be runnable.',
-      evidence,
-    ));
-    return;
-  }
-
-  await runButton.click();
-  await page.waitForTimeout(500);
-  if ((await page.getByText(/Dispatch Preview/i).count()) === 0) {
-    issues.push(issue(
-      'P1',
-      'Auto-dispatch does not transition to a preview state',
-      'Running auto-dispatch should produce a preview instead of leaving the operator in place with no feedback.',
-      evidence,
-    ));
-  }
 }
 
 async function checkOwnerRoutesEmpty(page, result, issues) {

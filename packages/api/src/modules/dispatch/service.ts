@@ -66,8 +66,7 @@ export async function sendOut(tenantId: string, date?: string, userId?: string):
   const drafts = day.routes.filter((r) => r.status === 'draft' && r.driverId);
   await Promise.all(drafts.map((r) => transitionRouteStatus(tenantId, r.id, 'planned', userId)));
   await logActivity({ tenantId, userId, action: 'routes_sent_out', entityType: 'dispatch', metadata: { date: day.board.date, routes: drafts.length } });
-  changed(tenantId, day.board.date);
-  return getDay(tenantId, day.board.date);
+  return planOf(await changedDay(tenantId, day.board.date));
 }
 
 /** A van that does not work gives its stops back, and stays home until switched on again. */
@@ -80,14 +79,15 @@ export async function setVanOff(tenantId: string, driverId: string, off: boolean
     await write(tenantId, day, stops.reduce((p, id) => moveJob(p, id, null), day.board.plan), day.board.pinned);
   }
   await changeSettings(tenantId, (s) => ({ ...s, off: [...(s.off ?? []).filter((id) => id !== driverId), ...(off ? [driverId] : [])] }));
-  changed(tenantId, day.board.date);
-  return getDay(tenantId, day.board.date);
+  return changedDay(tenantId, day.board.date);
 }
 
 export async function setUpDays(tenantId: string, input: DaySetupInput, date?: string): Promise<DayBoard> {
   await changeSettings(tenantId, (s) => ({ ...s, ...input }));
   return getDay(tenantId, date);
 }
+
+const planOf = ({ version, plan, pinned, sent, geometry }: DayBoard): DayPlan => ({ version, plan, pinned, sent, geometry });
 
 async function changeSettings(tenantId: string, change: (s: DaySettings) => DaySettings) {
   await db.transaction(async (tx) => {
@@ -106,8 +106,11 @@ async function meter(tenantId: string, date: string) {
 
 const stale = () => new HttpError(409, 'The plan has changed meanwhile. Here is the new one.');
 
-function changed(tenantId: string, date: string) {
-  broadcastToTenant(tenantId, 'dispatch:changed', { date });
+/** The day as it is now, told to every open board. */
+async function changedDay(tenantId: string, date: string): Promise<DayBoard> {
+  const day = await getDay(tenantId, date);
+  broadcastToTenant(tenantId, 'dispatch:changed', { date, version: day.version });
+  return day;
 }
 
 /** What the copilot and the command line say about a plan. */
@@ -207,9 +210,7 @@ async function write(tenantId: string, day: Day, plan: Plan, pinned: string[]): 
   });
 
   await cacheSet(pinsKey(tenantId, date), pinned, TWO_DAYS);
-  changed(tenantId, date);
-  const { version, plan: saved, pinned: pins, sent, geometry } = await getDay(tenantId, date);
-  return { version, plan: saved, pinned: pins, sent, geometry };
+  return planOf(await changedDay(tenantId, date));
 }
 
 type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];

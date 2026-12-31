@@ -1,0 +1,299 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { moveJob, vanOf, type DayBoard, type Plan } from '@homer-io/shared/planning';
+import { hoursShown, onlyKnown, quotesFor, reorder, timesOf, type Quote } from './board.js';
+import { UndoIcon } from './icons.js';
+import { Lanes } from './Lanes.js';
+import { PlanMap } from './PlanMap.js';
+import { StopPanel, VanPanel } from './StopPanel.js';
+import { TRAY, useStopDrag, type Held } from './useStopDrag.js';
+import { VanList } from './VanList.js';
+import { clock, costInWords, count, far, headline } from './words.js';
+import './plan.css';
+
+export interface PlanBoardProps {
+  day: DayBoard;
+  /** "Today", or whatever the day is called. */
+  title: string;
+  /** Seconds on the clock of the day, when it is today. */
+  now?: number;
+  busy?: 'plan' | 'send' | null;
+  /** The plan was changed by hand. */
+  onChange: (plan: Plan, pinned: string[]) => void;
+  /** Plan all that is open. Stops in `day.pinned` are to stay on their van. */
+  onPlan: () => void;
+  onSend: () => void;
+  onVanOff?: (vanId: string, off: boolean) => void;
+  /** Goes beside the title, such as a switch to another day. */
+  extra?: React.ReactNode;
+}
+
+const NARROW = 760;
+/** From this many vans on, the lanes go beside the map instead of below it, so that all are seen at once. */
+const MANY = 10;
+
+/** The day on one screen: a map, one lane per van, and the orders that still need one. */
+export function PlanBoard({ day, title, now, busy = null, onChange, onPlan, onSend, onVanOff, extra }: PlanBoardProps) {
+  const box = useRef<HTMLDivElement>(null);
+  const [width, setWidth] = useState(() => (typeof window === 'undefined' ? 1200 : window.innerWidth));
+  const narrow = width <= NARROW;
+  const many = day.problem.vans.length >= MANY;
+  // The names, the map beside and the margins, as in plan.css.
+  const lanesWidth = width - (many ? 176 + Math.round(width * 0.36) + 30 : 216 + 18);
+  useEffect(() => {
+    const watch = new ResizeObserver(([e]) => setWidth(e.contentRect.width));
+    watch.observe(box.current!);
+    return () => watch.disconnect();
+  }, []);
+
+  const [selected, setSelected] = useState<string | null>(null);
+  const [looking, setLooking] = useState<string | null>(null);
+  const [hovered, setHovered] = useState<string | null>(null);
+  const [openVan, setOpenVan] = useState<string | null>(null);
+  const [focused, setFocused] = useState<string | null>(null);
+  const [past, setPast] = useState<{ plan: Plan; pinned: string[] }[]>([]);
+  /** Orders the last planning found no van for; planning again would not either. */
+  const [hopeless, setHopeless] = useState('');
+
+  const change = useCallback((plan: Plan, pinned: string[]) => {
+    setPast((p) => [...p.slice(-49), { plan: day.plan, pinned: day.pinned }]);
+    onChange(plan, pinned);
+  }, [day.plan, day.pinned, onChange]);
+
+  const move = useCallback((jobId: string, quote: Quote | null) => {
+    setSelected(null);
+    setLooking(null);
+    if (!quote) change(moveJob(day.plan, jobId, null), day.pinned.filter((id) => id !== jobId));
+    else change(quote.plan, [...new Set([...day.pinned, jobId])]);
+  }, [change, day.plan, day.pinned]);
+
+  const undo = useCallback(() => {
+    const last = past.at(-1);
+    if (!last) return;
+    setPast(past.slice(0, -1));
+    onChange(onlyKnown(day, last.plan), last.pinned);
+  }, [past, day, onChange]);
+
+  const base = useMemo(() => timesOf(day.problem, day.plan), [day.problem, day.plan]);
+  const hours = useMemo(() => hoursShown(day, base), [day, base]);
+  /** What dropping it there would cost; null where nothing would change or it leaves the plan. */
+  const quoteOf = useCallback((h: Held): Quote | null => {
+    if (h.over === null || h.over === TRAY || !day.stops[h.jobId]) return null;
+    const own = vanOf(day.plan, h.jobId);
+    if (h.over !== own) return quotesFor(day, h.jobId).get(h.over) ?? null;
+    return h.index === undefined ? null : reorder(day, h.jobId, own, h.index);
+  }, [day]);
+
+  const { held, hold, start, lanesRef, ghostRef } = useStopDrag({
+    vanOf: (id) => vanOf(day.plan, id),
+    indexAt: (id, share) => {
+      const t = base.find((x) => x.stops.some((s) => s.jobId === id))!;
+      const at = hours[0] + share * (hours[1] - hours[0]);
+      return t.stops.filter((s) => s.jobId !== id && (s.start + s.leave) / 2 < at).length;
+    },
+    onDrop: (h) => drop(h),
+    onTap: (id) => { setSelected(id); setFocused(id); },
+  });
+
+  function drop(h: Held) {
+    const own = vanOf(day.plan, h.jobId);
+    if (!day.stops[h.jobId] || h.over === null || (h.over === TRAY && own === null)) return;
+    if (h.over === TRAY) { move(h.jobId, null); return; }
+    const quote = quoteOf(h);
+    if (!quote) return;
+    if (h.over === own && quote.plan.routes[own].join() === day.plan.routes[own].join()) return;
+    move(h.jobId, quote);
+  }
+
+  // One stop is in question: held, or looked at in the panel.
+  const active = held?.jobId ?? selected;
+  const own = active ? vanOf(day.plan, active) : null;
+  const quotes = useMemo(() => (active && day.stops[active] ? quotesFor(day, active) : null), [day, active]);
+  const over = held ? held.over : looking;
+  const place = held?.index;
+  const preview = useMemo((): Plan => {
+    if (!active || !over) return day.plan;
+    if (over === TRAY) return own ? moveJob(day.plan, active, null) : day.plan;
+    if (over === own) return place === undefined ? day.plan : reorder(day, active, own, place).plan;
+    return quotes?.get(over)?.plan ?? day.plan;
+  }, [day, active, over, own, quotes, place]);
+  const times = useMemo(() => timesOf(day.problem, preview), [day.problem, preview]);
+
+  const head = headline(day, base);
+  const placed = base.filter((t) => t.stops.length);
+  const stops = placed.reduce((n, t) => n + t.stops.length, 0);
+  const drafts = placed.filter((t) => !day.sent.includes(t.vanId)).length;
+  const left = day.plan.left;
+  const canPlan = left.length > 0 && left.join() !== hopeless;
+
+  const planning = useRef(false);
+  function plan() {
+    planning.current = true;
+    if (stops) setPast((p) => [...p.slice(-49), { plan: day.plan, pinned: day.pinned }]);
+    setSelected(null);
+    onPlan();
+  }
+  useEffect(() => {
+    if (busy || !planning.current) return;
+    planning.current = false;
+    setHopeless(left.join());
+  }, [busy, left]);
+
+  const order = useMemo(() => base.map((t) => t.stops.map((s) => s.jobId)), [base]);
+  const tabStop = focused && (order.some((r) => r.includes(focused))) ? focused : order.find((r) => r.length)?.[0] ?? null;
+
+  const go = (jobId: string | undefined) => { if (jobId) box.current?.querySelector<HTMLElement>(`[data-stop="${jobId}"]`)?.focus(); };
+
+  /** A stop picked up with the space bar: up and down choose the van, left and right the place in its own route. */
+  function carry(e: KeyboardEvent) {
+    if (!held || held.by !== 'keys' || e.defaultPrevented) return;
+    const targets = [...day.problem.vans.map((v) => v.id), TRAY];
+    const from = vanOf(day.plan, held.jobId);
+    const done = () => { hold(null); requestAnimationFrame(() => go(held.jobId)); };
+    if (e.key === 'Escape') done();
+    else if (e.key === 'Enter' || e.key === ' ') { done(); drop(held); }
+    else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      const at = targets.indexOf(held.over ?? TRAY);
+      const next = targets[(at + (e.key === 'ArrowDown' ? 1 : -1) + targets.length) % targets.length];
+      hold({ ...held, over: next, index: undefined });
+      lanesRef.current?.querySelector(`[data-lane="${next}"]`)?.scrollIntoView({ block: 'nearest' });
+    } else if ((e.key === 'ArrowLeft' || e.key === 'ArrowRight') && from) {
+      const route = day.plan.routes[from];
+      const at = held.over === from && held.index !== undefined ? held.index : route.indexOf(held.jobId);
+      hold({ ...held, over: from, index: Math.max(0, Math.min(route.length - 1, at + (e.key === 'ArrowRight' ? 1 : -1))) });
+    } else return;
+    e.preventDefault();
+  }
+  // On the window: while it is carried, the stop leaves its lane and the keyboard focus with it.
+  const carrying = useRef(carry);
+  useEffect(() => { carrying.current = carry; });
+  const byKeys = held?.by === 'keys';
+  useEffect(() => {
+    if (!byKeys) return;
+    const listen = (e: KeyboardEvent) => carrying.current(e);
+    window.addEventListener('keydown', listen);
+    return () => window.removeEventListener('keydown', listen);
+  }, [byKeys]);
+
+  function keys(e: React.KeyboardEvent) {
+    if (byKeys) return;
+    if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'z' && !e.shiftKey && past.length) { e.preventDefault(); undo(); return; }
+    const id = (e.target as HTMLElement).closest<HTMLElement>('[data-stop]')?.dataset.stop;
+    if (!id) return;
+    if (e.key === ' ') { e.preventDefault(); setSelected(null); hold({ jobId: id, by: 'keys', over: vanOf(day.plan, id) ?? TRAY }); return; }
+    if (e.key === 'Enter') { e.preventDefault(); setSelected(id); return; }
+    const row = order.findIndex((r) => r.includes(id));
+    if (row < 0) return;
+    const col = order[row].indexOf(id);
+    if (e.key === 'ArrowRight') { e.preventDefault(); go(order[row][col + 1]); }
+    if (e.key === 'ArrowLeft') { e.preventDefault(); go(order[row][col - 1]); }
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      e.preventDefault();
+      const by = e.key === 'ArrowDown' ? 1 : -1;
+      let r = row + by;
+      while (order[r] && !order[r].length) r += by;
+      if (order[r]) go(order[r][Math.min(col, order[r].length - 1)]);
+    }
+  }
+
+  const openLane = useCallback((v: string) => { setSelected(null); setOpenVan((o) => (o === v ? null : v)); }, []);
+
+  const said = (() => {
+    if (!held || held.by !== 'keys') return '';
+    const name = day.stops[held.jobId].name;
+    if (held.over === TRAY || held.over === null) return `${name}: no van`;
+    const quote = quoteOf(held);
+    const cost = quote ? costInWords(quote.change, day.units) : null;
+    return `${name} to ${day.vans[held.over].name}: ${cost ? cost.bad || cost.drive : 'on this van now'}`;
+  })();
+  const heldCost = held && held.over && held.over !== TRAY ? quoteOf(held) : null;
+  const ghost = held && day.stops[held.jobId];
+  const words = heldCost ? costInWords(heldCost.change, day.units) : null;
+
+  const main = busy === 'plan' ? <button type="button" className="pb-main" disabled><span className="pb-spin" />Planning</button>
+    : canPlan ? <button type="button" className="pb-main" onClick={plan} disabled={!day.problem.vans.length}>{stops ? `Plan ${left.length} more` : 'Plan the day'}</button>
+      : drafts ? <button type="button" className="pb-main" onClick={onSend} disabled={!!busy}>{busy === 'send' ? <><span className="pb-spin" />Sending</> : `Send out ${count(drafts, 'route')}`}</button>
+        : null;
+
+  return (
+    <div className="pb" ref={box} data-narrow={narrow || undefined} data-holding={held ? held.by : undefined} data-many={many || undefined} data-some={(!many && day.problem.vans.length > 5) || undefined} onKeyDown={keys}>
+      <header className="pb-head">
+        <div className="pb-say">
+          <div className="pb-title"><p>{title}</p>{extra}</div>
+          <h1 className="pb-headline" data-tone={head.tone}>{head.text}</h1>
+          <p className="pb-sum">
+            {stops > 0 && <><span>{count(stops, 'stop')}</span><span>{count(placed.length, 'van')}</span>
+              <span>back by {clock(Math.max(...placed.map((t) => t.back)))}</span><span>{far(placed.reduce((n, t) => n + t.driveMeters, 0), day.units)}</span></>}
+            {stops === 0 && left.length > 0 && <span>{count(day.problem.vans.length, 'van')} free</span>}
+            {!day.streets && <span className="pb-warn">Drive times are rough: no street data</span>}
+          </p>
+        </div>
+        <div className="pb-actions">
+          {past.length > 0 && !busy && <button type="button" className="pb-quiet" onClick={undo}><UndoIcon /> Undo</button>}
+          {stops > 0 && !busy && !canPlan && <button type="button" className="pb-quiet" onClick={plan}>Tidy up</button>}
+          {canPlan && drafts > 0 && !busy && <button type="button" className="pb-quiet" onClick={onSend}>Send out {count(drafts, 'route')}</button>}
+          {main}
+          {!main && stops > 0 && <span className="pb-allsent">All sent</span>}
+        </div>
+      </header>
+
+      <div className="pb-body" ref={lanesRef}>
+        <div className="pb-map">
+          <PlanMap day={day} shown={preview} times={times} active={active} focusVan={openVan ?? hovered} zoomVan={narrow ? openVan : null}
+            onStop={(id) => setSelected(id)} />
+          {selected && quotes && day.stops[selected] && (
+            <>
+              {narrow && <div className="pb-shade" onClick={() => setSelected(null)} />}
+              <StopPanel key={selected} day={day} times={base} jobId={selected} ownVan={own} quotes={quotes} onPreview={setLooking}
+                onMove={(v) => move(selected, v === null ? null : quotes.get(v)!)}
+                onShift={(by) => { const id = selected; const at = day.plan.routes[own!].indexOf(id); const q = reorder(day, id, own!, at + by); change(q.plan, [...new Set([...day.pinned, id])]); }}
+                onClose={() => { setSelected(null); setLooking(null); }} />
+            </>
+          )}
+          {!narrow && !selected && !held && openVan && base.some((t) => t.vanId === openVan) && (
+            <VanPanel key={openVan} day={day} time={base.find((t) => t.vanId === openVan)!} onStop={setSelected}
+              onOff={onVanOff && (() => { setOpenVan(null); onVanOff(openVan, true); })} onClose={() => setOpenVan(null)} />
+          )}
+          {held && own && left.length === 0 && <div className="pb-tray pb-away" data-lane={TRAY} data-over={held.over === TRAY || undefined}>Take off the plan</div>}
+        </div>
+
+        {left.length > 0 && (
+          <section className="pb-tray" data-lane={TRAY} data-over={held?.over === TRAY || undefined} aria-label="Orders without a van">
+            <h3>{held && own ? 'Take off the plan' : `${count(left.length, 'order')} without a van`}</h3>
+            <div className="pb-chips">
+              {left.map((id) => (
+                <button key={id} type="button" className="pb-chip" data-stop={id} data-on={selected === id || undefined} data-held={held?.jobId === id || undefined}
+                  data-urgent={day.stops[id].urgent || undefined} onPointerDown={(e) => start(e, id)}>{day.stops[id].name}</button>
+              ))}
+            </div>
+          </section>
+        )}
+
+        {narrow
+          ? <VanList day={day} times={base} hours={hours} open={openVan} onOpen={setOpenVan} onStop={setSelected} onOff={onVanOff && ((v) => onVanOff(v, true))} />
+          : <Lanes day={day} times={times} hours={hours} held={held} quotes={held ? quotes : null} ownVan={held ? own : null} selected={selected} tabStop={tabStop} now={now} width={lanesWidth}
+              onHover={setHovered} onStopDown={start} onStopFocus={setFocused} onVan={openLane} />}
+
+        <footer className="pb-foot">
+          {day.off.length > 0 && <span>Not working {day.off.map((d) => <button key={d.id} type="button" onClick={() => onVanOff?.(d.id, false)} title="Works after all">{d.name}</button>)}</span>}
+          {day.lost.length > 0 && <span className="pb-warn">{count(day.lost.length, 'order')} without a place on the map: {day.lost.slice(0, 3).map((o) => o.name).join(', ')}{day.lost.length > 3 && ' …'}</span>}
+          {day.more > 0 && <span className="pb-warn">{day.more} more orders wait for another day</span>}
+          {!narrow && stops > 0 && (
+            <span className="pb-legend" aria-hidden="true">
+              <i className="pb-stop" data-promised /> Promised time <i className="pb-stop" /> Any time <i className="pb-wait" /> Waiting
+            </span>
+          )}
+        </footer>
+      </div>
+
+      {ghost && held.by === 'pointer' && (
+        <div className="pb-ghost" ref={ghostRef} aria-hidden="true">
+          <div>
+            <b>{ghost.name}</b>
+            <span>{held.over === TRAY ? 'No van' : words ? <>{words.bad && <em>{words.bad}</em>}{words.bad && ', '}{words.drive}</> : held.over ? 'On this van now' : 'Drop on a van'}</span>
+          </div>
+        </div>
+      )}
+      <div className="pb-said" aria-live="assertive">{said}</div>
+    </div>
+  );
+}
