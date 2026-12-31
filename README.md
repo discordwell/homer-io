@@ -21,7 +21,7 @@ Other directories: `infra/` (Caddy, PM2, OSRM setup), `drizzle/` (SQL migrations
 
 ## Tech Stack
 
-Node.js 22 · Fastify 5 · PostgreSQL 16 + PostGIS · Drizzle ORM · Redis 7 (cache + BullMQ) · Socket.IO · MinIO · React 19 + Vite + Zustand · OSRM + in-house VRP solver for routing · Claude / GPT for NLOps · Turborepo · PM2 + Caddy in production.
+Node.js 22 · Fastify 5 · PostgreSQL 16 + PostGIS · Drizzle ORM · Redis 7 (cache + BullMQ) · Socket.IO · MinIO · React 19 + Vite + Zustand · OSRM street times + own route planner · Claude / GPT for NLOps · Turborepo · PM2 + Caddy in production.
 
 ## Getting Started
 

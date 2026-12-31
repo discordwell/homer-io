@@ -2,14 +2,16 @@
  * OSRM HTTP client for distance/duration matrices and route computation.
  *
  * OSRM expects coordinates as lng,lat (not lat,lng).
- * The table API supports up to ~100 coordinates per request.
  */
 
 import { config } from '../../config.js';
+import { straightLeg } from '../geo.js';
 
 export interface DistanceMatrix {
   durations: number[][]; // seconds
   distances: number[][]; // meters
+  /** Places outside the router's map; their rows and columns are estimates. */
+  outside: number;
 }
 
 export interface RouteResult {
@@ -18,7 +20,10 @@ export interface RouteResult {
   geometry: string; // polyline-encoded geometry
 }
 
-const OSRM_TABLE_LIMIT = 100;
+/** Rows per request. Asked for at the same time, 300 places take about a second. */
+const ROWS = 50;
+/** Farther than this from any street of the router's map, a place counts as outside it. */
+const OFF_MAP_METERS = 1000;
 const TIMEOUT_MS = 10_000;
 const MAX_RETRIES = 1;
 
@@ -30,15 +35,33 @@ export async function getDistanceMatrix(
   coords: [number, number][],
 ): Promise<DistanceMatrix> {
   if (coords.length === 0) {
-    return { durations: [], distances: [] };
+    return { durations: [], distances: [], outside: 0 };
   }
 
-  if (coords.length <= OSRM_TABLE_LIMIT) {
-    return fetchTable(coords);
-  }
+  const all = coords.map(([lat, lng]) => `${lng},${lat}`).join(';');
+  const starts = Array.from({ length: Math.ceil(coords.length / ROWS) }, (_, i) => i * ROWS);
+  const parts = await Promise.all(starts.map(async (from) => {
+    const rows = coords.slice(from, from + ROWS).map((_, i) => from + i);
+    const sources = coords.length > ROWS ? `&sources=${rows.join(';')}` : '';
+    const data = await osrmFetch(`${config.osrm.url}/table/v1/driving/${all}?annotations=duration,distance${sources}`);
+    if (data.code !== 'Ok') {
+      throw new Error(`OSRM table error: ${data.code} ${data.message || ''}`);
+    }
+    return data;
+  }));
 
-  // Batch: for >100 coords, compute full matrix in tiles
-  return fetchTableBatched(coords);
+  // The router puts every place on its nearest street, however far away: outside
+  // its map all places land on the same corner, zero seconds apart.
+  const off = parts.flatMap((p) => p.sources ?? []).map((s: { distance: number }) => s.distance > OFF_MAP_METERS);
+  const durations: (number | null)[][] = parts.flatMap((p) => p.durations);
+  const distances: (number | null)[][] = parts.flatMap((p) => p.distances);
+  durations.forEach((row, i) => row.forEach((seconds, j) => {
+    if (i === j || (seconds !== null && !off[i] && !off[j])) return;
+    const leg = straightLeg(coords[i], coords[j]);
+    durations[i][j] = leg.seconds;
+    distances[i][j] = leg.meters;
+  }));
+  return { durations: durations as number[][], distances: distances as number[][], outside: off.filter(Boolean).length };
 }
 
 /**
@@ -59,6 +82,10 @@ export async function getRoute(
 
   if (data.code !== 'Ok' || !data.routes?.[0]) {
     throw new Error(`OSRM route error: ${data.code} ${data.message || ''}`);
+  }
+
+  if ((data.waypoints ?? []).some((w: { distance: number }) => w.distance > OFF_MAP_METERS)) {
+    throw new Error('OSRM route error: a stop is outside the map');
   }
 
   const route = data.routes[0];
@@ -92,79 +119,6 @@ export async function isOsrmAvailable(): Promise<boolean> {
 }
 
 // ---- Internal ----
-
-async function fetchTable(coords: [number, number][]): Promise<DistanceMatrix> {
-  // OSRM expects lng,lat
-  const coordStr = coords.map(([lat, lng]) => `${lng},${lat}`).join(';');
-  const url = `${config.osrm.url}/table/v1/driving/${coordStr}?annotations=duration,distance`;
-
-  const data = await osrmFetch(url);
-
-  if (data.code !== 'Ok') {
-    throw new Error(`OSRM table error: ${data.code} ${data.message || ''}`);
-  }
-
-  return {
-    durations: data.durations,
-    distances: data.distances,
-  };
-}
-
-async function fetchTableBatched(coords: [number, number][]): Promise<DistanceMatrix> {
-  const n = coords.length;
-  const durations: number[][] = Array.from({ length: n }, () => new Array(n).fill(0));
-  const distances: number[][] = Array.from({ length: n }, () => new Array(n).fill(0));
-
-  // Build tiles of source×destination pairs within the OSRM limit
-  // Strategy: send all coords but use sources/destinations params to partition
-  // OSRM supports sources=0;1;2&destinations=3;4;5 to get a rectangular submatrix
-  const batchSize = Math.floor(OSRM_TABLE_LIMIT / 2); // sources and destinations each get half
-
-  for (let srcStart = 0; srcStart < n; srcStart += batchSize) {
-    const srcEnd = Math.min(srcStart + batchSize, n);
-    for (let dstStart = 0; dstStart < n; dstStart += batchSize) {
-      const dstEnd = Math.min(dstStart + batchSize, n);
-
-      // Build deduplicated coordinate list for this tile
-      const tileIndices = new Set<number>();
-      for (let i = srcStart; i < srcEnd; i++) tileIndices.add(i);
-      for (let j = dstStart; j < dstEnd; j++) tileIndices.add(j);
-      const tileArr = [...tileIndices].sort((a, b) => a - b);
-
-      // Map original indices to tile-local indices
-      const origToTile = new Map<number, number>();
-      tileArr.forEach((orig, tileIdx) => origToTile.set(orig, tileIdx));
-
-      const tileCoords = tileArr.map(i => coords[i]);
-      const coordStr = tileCoords.map(([lat, lng]) => `${lng},${lat}`).join(';');
-
-      const sources = [];
-      for (let i = srcStart; i < srcEnd; i++) sources.push(origToTile.get(i)!);
-      const destinations = [];
-      for (let j = dstStart; j < dstEnd; j++) destinations.push(origToTile.get(j)!);
-
-      const url = `${config.osrm.url}/table/v1/driving/${coordStr}` +
-        `?annotations=duration,distance` +
-        `&sources=${sources.join(';')}` +
-        `&destinations=${destinations.join(';')}`;
-
-      const data = await osrmFetch(url);
-      if (data.code !== 'Ok') {
-        throw new Error(`OSRM batch table error: ${data.code} ${data.message || ''}`);
-      }
-
-      // Copy results into the full matrix
-      for (let si = 0; si < srcEnd - srcStart; si++) {
-        for (let di = 0; di < dstEnd - dstStart; di++) {
-          durations[srcStart + si][dstStart + di] = data.durations[si][di];
-          distances[srcStart + si][dstStart + di] = data.distances[si][di];
-        }
-      }
-    }
-  }
-
-  return { durations, distances };
-}
 
 async function osrmFetch(url: string, retryCount = 0): Promise<any> {
   try {

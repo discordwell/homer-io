@@ -1,22 +1,28 @@
 import { FastifyInstance } from 'fastify';
-import { autoDispatchRequestSchema, confirmDispatchSchema } from '@homer-io/shared';
+import { dayQuerySchema, daySetupSchema, planDaySchema, savePlanSchema, sendOutSchema, vanOffSchema } from '@homer-io/shared';
 import { authenticate, requireRole } from '../../plugins/auth.js';
-import { autoDispatch, confirmDispatch } from './service.js';
+import { getDay, planDay, savePlan, sendOut, setUpDays, setVanOff } from './service.js';
 
 export async function dispatchRoutes(app: FastifyInstance) {
   app.addHook('preHandler', authenticate);
+  app.addHook('preHandler', requireRole('dispatcher'));
 
-  // POST /api/dispatch/auto-dispatch — run AI auto-dispatch to generate a preview
-  app.post('/auto-dispatch', { preHandler: [requireRole('dispatcher')] }, async (request, reply) => {
-    const body = autoDispatchRequestSchema.parse(request.body);
-    const result = await autoDispatch(request.user.tenantId, body, request.user.id);
-    reply.send(result);
+  // The day to plan with all the board needs. Without a date: today, or tomorrow from the last working hour on.
+  app.get('/day', async (request) => getDay(request.user.tenantId, dayQuerySchema.parse(request.query).date));
+
+  app.post('/plan', { config: { rateLimit: { max: 20, timeWindow: '1 minute' } } }, async (request) => {
+    const { saved } = await planDay(request.user.tenantId, planDaySchema.parse(request.body ?? {}), request.user.id);
+    return saved;
   });
 
-  // POST /api/dispatch/auto-dispatch/confirm — confirm selected routes from preview
-  app.post('/auto-dispatch/confirm', { preHandler: [requireRole('dispatcher')] }, async (request, reply) => {
-    const body = confirmDispatchSchema.parse(request.body);
-    const results = await confirmDispatch(request.user.tenantId, body.routeIds, request.user.id);
-    reply.send({ routes: results, confirmed: body.routeIds.length });
+  app.put('/plan', async (request) => savePlan(request.user.tenantId, savePlanSchema.parse(request.body)));
+
+  app.post('/send', async (request) => sendOut(request.user.tenantId, sendOutSchema.parse(request.body ?? {}).date, request.user.id));
+
+  app.put('/vans/:id', async (request) => {
+    const { id } = request.params as { id: string };
+    return setVanOff(request.user.tenantId, id, vanOffSchema.parse(request.body).off, dayQuerySchema.parse(request.query).date);
   });
+
+  app.put('/setup', async (request) => setUpDays(request.user.tenantId, daySetupSchema.parse(request.body), dayQuerySchema.parse(request.query).date));
 }

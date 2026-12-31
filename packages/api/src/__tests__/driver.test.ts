@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { createPodSchema, autoDispatchRequestSchema, createWebhookEndpointSchema, createNotificationTemplateSchema } from '@homer-io/shared';
+import { createPodSchema, planDaySchema, createWebhookEndpointSchema, createNotificationTemplateSchema } from '@homer-io/shared';
 
 describe('Driver API - Input Validation', () => {
   it('validates driver status update input', () => {
@@ -32,8 +32,8 @@ describe('Phase 3 - Cross-Schema Integration', () => {
     // POD
     expect(() => createPodSchema.parse({})).not.toThrow();
 
-    // Auto-dispatch
-    expect(() => autoDispatchRequestSchema.parse({})).not.toThrow();
+    // Planning the day
+    expect(() => planDaySchema.parse({})).not.toThrow();
 
     // Webhook
     expect(() => createWebhookEndpointSchema.parse({

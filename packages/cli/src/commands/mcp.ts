@@ -40,7 +40,7 @@ export function registerMcpCommands(program: Command): void {
       console.log('  homer_routes_list       - List routes');
       console.log('  homer_routes_create     - Create a route');
       console.log('  homer_routes_optimize   - Optimize route stop order');
-      console.log('  homer_dispatch_auto     - Run auto-dispatch');
+      console.log('  homer_dispatch_auto     - Plan the day');
       console.log('  homer_dispatch_status   - Get dispatch status');
       console.log('  homer_drivers_list      - List drivers');
       console.log('  homer_drivers_available - List available drivers');

@@ -1,30 +1,37 @@
 import { z } from 'zod';
 
-export const autoDispatchRequestSchema = z.object({
-  date: z.string().datetime().optional(),
-  maxOrdersPerRoute: z.number().int().min(1).max(200).default(50),
-  prioritizeUrgent: z.boolean().default(true),
-});
-export type AutoDispatchRequest = z.infer<typeof autoDispatchRequestSchema>;
+const day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Use a date like 2026-12-31');
+const clock = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'Use a time like 08:30');
 
-export const autoDispatchRouteSchema = z.object({
-  driverId: z.string().uuid(),
-  driverName: z.string(),
-  orderIds: z.array(z.string().uuid()),
-  estimatedDistance: z.number().optional(),
-  reasoning: z.string(),
-});
-export type AutoDispatchRoute = z.infer<typeof autoDispatchRouteSchema>;
+export const dayQuerySchema = z.object({ date: day.optional() });
 
-export const autoDispatchResponseSchema = z.object({
-  routes: z.array(autoDispatchRouteSchema),
-  unassignedOrderIds: z.array(z.string().uuid()),
-  totalOrders: z.number(),
-  totalDrivers: z.number(),
+export const planDaySchema = z.object({
+  date: day.optional(),
+  /** At most this many stops for one van. */
+  maxStops: z.number().int().min(1).max(200).optional(),
 });
-export type AutoDispatchResponse = z.infer<typeof autoDispatchResponseSchema>;
+export type PlanDayInput = z.infer<typeof planDaySchema>;
 
-export const confirmDispatchSchema = z.object({
-  routeIds: z.array(z.string().uuid()).min(1),
+export const savePlanSchema = z.object({
+  date: day,
+  version: z.string(),
+  /** Order ids in visiting order, by driver id. Orders in no route go back to the tray. */
+  routes: z.record(z.string().uuid(), z.array(z.string().uuid()).max(400)),
+  pinned: z.array(z.string().uuid()).max(1000).default([]),
 });
-export type ConfirmDispatchInput = z.infer<typeof confirmDispatchSchema>;
+export type SavePlanInput = z.infer<typeof savePlanSchema>;
+
+export const sendOutSchema = z.object({ date: day.optional() });
+export type SendOutInput = z.infer<typeof sendOutSchema>;
+
+export const daySetupSchema = z.object({
+  depot: z.object({
+    label: z.string().trim().min(1).max(120),
+    lat: z.number().min(-90).max(90),
+    lng: z.number().min(-180).max(180),
+  }).optional(),
+  workday: z.object({ from: clock, to: clock }).optional(),
+});
+export type DaySetupInput = z.infer<typeof daySetupSchema>;
+
+export const vanOffSchema = z.object({ off: z.boolean() });

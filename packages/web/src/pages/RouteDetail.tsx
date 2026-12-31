@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
+import { routePath } from '@homer-io/shared/planning';
 import { useRoutesStore } from '../stores/routes.js';
 import { RouteMap } from '../components/RouteMap.js';
 import { Badge } from '../components/Badge.js';
@@ -87,12 +88,15 @@ export function RouteDetailPage() {
   const route = currentRoute;
   const pct = route.totalStops > 0 ? (route.completedStops / route.totalStops) * 100 : 0;
 
+  const path = routePath(route.waypoints);
   const mapStops = (route.orders || [])
     .filter(o => o.deliveryLat && o.deliveryLng)
     .map(o => ({
       lat: Number(o.deliveryLat),
       lng: Number(o.deliveryLng),
       label: o.recipientName,
+      done: o.status === 'delivered',
+      failed: o.status === 'failed',
     }));
 
   async function handleOptimize() {
@@ -103,7 +107,7 @@ export function RouteDetailPage() {
       toast(result.message, result.optimized ? 'success' : 'info');
       if (result.optimized) fetchRoute(id);
     } catch (err) {
-      toast(err instanceof Error ? err.message : 'Optimization failed', 'error');
+      toast(err instanceof Error ? err.message : 'That did not work', 'error');
     } finally {
       setOptimizing(false);
     }
@@ -126,7 +130,7 @@ export function RouteDetailPage() {
           </button>
           <button onClick={handleOptimize} disabled={optimizing || (route.orders?.length || 0) < 2}
             style={primaryBtnStyle}>
-            {optimizing ? 'Optimizing...' : 'Optimize Route'}
+            {optimizing ? 'Sorting' : 'Best order'}
           </button>
         </div>
       </div>
@@ -156,14 +160,14 @@ export function RouteDetailPage() {
       {/* Map */}
       {mapStops.length > 0 && (
         <div style={{ marginBottom: 24 }}>
-          <RouteMap stops={mapStops} height="400px" />
+          <RouteMap stops={mapStops} path={path.length ? path : undefined} height="400px" />
         </div>
       )}
 
       {/* Optimization notes */}
       {route.optimizationNotes && (
         <div style={{ background: C.bg2, borderRadius: 12, border: `1px solid ${C.borderStrong}`, padding: 16, marginBottom: 24 }}>
-          <h3 style={{ fontFamily: F.display, fontSize: 15, marginBottom: 8 }}>Optimization Notes</h3>
+          <h3 style={{ fontFamily: F.display, fontSize: 15, marginBottom: 8 }}>Note</h3>
           <p style={{ color: C.dim, fontSize: 14, whiteSpace: 'pre-wrap' }}>{route.optimizationNotes}</p>
         </div>
       )}

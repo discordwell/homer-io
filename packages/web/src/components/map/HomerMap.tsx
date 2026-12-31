@@ -4,7 +4,7 @@ import 'maplibre-gl/dist/maplibre-gl.css';
 import './map.css';
 import { useThemeStore } from '../../stores/theme.js';
 import { basemapStyle } from './basemap-style.js';
-import { overlayLayers } from './overlay-style.js';
+import { OVERLAYS, overlayLayers } from './overlay-style.js';
 import { VanMarker, placeElement } from './markers.js';
 import type { LngLat, MapPlace, MapRoute, MapStop, MapVan } from './types.js';
 
@@ -19,6 +19,8 @@ export interface HomerMapProps {
   stops?: MapStop[];
   vans?: MapVan[];
   places?: MapPlace[];
+  /** Drawn above the rest. Changing it is cheap, however much the rest holds. */
+  preview?: { routes: MapRoute[]; stops: MapStop[] };
   /** Where to look when there is nothing to fit to. */
   center?: LngLat;
   zoom?: number;
@@ -45,7 +47,7 @@ const NONE: never[] = [];
 const NO_VANS: MapVan[] = [];
 
 export default function HomerMap({
-  routes = NONE, stops = NONE, vans = NO_VANS, places = NONE,
+  routes = NONE, stops = NONE, vans = NO_VANS, places = NONE, preview,
   center, zoom = 12, fitKey = '', fitTo, padding = 56, maxFitZoom = 15, glideMs = 900,
   interactive = true, controls = true, className = '',
   onStopClick, onVanClick, onMapClick, ref,
@@ -58,9 +60,9 @@ export default function HomerMap({
   const theme = useThemeStore((s) => s.resolved);
 
   const fitted = useRef<string | null>(null);
-  const latest = useRef({ routes, stops, onStopClick, onVanClick, onMapClick, padding, maxFitZoom });
+  const latest = useRef({ routes, stops, preview, onStopClick, onVanClick, onMapClick, padding, maxFitZoom });
   useEffect(() => {
-    latest.current = { routes, stops, onStopClick, onVanClick, onMapClick, padding, maxFitZoom };
+    latest.current = { routes, stops, preview, onStopClick, onVanClick, onMapClick, padding, maxFitZoom };
   });
 
   useEffect(() => {
@@ -92,12 +94,15 @@ export default function HomerMap({
 
     // setStyle drops our sources, so they are added after every style load.
     map.on('style.load', () => {
-      for (const id of ['hm-routes', 'hm-stops']) {
-        map.addSource(id, { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
+      for (const name of OVERLAYS) {
+        for (const id of [`${name}-routes`, `${name}-stops`]) {
+          map.addSource(id, { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
+        }
+        for (const layer of overlayLayers(useThemeStore.getState().resolved, name)) map.addLayer(layer);
       }
-      for (const layer of overlayLayers(useThemeStore.getState().resolved)) map.addLayer(layer);
       drawRoutes(map, latest.current.routes);
       drawStops(map, latest.current.stops);
+      drawPreview(map, latest.current.preview);
       setReady(true);
     });
 
@@ -132,6 +137,7 @@ export default function HomerMap({
 
   useEffect(() => { if (ready && mapRef.current) drawRoutes(mapRef.current, routes); }, [routes, ready]);
   useEffect(() => { if (ready && mapRef.current) drawStops(mapRef.current, stops); }, [stops, ready]);
+  useEffect(() => { if (ready && mapRef.current) drawPreview(mapRef.current, preview); }, [preview, ready]);
 
   const moveVans = (next: MapVan[], glide: number) => {
     const map = mapRef.current;
@@ -196,8 +202,13 @@ export default function HomerMap({
   );
 }
 
-function drawRoutes(map: GlMap, routes: MapRoute[]) {
-  (map.getSource('hm-routes') as GeoJSONSource | undefined)?.setData({
+function drawPreview(map: GlMap, preview: HomerMapProps['preview']) {
+  drawRoutes(map, preview?.routes ?? [], 'hm-preview');
+  drawStops(map, preview?.stops ?? [], 'hm-preview');
+}
+
+function drawRoutes(map: GlMap, routes: MapRoute[], name = 'hm') {
+  (map.getSource(`${name}-routes`) as GeoJSONSource | undefined)?.setData({
     type: 'FeatureCollection',
     features: routes.filter((r) => r.coords.length > 1).map((r) => ({
       type: 'Feature',
@@ -207,9 +218,9 @@ function drawRoutes(map: GlMap, routes: MapRoute[]) {
   });
 }
 
-function drawStops(map: GlMap, stops: MapStop[]) {
+function drawStops(map: GlMap, stops: MapStop[], name = 'hm') {
   const dark = useThemeStore.getState().resolved === 'dark';
-  (map.getSource('hm-stops') as GeoJSONSource | undefined)?.setData({
+  (map.getSource(`${name}-stops`) as GeoJSONSource | undefined)?.setData({
     type: 'FeatureCollection',
     features: stops.map((s) => ({
       type: 'Feature',

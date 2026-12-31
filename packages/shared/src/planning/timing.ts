@@ -2,8 +2,12 @@ import type { Load, Plan, PlanChange, PlanJob, PlanProblem, PlanVan, VanTiming }
 
 const LOADS = ['weight', 'volume', 'count'] as const;
 
+const byId = new WeakMap<PlanJob[], Map<string, PlanJob>>();
+
 function jobsById(problem: PlanProblem): Map<string, PlanJob> {
-  return new Map(problem.jobs.map((j) => [j.id, j]));
+  let map = byId.get(problem.jobs);
+  if (!map) byId.set(problem.jobs, (map = new Map(problem.jobs.map((j) => [j.id, j]))));
+  return map;
 }
 
 export function findVan(problem: PlanProblem, vanId: string): PlanVan {
@@ -100,18 +104,23 @@ export function comparePlans(problem: PlanProblem, before: Plan, after: Plan): P
   };
 }
 
+/** What a change weighs in all, to compare one with another: driving, and lateness many times over. */
+export function weigh(change: Pick<PlanChange, 'driveSeconds' | 'lateSeconds' | 'overtime'>): number {
+  return change.driveSeconds + LATE_WEIGHT * (change.lateSeconds + change.overtime);
+}
+
 /** The cheapest position for a job on a van, and what moving it there costs. */
 export function bestMove(problem: PlanProblem, plan: Plan, jobId: string, toVan: string): { index: number; plan: Plan; change: PlanChange } {
-  const length = (plan.routes[toVan] ?? []).filter((id) => id !== jobId).length;
-  let best: { index: number; plan: Plan; change: PlanChange } | null = null;
-  let bestCost = Infinity;
-  for (let index = 0; index <= length; index++) {
-    const next = moveJob(plan, jobId, toVan, index);
-    const change = comparePlans(problem, plan, next);
-    const cost = change.driveSeconds + LATE_WEIGHT * (change.lateSeconds + change.overtime);
-    if (cost < bestCost) { bestCost = cost; best = { index, plan: next, change }; }
+  // Only the target differs from one position to the next, so only the target is timed again.
+  const target = (plan.routes[toVan] ?? []).filter((id) => id !== jobId);
+  let index = 0;
+  let least = Infinity;
+  for (let i = 0; i <= target.length; i++) {
+    const cost = weigh(timeRoute(problem, toVan, [...target.slice(0, i), jobId, ...target.slice(i)]));
+    if (cost < least) { least = cost; index = i; }
   }
-  return best!;
+  const next = moveJob(plan, jobId, toVan, index);
+  return { index, plan: next, change: comparePlans(problem, plan, next) };
 }
 
 /** One second late weighs as much as this many seconds of driving. */
