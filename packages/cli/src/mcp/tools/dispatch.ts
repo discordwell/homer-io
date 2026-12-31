@@ -1,14 +1,15 @@
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { z } from 'zod';
+import { planAndSend } from '../../commands/dispatch.js';
 import { safeGetApi, textResult, errorResult, registerTool } from '../util.js';
 
 export function registerDispatchTools(server: McpServer): void {
   registerTool(
     server,
     'homer_dispatch_auto',
-    'Run auto-dispatch to assign pending orders to routes and drivers. Use confirm="true" to execute, "false" for a dry-run preview.',
+    'Plan the day: put all open orders on vans, keeping promised times, and save draft routes. Use confirm="true" to send them out to the drivers as well.',
     {
-      confirm: z.string().describe('Set to "true" to execute dispatch; "false" for a dry-run preview'),
+      confirm: z.string().describe('"true" sends the routes out to the drivers; "false" saves drafts only'),
     },
     async (args) => {
       const result = safeGetApi();
@@ -16,13 +17,9 @@ export function registerDispatchTools(server: McpServer): void {
       const { api } = result;
 
       try {
-        const body: Record<string, unknown> = {};
-        if (args.confirm === 'true') body.confirm = true;
-
-        const dispatchResult = await api.post<Record<string, unknown>>('/api/dispatch/auto-dispatch', body);
-        return textResult(dispatchResult);
+        return textResult(await planAndSend(api, args.confirm === 'true'));
       } catch (err) {
-        return errorResult(`Failed to run auto-dispatch: ${err instanceof Error ? err.message : String(err)}`);
+        return errorResult(`Failed to plan the day: ${err instanceof Error ? err.message : String(err)}`);
       }
     },
   );

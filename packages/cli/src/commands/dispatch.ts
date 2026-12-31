@@ -2,6 +2,23 @@ import type { Command } from 'commander';
 import { getApi } from '../api.js';
 import { success, error, info, output, printTable } from '../output.js';
 
+interface SavedPlan {
+  plan: { routes: Record<string, string[]>; left: string[] };
+}
+
+/** Plans the day and, if wanted, sends it out. Shared with the MCP tool. */
+export async function planAndSend(api: ReturnType<typeof getApi>, send: boolean) {
+  const { plan } = await api.post<SavedPlan>('/api/dispatch/plan', {});
+  if (send) await api.post('/api/dispatch/send', {});
+  const vans = Object.values(plan.routes).filter((ids) => ids.length > 0);
+  const stops = vans.reduce((n, ids) => n + ids.length, 0);
+  const left = plan.left.length ? ` ${plan.left.length} orders have no van.` : '';
+  return {
+    vans: vans.length, stops, withoutVan: plan.left.length, sentOut: send,
+    message: `${stops} stops on ${vans.length} vans, ${send ? 'sent out' : 'saved as drafts'}.${left}`,
+  };
+}
+
 export function registerDispatchCommands(program: Command): void {
   const dispatch = program
     .command('dispatch')
@@ -9,27 +26,14 @@ export function registerDispatchCommands(program: Command): void {
 
   dispatch
     .command('auto')
-    .description('Run auto-dispatch to assign orders to routes')
-    .option('--confirm', 'Confirm and execute dispatch')
+    .description('Plan the day: put all open orders on vans and save draft routes')
+    .option('--confirm', 'Send the routes out to the drivers as well')
     .option('--json', 'Output as JSON')
     .action(async (opts: { confirm?: boolean; json?: boolean }) => {
       try {
-        const api = getApi();
-        info('Running auto-dispatch...');
-        const body: Record<string, unknown> = {};
-        if (opts.confirm) body.confirm = true;
-
-        const result = await api.post<Record<string, unknown>>('/api/dispatch/auto-dispatch', body);
-        if (opts.json) {
-          output(result, true);
-        } else {
-          if (opts.confirm) {
-            success('Auto-dispatch executed.');
-          } else {
-            info('Auto-dispatch preview (use --confirm to execute):');
-          }
-          output(result, false);
-        }
+        const result = await planAndSend(getApi(), !!opts.confirm);
+        if (opts.json) output(result, true);
+        else success(result.message);
       } catch (err) {
         error(`Failed: ${err instanceof Error ? err.message : String(err)}`);
         process.exit(1);
