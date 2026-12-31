@@ -26,13 +26,16 @@ export function far(meters: number, units: DayBoard['units']): string {
   return `${n < 10 ? n.toFixed(1) : Math.round(n)} ${units === 'metric' ? 'km' : 'mi'}`;
 }
 
+/** From here on a longer working day is said, on top of the driving that is in it. */
+const LONGER_DAY = 3600;
+
 const OVER: Record<string, string> = { weight: 'too heavy', volume: 'too full', count: 'too many parcels', stops: 'too many stops' };
 export const tooMuch = (over: string[]) => over.map((o) => OVER[o] ?? 'too much').join(', ');
 
 export interface Cost {
   /** What a customer or the driver would feel. */
   bad: string;
-  /** The driving: "+6 min, +2.1 km". */
+  /** The driving, "+6 min, +2.1 km", or the time it costs the driver, "+6 min, day 5 h longer". */
   drive: string;
 }
 
@@ -43,9 +46,11 @@ export function costInWords({ change, lacks }: Pick<Quote, 'change' | 'lacks'>, 
   if (change.lateStops > 0) bad.push(`${count(change.lateStops, 'customer')} late`);
   else if (change.lateSeconds >= 60) bad.push(`${span(change.lateSeconds)} later`);
   if (change.overtime >= 60) bad.push(`${span(change.overtime)} overtime`);
-  if (Math.abs(change.driveSeconds) < 30 && Math.abs(change.driveMeters) < 300) return { bad: bad.join(', '), drive: 'No extra driving' };
+  const waits = change.dayLonger - Math.max(0, change.driveSeconds) >= LONGER_DAY;
+  const day = waits ? [`day ${Math.round(change.dayLonger / 3600)} h longer`] : [];
+  if (Math.abs(change.driveSeconds) < 30 && Math.abs(change.driveMeters) < 300) return { bad: bad.join(', '), drive: ['No extra driving', ...day].join(', ') };
   const signed = (n: number, text: string) => (/^0(\.0)? /.test(text) ? [] : [`${n > 0 ? '+' : '−'}${text}`]);
-  const drive = [...signed(change.driveSeconds, span(change.driveSeconds)), ...signed(change.driveMeters, far(change.driveMeters, units))];
+  const drive = [...signed(change.driveSeconds, span(change.driveSeconds)), ...(waits ? day : signed(change.driveMeters, far(change.driveMeters, units)))];
   return { bad: bad.join(', '), drive: drive.join(', ') };
 }
 

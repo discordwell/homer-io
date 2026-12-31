@@ -1,4 +1,4 @@
-import { LATE_WEIGHT, canCarry } from './timing.js';
+import { FAIRNESS, LATE_WEIGHT, SPARE, canCarry, dayWeight } from './timing.js';
 import type { Plan, PlanProblem } from './types.js';
 
 /**
@@ -17,7 +17,7 @@ export interface SolveOptions {
   rounds?: number;
   /** Begin from this plan instead of from nothing. */
   from?: Plan;
-  /** 0 = least driving; higher splits the working time more evenly over the vans. */
+  /** 0 = least driving; higher spares the drivers' time and splits it more evenly over the vans. */
   fairness?: number;
   seed?: number;
 }
@@ -42,6 +42,11 @@ interface Route {
   jobs: number[];
   /** Service start per position. */
   start: number[];
+  /** Seconds waited up to and at each position, if the van left with the shift. */
+  waited: number[];
+  /** How much later the van could leave for the sake of the stops up to each position, and from it on. */
+  roomTo: number[];
+  roomFrom: number[];
   load: [number, number, number];
   back: number;
   depart: number;
@@ -49,7 +54,7 @@ interface Route {
 }
 
 export function solvePlan(problem: PlanProblem, options: SolveOptions = {}): Plan {
-  const { ms = 1000, rounds, from, fairness = 0.15, seed = 1 } = options;
+  const { ms = 1000, rounds, from, fairness = FAIRNESS, seed = 1 } = options;
   const { jobs, vans } = problem;
   const n = jobs.length;
   // One flat array: the inner loop reads it millions of times.
@@ -67,19 +72,20 @@ export function solvePlan(problem: PlanProblem, options: SolveOptions = {}): Pla
   const limit = vans.map((v) => [v.capacity?.weight || Infinity, v.capacity?.volume || Infinity, v.capacity?.count || Infinity]);
   const maxStops = vans.map((v) => v.maxStops || Infinity);
   const allowed = vans.map((v) => jobs.map((j) => (j.pinnedTo ? j.pinnedTo === v.id : canCarry(v, j))));
-  const dayLength = vans.map((v) => Math.max(1, v.shift[1] - v.shift[0]));
 
   const near = jobs.map((_, i) => jobs.map((__, k) => k).sort((a, b) => T[place[i] * size + place[a]] - T[place[i] * size + place[b]]));
 
-  const work = (v: number, seconds: number) => (fairness * seconds * seconds) / (2 * dayLength[v]);
+  const work = (v: number, seconds: number) => dayWeight(vans[v], seconds, fairness);
+  /** How much later the van may leave for a stop that starts at s after `waited` seconds of waiting: see `canWait`. */
+  const roomFor = (j: number, s: number, waited: number) => waited + Math.max(0, close[j] - SPARE - s);
 
   function measure(v: number, list: number[]): Route {
     const van = vans[v];
-    const r: Route = { jobs: list, start: new Array<number>(list.length), load: [0, 0, 0], back: van.shift[0], depart: van.shift[0], cost: 0 };
+    const r: Route = { jobs: list, start: new Array<number>(list.length), waited: [], roomTo: [], roomFrom: new Array<number>(fairness > 0 ? list.length : 0), load: [0, 0, 0], back: van.shift[0], depart: van.shift[0], cost: 0 };
     if (list.length === 0) return r;
     let at = van.start;
-    let clock = Math.max(van.shift[0], open[list[0]] - T[at * size + place[list[0]]]);
-    r.depart = clock;
+    let clock = van.shift[0];
+    let waited = 0;
     let drive = 0;
     let late = 0;
     for (let i = 0; i < list.length; i++) {
@@ -89,9 +95,19 @@ export function solvePlan(problem: PlanProblem, options: SolveOptions = {}): Pla
       const s = Math.max(clock + d, open[j]);
       if (s > close[j]) late += s - close[j];
       r.start[i] = s;
+      if (fairness > 0) {
+        waited += s - clock - d;
+        r.waited.push(waited);
+        r.roomTo.push(Math.min(i ? r.roomTo[i - 1] : Infinity, roomFor(j, s, waited)));
+      }
       clock = s + service[j];
       at = place[j];
       for (let k = 0; k < 3; k++) r.load[k] += load[j][k];
+    }
+    if (fairness > 0) {
+      let room = Infinity;
+      for (let i = list.length - 1; i >= 0; i--) r.roomFrom[i] = room = Math.min(room, roomFor(list[i], r.start[i], r.waited[i]));
+      r.depart += Math.min(waited, room);
     }
     if (van.end !== undefined) { drive += T[at * size + van.end]; clock += T[at * size + van.end]; }
     r.back = clock;
@@ -111,14 +127,7 @@ export function solvePlan(problem: PlanProblem, options: SolveOptions = {}): Pla
     let cost = T[from * size + place[j]] + (to === undefined ? 0 : T[place[j] * size + to]) - cut;
     if (cost >= best) return Infinity;
 
-    let depart = r.depart;
-    let clock: number;
-    if (p === 0) {
-      clock = Math.max(van.shift[0], open[j] - T[van.start * size + place[j]]);
-      depart = clock;
-    } else {
-      clock = r.start[p - 1] + service[list[p - 1]];
-    }
+    const clock = p === 0 ? van.shift[0] : r.start[p - 1] + service[list[p - 1]];
     let s = Math.max(clock + T[from * size + place[j]], open[j]);
     if (s > close[j]) cost += LATE_WEIGHT * (s - close[j]);
     if (cost >= best) return Infinity;
@@ -141,7 +150,34 @@ export function solvePlan(problem: PlanProblem, options: SolveOptions = {}): Pla
       const oldOver = list.length ? Math.max(0, r.back - van.shift[1]) : 0;
       cost += LATE_WEIGHT * (Math.max(0, back - van.shift[1]) - oldOver);
     }
-    return cost + work(v, back - depart) - (list.length ? work(v, r.back - r.depart) : 0);
+    if (fairness === 0 || cost >= best) return cost;
+    return cost + work(v, back - departWith(v, r, j, p)) - (list.length ? work(v, r.back - r.depart) : 0);
+  }
+
+  /** When the van leaves with job j at position p. */
+  function departWith(v: number, r: Route, j: number, p: number): number {
+    const list = r.jobs;
+    let at = p === 0 ? vans[v].start : place[list[p - 1]];
+    let clock = p === 0 ? vans[v].shift[0] : r.start[p - 1] + service[list[p - 1]];
+    let waited = p === 0 ? 0 : r.waited[p - 1];
+    let room = p === 0 ? Infinity : r.roomTo[p - 1];
+    for (let i = p - 1; i < list.length; i++) {
+      const k = i < p ? j : list[i];
+      const arrive = clock + T[at * size + place[k]];
+      const s = Math.max(arrive, open[k]);
+      waited += s - arrive;
+      if (i >= p && s === r.start[i]) {
+        // From here on nothing moves; only the wait before it is another.
+        const more = waited - r.waited[i];
+        room = Math.min(room, r.roomFrom[i] + more);
+        waited = r.waited[list.length - 1] + more;
+        break;
+      }
+      room = Math.min(room, roomFor(k, s, waited));
+      clock = s + service[k];
+      at = place[k];
+    }
+    return vans[v].shift[0] + Math.min(waited, room);
   }
 
   const fits = (v: number, r: Route, j: number) =>

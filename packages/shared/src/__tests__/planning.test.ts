@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { bestMove, comparePlans, moveJob, solvePlan, timePlan, timeRoute, type Plan, type PlanProblem } from '../planning/index.js';
+import { bestMove, comparePlans, moveJob, solvePlan, timePlan, timeRoute, weigh, type Plan, type PlanProblem } from '../planning/index.js';
 
 /** Places on a line, one minute and one kilometer apart; vans start and end at 0. */
 function day(places: number[], extra: Partial<PlanProblem['jobs'][number]>[] = [], vans = 2): PlanProblem {
@@ -66,6 +66,33 @@ describe('moving a stop', () => {
     expect(change).toEqual(comparePlans(problem, plan, moved));
     const total = (p: Plan) => timePlan(problem, p).reduce((s, t) => s + t.driveSeconds, 0);
     expect(change.driveSeconds).toBe(total(moved) - total(plan));
+  });
+
+  // "Best, +10 min" made a driver come five hours earlier, only to wait for her afternoon customers.
+  describe('for a van that starts in the afternoon', () => {
+    const afternoon = [5 * 3600, 7 * 3600] as [number, number];
+    const problem = day([10, 11, -12, 12], [{ window: afternoon }, { window: afternoon }, {}, {}]);
+    const plan: Plan = { routes: { v0: ['j0', 'j1'], v1: ['j2'] }, left: ['j3'] };
+
+    it('does not begin the day earlier for a stop at any time', () => {
+      const { change, plan: moved } = bestMove(problem, plan, 'j3', 'v0');
+      expect(timeRoute(problem, 'v0', moved.routes.v0).depart).toBeGreaterThan(4 * 3600);
+      expect(change.dayLonger).toBeLessThan(900);
+    });
+
+    it('says how much longer the day gets for a stop in the morning, and prefers a van that is out then', () => {
+      const early = { ...problem, jobs: problem.jobs.map((j) => (j.id === 'j3' ? { ...j, window: [0, 3600] as [number, number] } : j)) };
+      const [late, morning] = ['v0', 'v1'].map((v) => bestMove(early, plan, 'j3', v).change);
+      expect(late.dayLonger).toBeGreaterThan(4 * 3600);
+      expect(morning.driveSeconds).toBeGreaterThan(late.driveSeconds);
+      expect(weigh(morning)).toBeLessThan(weigh(late));
+    });
+  });
+
+  it('keeps half an hour of a promise in hand when the van leaves later', () => {
+    const t = timeRoute(day([10, 12], [{ window: [0, 2 * 3600] }, { window: [6 * 3600, 7 * 3600] }]), 'v0', ['j0', 'j1']);
+    expect(t.stops[0].start).toBe(1.5 * 3600);
+    expect(t.stops[1]).toMatchObject({ start: 6 * 3600, late: 0 });
   });
 
   it('leaves the yard late enough not to wait at the first door', () => {
