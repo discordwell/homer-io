@@ -23,11 +23,10 @@ export function TrackingMap({ data, van, way, color, ink }: { data: TrackingData
   const places = useMemo(() => (home ? [{ id: 'home', kind: 'home' as const, at: home }] : []), [home]);
   const routes = useMemo(() => (way && way.length > 1 ? [{ id: 'way', color, coords: way }] : []), [way, color]);
 
-  // Closer as the van comes closer, in steps, so that the map does not creep all the time.
-  const step = home ? Math.round(1.5 * Math.log2(Math.max(0.15, distance(seen.at, home)))) : 0;
+  const frame = useFrame(seen.at, home);
   return (
     <div className="tk-map">
-      <MapView vans={vans} places={places} routes={routes} controls={false} glideMs={GLIDE_MS} fitKey={String(step)} padding={ROOM} maxFitZoom={16.5} />
+      <MapView vans={vans} places={places} routes={routes} controls={false} glideMs={GLIDE_MS} fitKey={frame.join()} padding={ROOM} maxFitZoom={16.5} />
     </div>
   );
 }
@@ -47,13 +46,33 @@ function useLastSeen(van: Van, home: LngLat | null, way: LngLat[] | null) {
   return seen;
 }
 
-const RAD = Math.PI / 180;
-
-/** Kilometers, flat: exact enough across one town. */
-function distance(a: LngLat, b: LngLat): number {
-  return Math.hypot((b[0] - a[0]) * Math.cos(a[1] * RAD), b[1] - a[1]) * 111.2;
+/**
+ * The van's place when the map was last fitted. A new one is taken when the van
+ * drives out of that picture or has come much closer, so the map moves seldom.
+ */
+function useFrame(van: LngLat, home: LngLat | null): LngLat {
+  const [frame, setFrame] = useState(van);
+  if (home) {
+    const [x, y] = offset(home, van);
+    const [fx, fy] = offset(home, frame);
+    const spare = 0.12 * Math.max(Math.abs(fx), Math.abs(fy), 0.2);
+    const outside = (at: number, edge: number) => at < Math.min(0, edge) - spare || at > Math.max(0, edge) + spare;
+    const closer = Math.hypot(fx, fy) > 0.3 && Math.hypot(x, y) < 0.55 * Math.hypot(fx, fy);
+    if (outside(x, fx) || outside(y, fy) || closer) setFrame(van);
+  }
+  return frame;
 }
 
+const RAD = Math.PI / 180;
+
+/** Kilometers east and north from a to b, on a flat earth: exact enough across one town. */
+function offset(a: LngLat, b: LngLat): [number, number] {
+  return [(b[0] - a[0]) * Math.cos(a[1] * RAD) * 111.2, (b[1] - a[1]) * 111.2];
+}
+
+const distance = (a: LngLat, b: LngLat) => Math.hypot(...offset(a, b));
+
 function heading(a: LngLat, b: LngLat): number {
-  return (Math.atan2((b[0] - a[0]) * Math.cos(a[1] * RAD), b[1] - a[1]) / RAD + 360) % 360;
+  const [east, north] = offset(a, b);
+  return (Math.atan2(east, north) / RAD + 360) % 360;
 }
