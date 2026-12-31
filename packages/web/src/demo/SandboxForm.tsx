@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react';
+import { useRef, useState, type FormEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
 import type { AuthResponse } from '@homer-io/shared';
 import { api } from '../api/client.js';
@@ -35,5 +35,19 @@ export function SandboxForm() {
       {error && <p role="alert">{error}</p>}
       <small>Sample orders to try things on. Gone after 7 days.</small>
     </form>
+  );
+}
+
+export function SandboxDialog() {
+  const box = useRef<HTMLDialogElement>(null);
+  return (
+    <>
+      <button type="button" className="demo-own" onClick={() => box.current?.showModal()}>Try it yourself</button>
+      <dialog ref={box} className="demo-dialog" onClick={(e) => { if (e.target === box.current) box.current?.close(); }}>
+        <h2>Your own workspace</h2>
+        <SandboxForm />
+        <button type="button" className="demo-dialog-close" aria-label="Close" onClick={() => box.current?.close()}>×</button>
+      </dialog>
+    </>
   );
 }

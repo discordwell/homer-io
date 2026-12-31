@@ -74,54 +74,6 @@ describe('Mobile Responsive: CSS media queries', () => {
   });
 });
 
-describe('Mobile Responsive: Landing page CSS', () => {
-  const homeCss = readSrc('./landing-v2/home.css');
-
-  it('has responsive breakpoint at 640px', () => {
-    expect(homeCss).toContain('@media (max-width: 640px)');
-  });
-
-  it('keeps a compact nav on mobile instead of hiding everything', () => {
-    expect(homeCss).toContain('.hp-nav-links');
-    expect(homeCss).toContain('li:nth-child(-n+2)');
-  });
-
-  it('stacks hero buttons vertically on mobile', () => {
-    expect(homeCss).toContain('.hero-buttons');
-    expect(homeCss).toContain('flex-direction: column');
-  });
-
-  it('hides scroll hint on mobile', () => {
-    expect(homeCss).toContain('.hero-scroll { display: none; }');
-  });
-
-  it('makes hero buttons full-width with touch targets', () => {
-    expect(homeCss).toContain('min-height: 48px');
-  });
-
-  it('hides proof strip separators on mobile', () => {
-    expect(homeCss).toContain('.proof-strip .sep { display: none; }');
-  });
-
-  it('has extra-small device breakpoint', () => {
-    expect(homeCss).toContain('@media (max-width: 374px)');
-  });
-
-  it('makes pricing grid single-column on mobile', () => {
-    expect(homeCss).toContain('.pricing-grid');
-    expect(homeCss).toContain('grid-template-columns: 1fr');
-  });
-});
-
-describe('Mobile Responsive: Hero Map CSS', () => {
-  const heroMapCss = readSrc('./landing-v2/heroMap.css');
-
-  it('has mobile breakpoint for grid overlay', () => {
-    expect(heroMapCss).toContain('@media (max-width: 640px)');
-    expect(heroMapCss).toContain('.hero-map-grid');
-  });
-});
-
 describe('Mobile Responsive: Component class bindings', () => {
   it('Sidebar accepts mobileOpen prop', () => {
     const sidebar = readSrc('./Sidebar.tsx');

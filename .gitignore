@@ -34,8 +34,9 @@ dist-ssr
 # Database
 *.sql.bak
 
-# MinIO data
+# Stored files
 minio-data/
+packages/api/data/
 scripts/reboot-ovh2.sh
 
 # Audit artifacts

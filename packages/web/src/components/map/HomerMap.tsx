@@ -24,6 +24,8 @@ export interface HomerMapProps {
   zoom?: number;
   /** The view fits all content once, and again whenever this key changes. */
   fitKey?: string;
+  /** Fit to these points instead of to all content. */
+  fitTo?: LngLat[];
   padding?: number | { top: number; bottom: number; left: number; right: number };
   maxFitZoom?: number;
   /** How long a van takes to glide to a new position. */
@@ -39,10 +41,12 @@ export interface HomerMapProps {
 
 const US: LngLat = [-96, 38.5];
 const NONE: never[] = [];
+/** No `vans` prop: whoever holds the ref moves them. */
+const NO_VANS: MapVan[] = [];
 
 export default function HomerMap({
-  routes = NONE, stops = NONE, vans = NONE, places = NONE,
-  center, zoom = 12, fitKey = '', padding = 56, maxFitZoom = 15, glideMs = 900,
+  routes = NONE, stops = NONE, vans = NO_VANS, places = NONE,
+  center, zoom = 12, fitKey = '', fitTo, padding = 56, maxFitZoom = 15, glideMs = 900,
   interactive = true, controls = true, className = '',
   onStopClick, onVanClick, onMapClick, ref,
 }: HomerMapProps) {
@@ -157,7 +161,7 @@ export default function HomerMap({
       vanMarkers.current.delete(id);
     });
   };
-  useEffect(() => { moveVans(vans, glideMs); }, [vans, glideMs]);
+  useEffect(() => { if (vans !== NO_VANS) moveVans(vans, glideMs); }, [vans, glideMs]);
 
   useEffect(() => {
     const map = mapRef.current;
@@ -183,13 +187,13 @@ export default function HomerMap({
 
   useEffect(() => {
     if (fitted.current === fitKey) return;
-    const points = [
+    const points = fitTo ?? [
       ...stops.map((s) => s.at), ...vans.map((v) => v.at), ...places.map((p) => p.at), ...routes.flatMap((r) => r.coords),
     ];
     if (points.length === 0) return;
     fit(points, { animate: fitted.current !== null });
     fitted.current = fitKey;
-  }, [fitKey, stops, vans, places, routes]);
+  }, [fitKey, fitTo, stops, vans, places, routes]);
 
   useImperativeHandle(ref, () => ({ moveVans: (v) => moveVans(v, 0), fit }));
 

@@ -26,11 +26,8 @@ const AnalyticsPage = lazy(() => import('./pages/Analytics.js').then((module) =>
 const SettingsPage = lazy(() => import('./pages/Settings.js').then((module) => ({ default: module.SettingsPage })));
 const DispatchPage = lazy(() => import('./pages/Dispatch.js').then((module) => ({ default: module.DispatchPage })));
 const PublicTrackingPage = lazy(() => import('./pages/PublicTracking.js').then((module) => ({ default: module.PublicTrackingPage })));
-const DriverLayout = lazy(() => import('./components/DriverLayout.js').then((module) => ({ default: module.DriverLayout })));
-const DriverRoutePage = lazy(() => import('./pages/driver/DriverRoute.js').then((module) => ({ default: module.DriverRoutePage })));
-const DriverStopDetailPage = lazy(() => import('./pages/driver/DriverStopDetail.js').then((module) => ({ default: module.DriverStopDetailPage })));
-const DriverMapPage = lazy(() => import('./pages/driver/DriverMap.js').then((module) => ({ default: module.DriverMapPage })));
-const DriverProfilePage = lazy(() => import('./pages/driver/DriverProfile.js').then((module) => ({ default: module.DriverProfilePage })));
+const DriverPage = lazy(() => import('./pages/driver/DriverPage.js').then((module) => ({ default: module.DriverPage })));
+const JoinPage = lazy(() => import('./pages/driver/JoinPage.js').then((module) => ({ default: module.JoinPage })));
 const MigrationPage = lazy(() => import('./pages/Migration.js').then((module) => ({ default: module.MigrationPage })));
 const EnterPage = lazy(() => import('./pages/Enter.js').then((module) => ({ default: module.EnterPage })));
 const DemoPage = lazy(() => import('./demo/DemoPage.js'));
@@ -58,6 +55,12 @@ function ProtectedRoute({
     return <Navigate to="/dashboard" replace />;
   }
   return <>{children}</>;
+}
+
+/** Signing in and the installed app both open /dashboard. A driver's place is /driver. */
+function OfficeOnly({ children }: { children: React.ReactNode }) {
+  const role = useAuthStore((s) => s.user?.role);
+  return role === 'driver' ? <Navigate to="/driver" replace /> : <>{children}</>;
 }
 
 function CatchAllRedirect() {
@@ -96,7 +99,7 @@ export function App() {
         } />
         <Route path="/track/:orderId" element={<PublicTrackingPage />} />
         <Route path="/dashboard" element={
-          <ProtectedRoute><DashboardLayout /></ProtectedRoute>
+          <ProtectedRoute><OfficeOnly><DashboardLayout /></OfficeOnly></ProtectedRoute>
         }>
           <Route index element={<TodayPage />} />
           <Route path="fleet/vehicles" element={<VehiclesPage />} />
@@ -112,15 +115,10 @@ export function App() {
           <Route path="migrate" element={<MigrationPage />} />
           <Route path="settings" element={<SettingsPage />} />
         </Route>
-        {/* Driver PWA routes */}
-        <Route path="/driver" element={
-          <ProtectedRoute exactRole="driver"><DriverLayout /></ProtectedRoute>
-        }>
-          <Route index element={<DriverRoutePage />} />
-          <Route path="stop/:routeId/:orderId" element={<DriverStopDetailPage />} />
-          <Route path="map" element={<DriverMapPage />} />
-          <Route path="profile" element={<DriverProfilePage />} />
-        </Route>
+        <Route path="/join/:code" element={<JoinPage />} />
+        <Route path="/driver/:view?" element={
+          <ProtectedRoute exactRole="driver"><DriverPage /></ProtectedRoute>
+        } />
         <Route path="/demo" element={<DemoPage />} />
         <Route path="/enter" element={<EnterPage />} />
         {/* Vertical landing pages */}

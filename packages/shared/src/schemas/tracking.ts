@@ -3,9 +3,10 @@ import { z } from 'zod';
 export const locationUpdateSchema = z.object({
   lat: z.number().min(-90).max(90),
   lng: z.number().min(-180).max(180),
-  speed: z.number().min(0).optional(),
-  heading: z.number().int().min(0).max(360).optional(),
-  accuracy: z.number().min(0).optional(),
+  // Phones report null while standing still, and headings such as 271.4.
+  speed: z.number().min(0).nullish(),
+  heading: z.number().min(0).max(360).transform(Math.round).nullish(),
+  accuracy: z.number().min(0).nullish(),
 });
 export type LocationUpdate = z.infer<typeof locationUpdateSchema>;
 
@@ -18,6 +19,14 @@ export const deliveryEventSchema = z.object({
   photoUrl: z.string().optional(),
 });
 export type DeliveryEvent = z.infer<typeof deliveryEventSchema>;
+
+/** How a stop ended. `completedAt` is when the driver tapped; without a net that is long before it arrives here. */
+export const stopResultSchema = deliveryEventSchema.pick({ status: true, failureReason: true }).extend({
+  completedAt: z.string().datetime().optional(),
+});
+export type StopResult = z.infer<typeof stopResultSchema>;
+
+export const routeStartSchema = z.object({ startedAt: z.string().datetime().optional() });
 
 export const routeStatusTransitionSchema = z.object({
   status: z.enum(['planned', 'in_progress', 'completed', 'cancelled']),

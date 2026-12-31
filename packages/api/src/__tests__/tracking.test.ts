@@ -33,10 +33,11 @@ describe('Tracking - Location Update Validation', () => {
     })).toThrow();
   });
 
-  it('rejects non-integer heading', () => {
-    expect(() => locationUpdateSchema.parse({
-      lat: 37, lng: -122, heading: 180.5,
-    })).toThrow();
+  // Both were refused, so no phone ever got a position through.
+  it('accepts what phones send: null while standing, a fraction as heading while moving', () => {
+    expect(locationUpdateSchema.parse({ lat: 37, lng: -122, speed: null, heading: null, accuracy: null }))
+      .toEqual({ lat: 37, lng: -122, speed: null, heading: null, accuracy: null });
+    expect(locationUpdateSchema.parse({ lat: 37, lng: -122, speed: 8.3, heading: 271.4 }).heading).toBe(271);
   });
 });
 
