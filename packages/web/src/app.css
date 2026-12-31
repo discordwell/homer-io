@@ -1212,9 +1212,3 @@ h1, h2, h3, h4, h5, h6 {
     padding: 16px 12px !important;
   }
 }
-
-/* ---- Driver app overrides ---- */
-
-.driver-app {
-  font-family: var(--fb-alt);
-}

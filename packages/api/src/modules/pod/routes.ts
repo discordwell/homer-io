@@ -31,7 +31,7 @@ export async function podRoutes(app: FastifyInstance) {
     reply.code(201).send({ urls });
   });
 
-  // POST /api/pod/:orderId — create a POD record; a repeat answers with the first one
+  // POST /api/pod/:orderId — create the POD record of an order; sending it again is fine
   app.post('/:orderId', { preHandler: [requireRole('driver')] }, async (request, reply) => {
     const { orderId } = request.params as { orderId: string };
     const body = createPodSchema.parse(request.body);

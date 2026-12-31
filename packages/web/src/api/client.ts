@@ -8,46 +8,69 @@ export class BillingError extends Error {
   }
 }
 
+/** The server answered, and the answer is no. */
+export class ApiError extends Error {
+  constructor(message: string, readonly status: number) {
+    super(message);
+    this.name = 'ApiError';
+  }
+}
+
+/** The request got no answer: no net, or a net that lets nothing through. */
+export class NoNetError extends Error {
+  constructor() {
+    super('No connection. Please try again.');
+    this.name = 'NoNetError';
+  }
+}
+
 const API_BASE = import.meta.env.VITE_API_URL || '/api';
+
+async function reach(path: string, init: RequestInit): Promise<Response> {
+  try {
+    return await fetch(`${API_BASE}${path}`, init);
+  } catch {
+    throw new NoNetError();
+  }
+}
 
 /**
  * Module-level mutex for refresh requests. Multiple concurrent 401s must
  * share a single refresh attempt rather than each firing their own. The
- * promise resolves to the fresh access token on success or `null` on
- * failure (which means the user has been logged out).
+ * promise resolves to the fresh access token on success or `null` when the
+ * session is over (which means the user has been logged out). It rejects when
+ * nobody could say so: a phone without a net, or a server in trouble, must
+ * never sign a driver out.
  */
 let pendingRefresh: Promise<string | null> | null = null;
 
+function parseJson(text: string): unknown {
+  try {
+    return JSON.parse(text);
+  } catch {
+    return null;
+  }
+}
+
 async function performRefresh(refreshToken: string): Promise<string | null> {
   const { setAuth, logout } = useAuthStore.getState();
-  try {
-    const refreshRes = await fetch(`${API_BASE}/auth/refresh`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ refreshToken }),
-    });
-    if (!refreshRes.ok) {
-      logout();
-      return null;
-    }
-    let body: unknown;
-    try {
-      body = await refreshRes.json();
-    } catch {
-      logout();
-      return null;
-    }
-    const parsed = authResponseSchema.safeParse(body);
-    if (!parsed.success) {
-      logout();
-      return null;
-    }
-    setAuth(parsed.data);
-    return parsed.data.accessToken;
-  } catch {
+  const res = await reach('/auth/refresh', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ refreshToken }),
+    signal: AbortSignal.timeout(20_000),
+  });
+  if (res.status === 408 || res.status === 429 || res.status >= 500) {
+    throw new ApiError('The server is busy. Please try again.', res.status);
+  }
+  const body = await res.text().catch(() => { throw new NoNetError(); });
+  const parsed = authResponseSchema.safeParse(res.ok ? parseJson(body) : null);
+  if (!parsed.success) {
     logout();
     return null;
   }
+  setAuth(parsed.data);
+  return parsed.data.accessToken;
 }
 
 function refreshAccessToken(refreshToken: string): Promise<string | null> {
@@ -77,22 +100,22 @@ async function request<T>(
     headers['Authorization'] = `Bearer ${accessToken}`;
   }
 
-  const res = await fetch(`${API_BASE}${path}`, { ...options, headers });
+  const res = await reach(path, { ...options, headers });
 
   if (res.status === 401) {
     if (alreadyRetried) {
       // Refreshed token still got 401 — do not refresh again, bail out.
       useAuthStore.getState().logout();
-      throw new Error('Unauthorized');
+      throw new ApiError('Unauthorized', 401);
     }
     const { refreshToken } = useAuthStore.getState();
     if (!refreshToken) {
-      throw new Error('Unauthorized');
+      throw new ApiError('Unauthorized', 401);
     }
     const newAccessToken = await refreshAccessToken(refreshToken);
     if (!newAccessToken) {
       // performRefresh already logged out the user
-      throw new Error('Unauthorized');
+      throw new ApiError('Unauthorized', 401);
     }
     // Retry the original request exactly once with the fresh token.
     return request<T>(path, options, true);
@@ -106,7 +129,7 @@ async function request<T>(
 
   if (!res.ok) {
     const err = await res.json().catch(() => ({ message: res.statusText }));
-    throw new Error(err.message || res.statusText);
+    throw new ApiError(err.message || res.statusText, res.status);
   }
 
   if (res.status === 204) return undefined as T;
@@ -114,9 +137,9 @@ async function request<T>(
 }
 
 export const api = {
-  get: <T>(path: string) => request<T>(path),
-  post: <T>(path: string, body?: unknown) =>
-    request<T>(path, { method: 'POST', body: body ? JSON.stringify(body) : undefined }),
+  get: <T>(path: string, options?: RequestInit) => request<T>(path, options),
+  post: <T>(path: string, body?: unknown, options?: RequestInit) =>
+    request<T>(path, { ...options, method: 'POST', body: body ? JSON.stringify(body) : undefined }),
   put: <T>(path: string, body?: unknown) =>
     request<T>(path, { method: 'PUT', body: body ? JSON.stringify(body) : undefined }),
   patch: <T>(path: string, body?: unknown) =>

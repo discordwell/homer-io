@@ -28,7 +28,9 @@ export interface DriverStop {
   from: string | null;
   until: string | null;
   parcels: number;
-  /** What else to know before lifting it: "18 lb", "Keep cold", "Collect $24.00". */
+  /** With its unit: "18 lb". */
+  weight: string | null;
+  /** What else this stop asks for: "Keep cold", "Collect $24.00". */
   extras: string[];
   note: string | null;
   needsPhoto: boolean;
