@@ -186,8 +186,10 @@ export function playDay(data: DayData, choices: Choices = {}, story: Story = dat
   lines.forEach((l) => { if (l.queue.length) events.push({ t: l.clock, kind: 'out', van: l.van, text: `${vanName(l.van)} leaves with ${l.queue.length} orders` }); });
 
   // One van stands still.
-  const slow = lines.find((l) => l.van === story.van)!;
-  while (slow.segments.length < story.stop * 2 + 2 && slow.queue.length) advance(slow, problem, slow.clock + 1, results);
+  // A plan made by hand may leave the story's van too little to do; then it happens to the busiest.
+  const slow = lines.find((l) => l.van === story.van && l.queue.length > story.stop + 1) ?? [...lines].sort((a, b) => b.queue.length - a.queue.length)[0];
+  const stuckAt = Math.min(story.stop, slow.queue.length - 1);
+  while (slow.segments.length < stuckAt * 2 + 2 && slow.queue.length) advance(slow, problem, slow.clock + 1, results);
   const drive = slow.segments[slow.segments.length - 2] as Drive;
   const arrival = slow.segments[slow.segments.length - 1] as Stop;
   const stuckFrom = drive.from + (drive.to - drive.from) * 0.8;
@@ -242,7 +244,7 @@ export function playDay(data: DayData, choices: Choices = {}, story: Story = dat
   }
 
   const ownBest = solvePlan({ ...before.problem, vans: [before.problem.vans.find((v) => v.id === slow.van)!], jobs: before.problem.jobs.filter((j) => slow.queue.includes(j.id)) }, { rounds: 300, fairness: 0 });
-  const reordered: Plan = { routes: { ...before.plan.routes, [slow.van]: ownBest.routes[slow.van] }, left: [] };
+  const reordered: Plan = { routes: { ...before.plan.routes, [slow.van]: [...ownBest.routes[slow.van], ...ownBest.left] }, left: [] };
   const lateReordered = lateIn(before.problem, reordered);
   const lateText = (n: number, of: { late: number }[]) => n === 0 ? 'nobody late' : `${n} late, up to ${minutes(Math.max(...of.map((s) => s.late)))} min`;
 

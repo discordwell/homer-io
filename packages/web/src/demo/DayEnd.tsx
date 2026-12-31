@@ -11,7 +11,7 @@ export function DayEnd({ day, now, yours, onAgain }: { day: Day; now: Now; yours
       <dl>
         <div><dt>Delivered</dt><dd>{now.delivered}</dd></div>
         <div><dt>On time</dt><dd>{now.onTime}{later > 0 && <small>{later} late</small>}</dd></div>
-        <div><dt>Driven</dt><dd>{Math.round(now.meters / 1000)}<small>km</small></dd></div>
+        <div><dt>Driven</dt><dd>{Math.round(now.meters / 1609)}<small>mi</small></dd></div>
         <div><dt>On the road</dt><dd>{hours.toFixed(1)}<small>h</small></dd></div>
       </dl>
       <button type="button" onClick={onAgain}>{yours ? 'Decide differently' : 'Again, and I decide'}</button>

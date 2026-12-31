@@ -1,5 +1,6 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
+import type { Plan } from '@homer-io/shared/planning';
 import { MapView, type HomerMapHandle } from '../components/map/index.js';
 import { ThemeToggle } from '../components/ThemeToggle.js';
 import { loadDay, type DayData, type ShopKind } from './day-data.js';
@@ -14,6 +15,8 @@ import { DayPhone } from './DayPhone.js';
 import { phoneOwner, type PhoneSide } from './phones.js';
 import { SandboxDialog } from './SandboxForm.js';
 import './demo.css';
+
+const PlanMorning = lazy(() => import('./PlanMorning.js'));
 
 const KINDS: ShopKind[] = ['flowers', 'furniture', 'pharmacy'];
 
@@ -46,7 +49,8 @@ export default function DemoPage() {
 function Stage({ data }: { data: DayData }) {
   const [params] = useSearchParams();
   const [choices, setChoices] = useState<Choices>({});
-  const [yours, setYours] = useState<Decision['id'][]>([]);
+  const [yours, setYours] = useState<(Decision['id'] | 'plan')[]>([]);
+  const [planning, setPlanning] = useState(false);
   const [picked, setPicked] = useState<string | null>(null);
   /** On a small screen one of the three is seen at a time; on a large one the office always is. */
   const [seen, setSeen] = useState<'office' | PhoneSide>('office');
@@ -71,6 +75,18 @@ function Stage({ data }: { data: DayData }) {
     setChoices((c) => ({ ...c, [decision.id]: option }));
     setYours((y) => [...y, decision.id]);
     seek(decision.until);
+  }
+  function openPlan() {
+    play.setPlaying(false);
+    setPlanning(true);
+  }
+  function sendOut(plan: Plan) {
+    setPlanning(false);
+    setChoices({ plan });
+    setYours(['plan']);
+    setPicked(null);
+    seek(playDay(data, { plan }).chapters.find((c) => c.id === 'road')!.t);
+    play.setPlaying(true);
   }
   function again() {
     setChoices({});
@@ -108,12 +124,14 @@ function Stage({ data }: { data: DayData }) {
         </div></div>
       </section>
       <aside className="demo-side">
+        <button type="button" className="demo-change" disabled={t < day.planned} onClick={openPlan}>Change the plan</button>
         <VanList now={now} planned={t >= day.planned} picked={picked} onPick={(id) => setPicked((p) => (p === id ? null : id))} />
         <EventList now={now} orders={data.orders} />
       </aside>
       <Timeline day={day} t={t} playing={play.playing} fast={play.fast}
         onPlay={() => (t >= day.ends ? again() : play.setPlaying(!play.playing))} onFast={() => play.setFast(!play.fast)}
         onSeek={(to) => { seek(to); play.setPlaying(true); }} />
+      {planning && <Suspense fallback={null}><PlanMorning data={data} plan={day.plan} onSend={sendOut} onClose={() => { setPlanning(false); play.setPlaying(true); }} /></Suspense>}
     </div>
   );
 }

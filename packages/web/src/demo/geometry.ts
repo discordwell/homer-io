@@ -1,3 +1,4 @@
+import { decodePolyline } from '@homer-io/shared/planning';
 import type { LngLat } from '../components/map/index.js';
 
 export interface Path {
@@ -8,26 +9,10 @@ export interface Path {
 
 const cache = new Map<string, Path>();
 
-function decode(text: string): LngLat[] {
-  const out: LngLat[] = [];
-  let i = 0;
-  let lat = 0;
-  let lng = 0;
-  const next = () => {
-    let shift = 0;
-    let value = 0;
-    let byte: number;
-    do { byte = text.charCodeAt(i++) - 63; value |= (byte & 0x1f) << shift; shift += 5; } while (byte >= 0x20);
-    return value & 1 ? ~(value >> 1) : value >> 1;
-  };
-  while (i < text.length) { lat += next(); lng += next(); out.push([lng / 1e5, lat / 1e5]); }
-  return out;
-}
-
 export function pathOf(encoded: string): Path {
   let path = cache.get(encoded);
   if (!path) {
-    const points = decode(encoded);
+    const points = decodePolyline(encoded);
     const along = [0];
     for (let i = 1; i < points.length; i++) {
       const k = Math.cos((points[i][1] * Math.PI) / 180);
