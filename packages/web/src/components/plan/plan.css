@@ -33,7 +33,8 @@
 .pb-axis { position: sticky; top: 0; z-index: 4; height: 26px; padding-left: var(--name); background: var(--bg2); border-bottom: 1px solid var(--border); }
 .pb-axis-track { position: relative; height: 100%; margin-right: 14px; }
 .pb-axis span { position: absolute; top: 5px; padding-left: 5px; font-size: 11.5px; color: var(--t2); white-space: nowrap; }
-.pb-grid { position: absolute; inset: 26px 14px auto var(--name); height: calc(100% - 26px); min-height: 100%; pointer-events: none; }
+.pb-lanes-in { position: relative; }
+.pb-grid { position: absolute; inset: 26px 14px 0 var(--name); pointer-events: none; }
 .pb-grid i { position: absolute; top: 0; bottom: 0; width: 1px; background: var(--border); opacity: .7; }
 .pb-grid .pb-after { right: 0; width: auto; background: repeating-linear-gradient(135deg, transparent 0 6px, rgba(var(--border-strong-rgb), .22) 6px 7px); opacity: 1; }
 .pb-grid .pb-now { width: 2px; background: var(--accent); opacity: 1; z-index: 3; }
@@ -83,7 +84,8 @@ body.pb-holding, body.pb-holding * { cursor: grabbing !important; }
 .pb[data-many]:not([data-narrow]) { --name: 176px; --lane: 34px; }
 .pb[data-many]:not([data-narrow]) .pb-body { grid-template: auto minmax(0, 1fr) auto / minmax(0, 1fr) 36%; }
 .pb[data-many]:not([data-narrow]) .pb-map { grid-area: 1 / 2 / 3 / 3; }
-.pb[data-many]:not([data-narrow]) .pb-lanes { grid-area: 2 / 1; max-height: none; align-self: start; max-height: 100%; }
+.pb[data-many]:not([data-narrow]) .pb-lanes { grid-area: 1 / 1 / 3 / 2; align-self: start; max-height: 100%; }
+.pb[data-many]:not([data-narrow]) .pb-tray + .pb-lanes { grid-row: 2 / 3; }
 .pb[data-many]:not([data-narrow]) .pb-foot { grid-area: 3 / 1 / 4 / 3; }
 .pb[data-many] .pb-lane .pb-van-text b { font-size: 12.5px; }
 .pb[data-many] .pb-lane .pb-meta, .pb[data-many] .pb-lane .pb-cost { font-size: 11px; line-height: 1.2; }

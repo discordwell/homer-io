@@ -10,6 +10,7 @@ import { tenants } from '../../lib/db/schema/tenants.js';
 import { logActivity } from '../../lib/activity.js';
 import { cacheSet, cacheSetNX } from '../../lib/cache.js';
 import { HttpError, NotFoundError } from '../../lib/errors.js';
+import { localDate } from '../../lib/local-day.js';
 import { searchPlan } from '../../lib/planning/search.js';
 import { streetsThrough } from '../../lib/routing/travel.js';
 import { broadcastToTenant } from '../../lib/ws/index.js';
@@ -70,7 +71,7 @@ export async function sendOut(tenantId: string, date?: string, userId?: string):
   return planOf(await changedDay(tenantId, day.board.date));
 }
 
-/** A van that does not work gives its stops back, and stays home until switched on again. */
+/** A van that does not work that day gives its stops back. */
 export async function setVanOff(tenantId: string, driverId: string, off: boolean, date?: string): Promise<DayBoard> {
   const [driver] = await db.select({ id: drivers.id }).from(drivers).where(and(eq(drivers.id, driverId), eq(drivers.tenantId, tenantId))).limit(1);
   if (!driver) throw new NotFoundError('Driver not found');
@@ -79,7 +80,9 @@ export async function setVanOff(tenantId: string, driverId: string, off: boolean
   if (off && stops.length > 0) {
     await write(tenantId, day, stops.reduce((p, id) => moveJob(p, id, null), day.board.plan), day.board.pinned);
   }
-  await changeSettings(tenantId, (s) => ({ ...s, off: [...(s.off ?? []).filter((id) => id !== driverId), ...(off ? [driverId] : [])] }));
+  const entry = `${day.board.date} ${driverId}`;
+  const past = localDate(new Date(Date.now() - 2 * 864e5), 'UTC');
+  await changeSettings(tenantId, (s) => ({ ...s, off: [...(s.off ?? []).filter((e) => e !== entry && e > past), ...(off ? [entry] : [])] }));
   return changedDay(tenantId, day.board.date);
 }
 

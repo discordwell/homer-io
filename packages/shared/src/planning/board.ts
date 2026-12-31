@@ -45,7 +45,7 @@ export interface DayBoard extends DayPlan {
   problem: PlanProblem;
   stops: Record<string, StopCard>;
   vans: Record<string, VanCard>;
-  /** Drivers who do not work until switched on again. */
+  /** Drivers who do not work that day. */
   off: { id: string; name: string }[];
   /** Orders without a position on the map; nobody can plan them. */
   lost: { id: string; name: string }[];

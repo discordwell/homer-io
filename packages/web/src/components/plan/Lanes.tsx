@@ -34,14 +34,16 @@ const share = (t: number, [from, to]: [number, number]) => ((t - from) / (to - f
 
 /** One lane per van on a common time axis. */
 export function Lanes({ day, times, hours, held, quotes, ownVan, selected, tabStop, now, width, onHover, onStopDown, onStopFocus, onVan }: LanesProps) {
-  const first = Math.ceil(hours[0] / 3600);
-  const ticks = Array.from({ length: Math.floor(hours[1] / 3600) - first + 1 }, (_, i) => (first + i) * 3600);
+  const length = hours[1] - hours[0];
+  const step = length <= 4 * 3600 ? 1800 : length <= 14 * 3600 ? 3600 : 7200;
+  const first = Math.ceil(hours[0] / step);
+  const ticks = Array.from({ length: Math.floor(hours[1] / step) - first + 1 }, (_, i) => (first + i) * step);
   const pinned = new Set(day.pinned);
   return (
-    <div className="pb-lanes" data-scroll onPointerLeave={() => onHover(null)}>
+    <div className="pb-lanes" data-scroll onPointerLeave={() => onHover(null)}><div className="pb-lanes-in">
       <div className="pb-axis" aria-hidden="true">
         <div className="pb-axis-track">
-          {ticks.filter((t) => share(t, hours) < 96).map((t) => <span key={t} style={{ left: `${share(t, hours)}%` }}>{hourName(t)}</span>)}
+          {ticks.filter((t) => share(t, hours) < 96).map((t) => <span key={t} style={{ left: `${share(t, hours)}%` }}>{t % 3600 ? clockShort(t) : hourName(t)}</span>)}
         </div>
       </div>
       <div className="pb-grid" aria-hidden="true">
@@ -60,7 +62,7 @@ export function Lanes({ day, times, hours, held, quotes, ownVan, selected, tabSt
             onHover={onHover} onStopDown={onStopDown} onStopFocus={onStopFocus} onVan={onVan} />
         );
       })}
-    </div>
+    </div></div>
   );
 }
 
@@ -113,7 +115,7 @@ const Lane = memo(function Lane({ id, index, card, time, hours, width, units, ca
       <button type="button" className="pb-van" onClick={() => onVan(id)}>
         <span className="pb-swatch" />
         <span className="pb-van-text">
-          <b>{card.name}{sent && <span className="pb-sent" title="The driver sees this route"><SentIcon /></span>}</b>
+          <b>{card.name}{sent && !asking && <span className="pb-sent" title="The driver sees this route"><SentIcon /></span>}</b>
           {asking && cost ? (
             <span className="pb-cost">
               {cost.bad && <em>{cost.bad}</em>}

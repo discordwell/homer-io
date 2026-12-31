@@ -29,7 +29,7 @@ const PRIORITY = { low: 0.5, normal: 1, high: 2, urgent: 4 } as const;
 export interface DaySettings {
   depot?: { label: string; lat: number; lng: number };
   workday?: { from: string; to: string };
-  /** Drivers who stay home until switched on again. */
+  /** Who does not work when, as "2026-12-31 DRIVER_ID". */
   off?: string[];
 }
 
@@ -172,7 +172,7 @@ export async function loadDay(tenantId: string, wanted?: string, now = new Date(
     .sort((a, b) => Number(b.status === 'planned') - Number(a.status === 'planned') || a.createdAt.getTime() - b.createdAt.getTime());
   const routesOf = (driverId: string) => dayRoutes.filter((r) => r.driverId === driverId);
 
-  const off = new Set((settings.off ?? []).filter((id) => routesOf(id).length === 0));
+  const off = new Set(crew.map((d) => d.id).filter((id) => settings.off?.includes(`${date} ${id}`) && routesOf(id).length === 0));
   const working = crew.filter((d) => !off.has(d.id));
   const vehicleOf = (id: string | null) => fleet.find((v) => v.id === id);
   const dwell = usualDwell(working.map((d) => vehicleOf(d.currentVehicleId)));

@@ -70,7 +70,7 @@ export function StopList({ day, time, onStop, onOff }: StopListProps) {
           </button>
         </li>
       ))}
-      {onOff && <li><button type="button" className="pb-off" onClick={onOff}>Does not work today</button></li>}
+      {onOff && <li><button type="button" className="pb-off" onClick={onOff}>Does not work this day</button></li>}
     </ol>
   );
 }

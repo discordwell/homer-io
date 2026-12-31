@@ -276,7 +276,7 @@ export function PlanBoard({ day: given, title, now, busy = null, onChange, onPla
               onHover={setHovered} onStopDown={start} onStopFocus={setFocused} onVan={openLane} />}
 
         <footer className="pb-foot">
-          {day.off.length > 0 && <span>Not working {day.off.map((d) => <button key={d.id} type="button" onClick={() => onVanOff?.(d.id, false)} title="Works after all">{d.name}</button>)}</span>}
+          {day.off.length > 0 && <span>Not working {day.off.map((d) => <button key={d.id} type="button" onClick={() => onVanOff?.(d.id, false)} title="Works after all" aria-label={`${d.name} works after all`}>{d.name}</button>)}</span>}
           {day.lost.length > 0 && <span className="pb-warn">{count(day.lost.length, 'order')} without a place on the map: {day.lost.slice(0, 3).map((o) => o.name).join(', ')}{day.lost.length > 3 && ' …'}</span>}
           {day.more > 0 && <span className="pb-warn">{day.more} more orders wait for another day</span>}
           {!narrow && stops > 0 && (
