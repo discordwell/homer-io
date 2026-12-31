@@ -373,8 +373,8 @@ export async function completeStop(
     return finishRouteWhenDone(tenantId, routeId, userId, now);
   }
 
-  // Find a dispatcher/admin to notify
-  const [dispatcher] = await db
+  // The office hears about what went wrong. What went well is on Today.
+  const [dispatcher] = result.status === 'delivered' ? [] : await db
     .select({ id: users.id })
     .from(users)
     .where(and(
@@ -385,18 +385,13 @@ export async function completeStop(
     .limit(1);
 
   if (dispatcher) {
-    const notifTitle = result.status === 'delivered'
-      ? `Delivery completed: ${order.recipientName}`
-      : `Delivery failed: ${order.recipientName}`;
-
-    const notifBody = result.status === 'delivered'
-      ? `Order to ${order.recipientName} was successfully delivered on route "${route.name}".`
-      : `Order to ${order.recipientName} failed on route "${route.name}". Reason: ${result.failureReason || 'Not specified'}`;
+    const notifTitle = `Not delivered: ${order.recipientName}`;
+    const notifBody = result.failureReason || 'No reason given';
 
     await db.insert(notifications).values({
       tenantId,
       userId: dispatcher.id,
-      type: result.status === 'delivered' ? 'delivery_completed' : 'delivery_failed',
+      type: 'delivery_failed',
       title: notifTitle,
       body: notifBody,
       data: { routeId, orderId, status: result.status },
@@ -404,7 +399,7 @@ export async function completeStop(
 
     // Broadcast notification
     broadcastToTenant(tenantId, 'notification:new', {
-      type: result.status === 'delivered' ? 'delivery_completed' : 'delivery_failed',
+      type: 'delivery_failed',
       title: notifTitle,
       body: notifBody,
       routeId,

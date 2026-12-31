@@ -45,7 +45,7 @@ export function DataTable<T extends Record<string, any>>({ columns, data, onRowC
                 onMouseLeave={e => (e.currentTarget.style.background = 'transparent')}
               >
                 {columns.map(col => (
-                  <td key={col.key} style={{ padding: '10px 12px', color: C.text, whiteSpace: col.width ? 'nowrap' : undefined, verticalAlign: 'top' }}>
+                  <td key={col.key} data-label={typeof col.header === 'string' ? col.header : ''} style={{ padding: '10px 12px', color: C.text, whiteSpace: col.width ? 'nowrap' : undefined, verticalAlign: 'top' }}>
                     {col.render ? col.render(item) : String(item[col.key] ?? '')}
                   </td>
                 ))}

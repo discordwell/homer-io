@@ -1196,3 +1196,18 @@ h1, h2, h3, h4, h5, h6 {
     font-size: 12px !important;
   }
 }
+
+/* ---- Tables on a phone: one card per row, with the headers as labels ---- */
+
+@media (max-width: 640px) {
+  .data-table { min-width: 0 !important; }
+  .data-table thead { display: none; }
+  .data-table, .data-table tbody { display: block; }
+  .data-table tr { display: grid; gap: 4px; padding: 12px 2px; }
+  .data-table td { display: grid; grid-template-columns: 104px minmax(0, 1fr); gap: 12px; padding: 3px 0 !important; white-space: normal !important; overflow-wrap: anywhere; }
+  .data-table td::before { content: attr(data-label); color: var(--t2); font-size: 13px; }
+  .data-table td:first-child, .data-table td[data-label=''], .data-table td[colspan] { display: block; }
+  .data-table td:first-child { font-size: 16px; font-weight: 600; }
+  .data-table td:first-child::before { content: none; }
+  .data-table td button { min-height: 44px; padding-right: 14px !important; font-size: 15px !important; }
+}

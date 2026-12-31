@@ -50,7 +50,7 @@ function stopOf(o: Order, arrives: Date | null, now: number, next = false): Toda
 /** Everything the first screen shows, in one answer. */
 export async function getToday(tenantId: string, now = Date.now()): Promise<Today> {
   const [[tenant], team, rounds, [toPlan]] = await Promise.all([
-    db.select({ name: tenants.name, settings: tenants.settings, timezone: tenants.timezone, set: orgSettings.timezone }).from(tenants)
+    db.select({ name: tenants.name, settings: tenants.settings, timezone: tenants.timezone, set: orgSettings.timezone, branding: orgSettings.branding }).from(tenants)
       .leftJoin(orgSettings, eq(orgSettings.tenantId, tenants.id)).where(eq(tenants.id, tenantId)).limit(1),
     db.select({ driver: drivers, vehicle: { name: vehicles.name, type: vehicles.type } }).from(drivers)
       .leftJoin(vehicles, eq(drivers.currentVehicleId, vehicles.id))
@@ -86,14 +86,13 @@ export async function getToday(tenantId: string, now = Date.now()): Promise<Toda
     const list = round ? onRounds.filter((o) => o.routeId === round.id) : [];
     const ahead = list.filter((o) => !['delivered', 'failed', 'returned'].includes(o.status));
 
-    // The estimate counts the time at the door; a customer waits for the van to arrive.
     const arrives = new Map<string, Date>();
     if (running && at && ahead.length) {
       const placed = ahead.filter((o) => o.deliveryLat && o.deliveryLng);
       const { stops } = await getOsrmETAs(round.id, [at[1], at[0]], placed.map((o) => ({
         orderId: o.id, sequence: o.stopSequence ?? 0, lat: Number(o.deliveryLat), lng: Number(o.deliveryLng), serviceDurationMinutes: o.serviceDurationMinutes ?? 4,
       })), vehicle?.type ?? 'van');
-      stops.forEach((s, i) => { if (s.etaMinutes !== null) arrives.set(s.orderId, new Date(now + (s.etaMinutes - (placed[i].serviceDurationMinutes ?? 4)) * MINUTE)); });
+      for (const s of stops) if (s.etaMinutes !== null) arrives.set(s.orderId, new Date(now + s.etaMinutes * MINUTE));
     }
     const stops = list.map((o) => stopOf(o, arrives.get(o.id) ?? null, now, running && o.id === ahead[0]?.id));
     for (const stop of stops) if (stop.late) needs.push({ kind: 'late', vanId: driver.id, stop });
@@ -125,7 +124,7 @@ export async function getToday(tenantId: string, now = Date.now()): Promise<Toda
 
   const depot = (tenant.settings as { depot?: { lat: number; lng: number } } | null)?.depot;
   return {
-    shop: { name: tenant.name, at: depot ? [depot.lng, depot.lat] : null, timezone },
+    shop: { name: (tenant.branding as { companyName?: string } | null)?.companyName || tenant.name, at: depot ? [depot.lng, depot.lat] : null, timezone },
     vans,
     needs,
     delivered: ended.filter((e) => e.order.status === 'delivered').length,

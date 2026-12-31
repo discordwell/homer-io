@@ -22,7 +22,7 @@ export function DeliveryHeatmap({ data }: DeliveryHeatmapProps) {
   return (
     <div style={{
       background: C.bg2, borderRadius: 12, border: `1px solid ${C.borderStrong}`,
-      padding: 20, position: 'relative',
+      padding: 20, position: 'relative', minWidth: 0,
     }}>
       <h3 style={{ fontFamily: F.display, fontSize: 16, margin: '0 0 16px 0', color: C.text }}>
         Delivery Heatmap
@@ -32,7 +32,7 @@ export function DeliveryHeatmap({ data }: DeliveryHeatmapProps) {
       </div>
 
       {/* Hour labels across top */}
-      <div style={{ display: 'grid', gridTemplateColumns: '36px repeat(24, 1fr)', gap: 1, marginBottom: 2 }}>
+      <div style={{ display: 'grid', gridTemplateColumns: '36px repeat(24, minmax(0, 1fr))', gap: 1, marginBottom: 2 }}>
         <div />
         {Array.from({ length: 24 }, (_, h) => (
           <div key={h} style={{
@@ -46,7 +46,7 @@ export function DeliveryHeatmap({ data }: DeliveryHeatmapProps) {
       {/* Grid rows: one per day */}
       {DAYS.map((dayLabel, dayIdx) => (
         <div key={dayIdx} style={{
-          display: 'grid', gridTemplateColumns: '36px repeat(24, 1fr)', gap: 1, marginBottom: 1,
+          display: 'grid', gridTemplateColumns: '36px repeat(24, minmax(0, 1fr))', gap: 1, marginBottom: 1,
         }}>
           <div style={{
             fontSize: 10, color: C.dim, fontFamily: F.mono,

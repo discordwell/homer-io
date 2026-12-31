@@ -43,6 +43,8 @@ export const csvImportRowSchema = z.object({
   packages: z.string().optional(),
   notes: z.string().max(1000).optional(),
   priority: z.string().optional(),
+  gift_message: z.string().max(2000).optional(),
+  sender_name: z.string().max(255).optional(),
   // Service duration aliases
   service_duration: z.string().optional(),
   duration: z.string().optional(),

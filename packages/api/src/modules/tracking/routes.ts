@@ -1,3 +1,4 @@
+import { phoneTakesOver } from '../demo/phone.js';
 import { FastifyInstance } from 'fastify';
 import { locationUpdateSchema } from '@homer-io/shared';
 import { authenticate, requireRole } from '../../plugins/auth.js';
@@ -21,7 +22,7 @@ export async function trackingRoutes(app: FastifyInstance) {
       return reply.badRequest('No driver profile linked to this user');
     }
 
-    await updateDriverLocation(tenantId, driverId, location);
+    if (await phoneTakesOver(tenantId, driverId, location)) await updateDriverLocation(tenantId, driverId, location);
     return { success: true };
   });
 

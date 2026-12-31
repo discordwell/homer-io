@@ -42,7 +42,7 @@ export async function seedDemoOrg(tenantId: string, near?: { lat?: number; lng?:
     updatedAt: new Date(),
   }).where(eq(tenants.id, tenantId));
 
-  await db.insert(orgSettings).values({ tenantId, timezone: tenant?.timezone, branding: { phone: '(415) 555-0100', primaryColor: '#D2453A' } }).onConflictDoNothing();
+  await db.insert(orgSettings).values({ tenantId, timezone: tenant?.timezone, branding: { companyName: shop.name, phone: '(415) 555-0100', primaryColor: '#D2453A' } }).onConflictDoNothing();
 
   const vans = await db.insert(vehicles).values(DRIVERS.map((_, i) => ({
     tenantId, name: `Van ${i + 1}`, type: 'van' as const, capacityCount: 30, capacityWeight: '900',

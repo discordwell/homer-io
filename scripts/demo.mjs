@@ -163,8 +163,20 @@ async function startDatabase(ports) {
   await until('Postgres', () => run('docker', ['exec', DATABASE, 'pg_isready', '-h', '127.0.0.1', '-U', 'homer', '-d', 'homer']).then(() => true));
 }
 
+/**
+ * Plans are drawn on real streets when a street router answers. Nobody has one
+ * at hand, so the demo asks the public one of the OSRM project, as its terms
+ * allow for trying things out. The addresses it gets are invented ones.
+ */
+const PUBLIC_ROUTER = 'https://router.project-osrm.org';
+async function streetRouter(known) {
+  if (process.env.OSRM_URL || known) return process.env.OSRM_URL || known;
+  const ok = await fetch(`${PUBLIC_ROUTER}/nearest/v1/driving/-122.42,37.77`, { signal: AbortSignal.timeout(3000) }).then((r) => r.ok, () => false);
+  return ok ? PUBLIC_ROUTER : '';
+}
+
 /** What the servers are told. A `.env` is written once; one that exists stays, and its database is left alone. */
-function settings(ports) {
+async function settings(ports) {
   const file = join(ROOT, '.env');
   const web = `http://localhost:${ports.web}`;
   const here = {
@@ -184,7 +196,7 @@ function settings(ports) {
   }
   const known = parseEnv(readFileSync(file, 'utf8'));
   const missing = Object.fromEntries(Object.entries(secrets).filter(([key]) => !known[key]));
-  return { ...process.env, ...missing, ...here, API_URL: `http://localhost:${ports.api}`, NODE_ENV: 'development' };
+  return { ...process.env, ...missing, ...here, OSRM_URL: await streetRouter(known.OSRM_URL), API_URL: `http://localhost:${ports.api}`, NODE_ENV: 'development' };
 }
 
 async function stop(code = 0) {
@@ -239,7 +251,7 @@ async function main() {
     ports.api = await freePort(3000);
     ports.database = await freePort(5432);
     ports.cache = await freePort(6379);
-    const env = settings(ports);
+    const env = await settings(ports);
     const envFile = '--env-file-if-exists=../../.env';
 
     await Promise.all([install().then(buildShared), step('Postgres and Redis', () => startDatabase(ports))]);
