@@ -7,7 +7,7 @@ export async function dispatchRoutes(app: FastifyInstance) {
   app.addHook('preHandler', authenticate);
   app.addHook('preHandler', requireRole('dispatcher'));
 
-  // The day to plan with all the board needs. Without a date: today, or tomorrow once today's hours are over.
+  // The day to plan with all the board needs. Without a date: today, or tomorrow from the last working hour on.
   app.get('/day', async (request) => getDay(request.user.tenantId, dayQuerySchema.parse(request.query).date));
 
   app.post('/plan', { config: { rateLimit: { max: 20, timeWindow: '1 minute' } } }, async (request) => {

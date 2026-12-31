@@ -159,7 +159,8 @@ export async function loadDay(tenantId: string, wanted?: string, now = new Date(
   const mine = open.filter(({ order, route }) => (route ? ofDay(route) : (promised.get(order.id)?.[0] ?? 0) < DAY));
 
   const workday = workdayOf(settings.workday, mine.flatMap(({ order }) => { const w = promised.get(order.id); return w ? [w] : []; }));
-  if (!wanted && clock(now) > workday[1]) return loadDay(tenantId, nextDate(today), now);
+  // In the last hour nobody plans today any more.
+  if (!wanted && clock(now) > workday[1] - HOUR) return loadDay(tenantId, nextDate(today), now);
 
   const shown = mine.filter(({ order }) => placeOf(order)).slice(0, MOST);
   // Always in the same order, whatever the plan is, so that the travel times are found again.

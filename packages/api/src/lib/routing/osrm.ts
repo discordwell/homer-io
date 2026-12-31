@@ -10,6 +10,8 @@ import { straightLeg } from '../geo.js';
 export interface DistanceMatrix {
   durations: number[][]; // seconds
   distances: number[][]; // meters
+  /** Places outside the router's map; their rows and columns are estimates. */
+  outside: number;
 }
 
 export interface RouteResult {
@@ -33,7 +35,7 @@ export async function getDistanceMatrix(
   coords: [number, number][],
 ): Promise<DistanceMatrix> {
   if (coords.length === 0) {
-    return { durations: [], distances: [] };
+    return { durations: [], distances: [], outside: 0 };
   }
 
   const all = coords.map(([lat, lng]) => `${lng},${lat}`).join(';');
@@ -59,7 +61,7 @@ export async function getDistanceMatrix(
     durations[i][j] = leg.seconds;
     distances[i][j] = leg.meters;
   }));
-  return { durations: durations as number[][], distances: distances as number[][] };
+  return { durations: durations as number[][], distances: distances as number[][], outside: off.filter(Boolean).length };
 }
 
 /**
