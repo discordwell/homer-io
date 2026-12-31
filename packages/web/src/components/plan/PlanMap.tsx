@@ -11,6 +11,8 @@ interface PlanMapProps {
   times: VanTiming[];
   /** The stop in hand or looked at. */
   active: string | null;
+  /** While somebody searches: the stops that fit. */
+  found: Set<string> | null;
   focusVan: string | null;
   /** Bring this van's stops into view. */
   zoomVan?: string | null;
@@ -18,12 +20,12 @@ interface PlanMapProps {
 }
 
 /** The plan on the map. Routes that a move would change are drawn as straight dashes, the others step back. */
-export function PlanMap({ day, shown, times, active, focusVan, zoomVan, onStop }: PlanMapProps) {
+export function PlanMap({ day, shown, times, active, found, focusVan, zoomVan, onStop }: PlanMapProps) {
   const streets = useMemo(() => Object.fromEntries(Object.entries(day.geometry).map(([v, line]): [string, LngLat[]] => [v, typeof line === 'string' ? decodePolyline(line) : line])), [day.geometry]);
   const changes = shown !== day.plan;
   const activeVan = active ? Object.keys(day.plan.routes).find((v) => day.plan.routes[v].includes(active)) : undefined;
-  const strong = changes ? null : focusVan ?? activeVan;
-  const quiet = changes || !!strong;
+  const strong = changes || found ? null : focusVan ?? activeVan;
+  const quiet = changes || !!strong || !!found;
   const line = (ids: string[]): LngLat[] => [day.start.at, ...ids.map((id) => day.stops[id].at), day.start.at];
 
   // What stays while a stop is held. It does not depend on where the stop is held.
@@ -34,9 +36,10 @@ export function PlanMap({ day, shown, times, active, focusVan, zoomVan, onStop }
     // eslint-disable-next-line react-hooks/exhaustive-deps -- `line` reads only the day
   }), [day, streets, quiet, strong]);
   const stops = useMemo(() => [
-    ...day.plan.left.map((id): MapStop => ({ id, at: day.stops[id].at, state: 'waiting', dim: quiet && id !== active })),
-    ...timesOf(day.problem, day.plan).flatMap((t) => stopsOf(day, t, active, quiet && t.vanId !== strong)),
-  ], [day, active, quiet, strong]);
+    ...day.plan.left.map((id): MapStop => ({ id, at: day.stops[id].at, state: 'waiting', dim: found ? !found.has(id) : quiet && id !== active })),
+    ...timesOf(day.problem, day.plan).flatMap((t) => stopsOf(day, t, active, quiet && t.vanId !== strong)
+      .map((s) => (found ? { ...s, dim: !found.has(s.id) } : s))),
+  ], [day, active, quiet, strong, found]);
 
   // The routes the move would change, as they would be.
   const preview = useMemo(() => {

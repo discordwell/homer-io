@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import type { VanDay } from '@homer-io/shared';
 import { moveJob, vanOf, type Plan } from '@homer-io/shared/planning';
-import { fullDay, hoursShown, onlyKnown, quotesFor, reorder, timesOf, type BoardDay, type Quote } from './board.js';
-import { UndoIcon } from './icons.js';
+import { findStops, fullDay, hoursShown, onlyKnown, quotesFor, reorder, timesOf, type BoardDay, type Quote } from './board.js';
+import { FindIcon, UndoIcon } from './icons.js';
 import { Lanes } from './Lanes.js';
 import { PlanMap } from './PlanMap.js';
 import { StopPanel, VanPanel } from './StopPanel.js';
@@ -19,10 +20,16 @@ export interface PlanBoardProps {
   busy?: 'plan' | 'send' | null;
   /** The plan was changed by hand. */
   onChange: (plan: Plan, pinned: string[]) => void;
-  /** Plan all that is open. Stops in `day.pinned` are to stay on their van. Without it there is no such button. */
-  onPlan?: () => void;
+  /**
+   * Plan what has no van yet and leave the rest on theirs, or `rearrange` all that is neither
+   * placed by hand nor sent: see `planAgain`. Without it there are no such buttons.
+   */
+  onPlan?: (rearrange: boolean) => void;
   onSend?: () => void;
-  onVanOff?: (vanId: string, off: boolean) => void;
+  /** Other hours for one van on this day, or none. */
+  onVanDay?: (vanId: string, works: VanDay) => void;
+  /** Another promised time for a stop, or none. */
+  onPromise?: (jobId: string, window: [from: number, to: number] | null) => void;
   /** Opens an order whose address is not on the map. */
   onPlace?: (orderId: string) => void;
   /** Goes beside the title, such as a switch to another day. */
@@ -34,7 +41,7 @@ const NARROW = 760;
 const MANY = 10;
 
 /** The day on one screen: a map, one lane per van, and the orders that still need one. */
-export function PlanBoard({ day: given, title, now, busy = null, onChange, onPlan, onSend, onVanOff, onPlace, extra }: PlanBoardProps) {
+export function PlanBoard({ day: given, title, now, busy = null, onChange, onPlan, onSend, onVanDay, onPromise, onPlace, extra }: PlanBoardProps) {
   const day = useMemo(() => fullDay(given), [given]);
   const box = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState(() => (typeof window === 'undefined' ? 1200 : window.innerWidth));
@@ -53,6 +60,7 @@ export function PlanBoard({ day: given, title, now, busy = null, onChange, onPla
   const [hovered, setHovered] = useState<string | null>(null);
   const [openVan, setOpenVan] = useState<string | null>(null);
   const [focused, setFocused] = useState<string | null>(null);
+  const [search, setSearch] = useState('');
   const [past, setPast] = useState<{ plan: Plan; pinned: string[] }[]>([]);
   /** Orders the last planning found no van for; planning again would not either. */
   const [hopeless, setHopeless] = useState('');
@@ -130,11 +138,16 @@ export function PlanBoard({ day: given, title, now, busy = null, onChange, onPla
   const canPlan = !!onPlan && left.length > 0 && left.join() !== hopeless;
 
   const planning = useRef(false);
-  function plan() {
+  function plan(rearrange: boolean) {
     planning.current = true;
     if (stops) setPast((p) => [...p.slice(-49), { plan: day.plan, pinned: day.pinned }]);
     setSelected(null);
-    onPlan?.();
+    onPlan?.(rearrange);
+  }
+  function send() {
+    // What was done before belongs to the plan the drivers have now.
+    setPast([]);
+    onSend?.();
   }
   useEffect(() => {
     if (busy || !planning.current) return;
@@ -144,6 +157,15 @@ export function PlanBoard({ day: given, title, now, busy = null, onChange, onPla
 
   const order = useMemo(() => base.map((t) => t.stops.map((s) => s.jobId)), [base]);
   const tabStop = focused && (order.some((r) => r.includes(focused))) ? focused : order.find((r) => r.length)?.[0] ?? null;
+
+  const matches = useMemo(() => findStops(day, search), [day, search]);
+  const found = useMemo(() => (search.trim() ? new Set(matches) : null), [search, matches]);
+  function openFound() {
+    if (!matches.length) return;
+    setSearch('');
+    setSelected(matches[0]);
+    box.current?.querySelector(`[data-stop="${matches[0]}"]`)?.scrollIntoView({ block: 'nearest' });
+  }
 
   const go = (jobId: string | undefined) => { if (jobId) box.current?.querySelector<HTMLElement>(`[data-stop="${jobId}"]`)?.focus(); };
 
@@ -179,7 +201,7 @@ export function PlanBoard({ day: given, title, now, busy = null, onChange, onPla
   }, [byKeys]);
 
   function keys(e: React.KeyboardEvent) {
-    if (byKeys) return;
+    if (byKeys || e.target instanceof HTMLInputElement) return;
     if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'z' && !e.shiftKey && past.length) { e.preventDefault(); undo(); return; }
     const id = (e.target as HTMLElement).closest<HTMLElement>('[data-stop]')?.dataset.stop;
     if (!id) return;
@@ -214,15 +236,25 @@ export function PlanBoard({ day: given, title, now, busy = null, onChange, onPla
   const words = heldCost ? costInWords(heldCost, day.units) : null;
 
   const main = busy === 'plan' ? <button type="button" className="pb-main" disabled><span className="pb-spin" />Planning</button>
-    : canPlan ? <button type="button" className="pb-main" onClick={plan} disabled={!day.problem.vans.length}>{stops ? `Plan ${left.length} more` : 'Plan the day'}</button>
-      : drafts && onSend ? <button type="button" className="pb-main" onClick={onSend} disabled={!!busy}>{busy === 'send' ? <><span className="pb-spin" />Sending</> : `Send out ${count(drafts, 'route')}`}</button>
+    : canPlan ? <button type="button" className="pb-main" onClick={() => plan(false)} disabled={!day.problem.vans.length}>{stops ? `Plan ${left.length} more` : 'Plan the day'}</button>
+      : drafts && onSend ? <button type="button" className="pb-main" onClick={send} disabled={!!busy}>{busy === 'send' ? <><span className="pb-spin" />Sending</> : `Send out ${count(drafts, 'route')}`}</button>
         : null;
 
   return (
-    <div className="pb" ref={box} data-narrow={narrow || undefined} data-holding={held ? held.by : undefined} data-many={many || undefined} data-some={(!many && day.problem.vans.length > 5) || undefined} onKeyDown={keys}>
+    <div className="pb" ref={box} data-narrow={narrow || undefined} data-holding={held ? held.by : undefined} data-finding={!!found || undefined} data-many={many || undefined} data-some={(!many && day.problem.vans.length > 5) || undefined} onKeyDown={keys}>
       <header className="pb-head">
         <div className="pb-say">
-          <div className="pb-title"><p>{title}</p>{extra}</div>
+          <div className="pb-title">
+            <p>{title}</p>{extra}
+            {stops + left.length > 0 && (
+              <label className="pb-find">
+                <FindIcon />
+                <input type="search" value={search} placeholder="Find a customer" aria-label="Find a customer by name or street" enterKeyHint="go"
+                  onChange={(e) => setSearch(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') openFound(); if (e.key === 'Escape') setSearch(''); }} />
+                {found && <span aria-live="polite">{matches.length || 'Nobody'}</span>}
+              </label>
+            )}
+          </div>
           <h1 className="pb-headline" data-tone={head.tone === 'good' && day.lost.length > 0 ? undefined : head.tone}>{head.text}</h1>
           <p className="pb-sum">
             {stops > 0 && <><span>{count(stops, 'stop')}</span><span>{count(placed.length, 'van')}</span>
@@ -232,9 +264,9 @@ export function PlanBoard({ day: given, title, now, busy = null, onChange, onPla
           </p>
         </div>
         <div className="pb-actions">
-          {past.length > 0 && !busy && <button type="button" className="pb-quiet" onClick={undo}><UndoIcon /> Undo</button>}
-          {onPlan && stops > 0 && !busy && !canPlan && <button type="button" className="pb-quiet" onClick={plan}>Tidy up</button>}
-          {onSend && canPlan && drafts > 0 && !busy && <button type="button" className="pb-quiet" onClick={onSend}>Send out {count(drafts, 'route')}</button>}
+          {past.length > 0 && !busy && <button type="button" className="pb-quiet pb-undo" onClick={undo} aria-label="Undo"><UndoIcon /><span>Undo</span></button>}
+          {onPlan && drafts > 0 && !busy && !canPlan && <button type="button" className="pb-quiet" onClick={() => plan(true)}>Tidy up</button>}
+          {onSend && canPlan && drafts > 0 && !busy && <button type="button" className="pb-quiet" onClick={send}>Send out {count(drafts, 'route')}</button>}
           {main}
           {onSend && !main && stops > 0 && <span className="pb-allsent">All sent</span>}
         </div>
@@ -250,7 +282,7 @@ export function PlanBoard({ day: given, title, now, busy = null, onChange, onPla
 
       <div className="pb-body" ref={lanesRef}>
         <div className="pb-map">
-          <PlanMap day={day} shown={preview} times={times} active={active} focusVan={openVan ?? hovered} zoomVan={narrow ? openVan : null}
+          <PlanMap day={day} shown={preview} times={times} active={active} found={found} focusVan={openVan ?? hovered} zoomVan={narrow ? openVan : null}
             onStop={(id) => setSelected(id)} />
           {selected && quotes && day.stops[selected] && (
             <>
@@ -258,12 +290,13 @@ export function PlanBoard({ day: given, title, now, busy = null, onChange, onPla
               <StopPanel key={selected} day={day} times={base} jobId={selected} ownVan={own} quotes={quotes} onPreview={setLooking}
                 onMove={(v) => move(selected, v === null ? null : quotes.get(v)!)}
                 onShift={(by) => { const id = selected; const at = day.plan.routes[own!].indexOf(id); const q = reorder(day, id, own!, at + by); change(q.plan, [...new Set([...day.pinned, id])]); }}
+                onPromise={onPromise && ((w) => onPromise(selected, w))}
                 onClose={() => { setSelected(null); setLooking(null); }} />
             </>
           )}
           {!narrow && !selected && !held && openVan && base.some((t) => t.vanId === openVan) && (
             <VanPanel key={openVan} day={day} time={base.find((t) => t.vanId === openVan)!} onStop={setSelected}
-              onOff={onVanOff && (() => { setOpenVan(null); onVanOff(openVan, true); })} onClose={() => setOpenVan(null)} />
+              onDay={onVanDay && ((works) => { if (works === 'off') setOpenVan(null); onVanDay(openVan, works); })} onClose={() => setOpenVan(null)} />
           )}
           {held && own && left.length === 0 && <div className="pb-tray pb-away" data-lane={TRAY} data-over={held.over === TRAY || undefined}>Take off the plan</div>}
         </div>
@@ -274,19 +307,19 @@ export function PlanBoard({ day: given, title, now, busy = null, onChange, onPla
             <div className="pb-chips">
               {left.map((id) => (
                 <button key={id} type="button" className="pb-chip" data-stop={id} data-on={selected === id || undefined} data-held={held?.jobId === id || undefined}
-                  data-urgent={day.stops[id].urgent || undefined} onPointerDown={(e) => start(e, id)}>{day.stops[id].name}</button>
+                  data-urgent={day.stops[id].urgent || undefined} data-dim={(found && !found.has(id)) || undefined} onPointerDown={(e) => start(e, id)}>{day.stops[id].name}</button>
               ))}
             </div>
           </section>
         )}
 
         {narrow
-          ? <VanList day={day} times={base} hours={hours} open={openVan} onOpen={setOpenVan} onStop={setSelected} onOff={onVanOff && ((v) => onVanOff(v, true))} />
-          : <Lanes day={day} times={times} hours={hours} held={held} quotes={held ? quotes : null} ownVan={held ? own : null} selected={selected} tabStop={tabStop} now={now} width={lanesWidth}
+          ? <VanList day={day} times={base} hours={hours} open={openVan} onOpen={setOpenVan} onStop={setSelected} onVanDay={onVanDay} found={found} />
+          : <Lanes day={day} times={times} hours={hours} held={held} quotes={held ? quotes : null} ownVan={held ? own : null} selected={selected} found={found} tabStop={tabStop} now={now} width={lanesWidth}
               onHover={setHovered} onStopDown={start} onStopFocus={setFocused} onVan={openLane} />}
 
         <footer className="pb-foot">
-          {day.off.length > 0 && <span>Not working {day.off.map((d) => <button key={d.id} type="button" onClick={() => onVanOff?.(d.id, false)} title="Works after all" aria-label={`${d.name} works after all`}>{d.name}</button>)}</span>}
+          {day.off.length > 0 && <span>Not working {day.off.map((d) => <button key={d.id} type="button" onClick={() => onVanDay?.(d.id, 'usual')} title="Works after all" aria-label={`${d.name} works after all`}>{d.name}</button>)}</span>}
           {day.more > 0 && <span className="pb-warn">{day.more} more orders wait for another day</span>}
           {!narrow && stops > 0 && (
             <span className="pb-legend" aria-hidden="true">

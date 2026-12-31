@@ -1,10 +1,12 @@
 import { useEffect, useMemo, useRef } from 'react';
+import type { VanDay } from '@homer-io/shared';
 import { weigh, type VanTiming } from '@homer-io/shared/planning';
 import { vanColor } from '../map/van-colors.js';
 import type { FullDay, Quote } from './board.js';
 import { CloseIcon, EarlierIcon, LaterIcon, PhoneIcon } from './icons.js';
+import { TimesFact, VanHours } from './TimesFact.js';
 import { StopList } from './VanList.js';
-import { clock, costInWords, count, far, span } from './words.js';
+import { DAY, clock, costInWords, count, far, promise, secondsOf, span, written } from './words.js';
 
 interface StopPanelProps {
   day: FullDay;
@@ -16,14 +18,17 @@ interface StopPanelProps {
   /** One place earlier (-1) or later (1) in its own route. */
   onShift: (by: -1 | 1) => void;
   onPreview: (vanId: string | null) => void;
+  /** The customer agreed to another time, or to any. */
+  onPromise?: (window: [from: number, to: number] | null) => void;
   onClose: () => void;
 }
 
 /** One stop: who, when, and what each other van would cost. */
-export function StopPanel({ day, times, jobId, ownVan, quotes, onMove, onShift, onPreview, onClose }: StopPanelProps) {
+export function StopPanel({ day, times, jobId, ownVan, quotes, onMove, onShift, onPreview, onPromise, onClose }: StopPanelProps) {
   const card = day.stops[jobId];
   const job = day.problem.jobs.find((j) => j.id === jobId)!;
   const own = times.find((t) => t.vanId === ownVan);
+  const agreed = card.overdue ? undefined : job.window;
   const place = own?.stops.findIndex((s) => s.jobId === jobId) ?? -1;
   const stop = own?.stops[place];
   const sorted = useMemo(() => [...quotes].sort(([, a], [, b]) =>
@@ -33,8 +38,13 @@ export function StopPanel({ day, times, jobId, ownVan, quotes, onMove, onShift, 
     <Panel title={card.name} onClose={onClose}>
       <p className="pb-street">{card.street}</p>
       <dl className="pb-facts">
-        {job.window && !card.overdue && <div><dt>Promised</dt><dd>{clock(job.window[0])} – {clock(job.window[1])}</dd></div>}
-        {card.overdue && <div><dt>Promised</dt><dd className="bad">{new Date(`${card.overdue}T12:00`).toLocaleDateString(undefined, { weekday: 'long', month: 'short', day: 'numeric' })}</dd></div>}
+        {(job.window || onPromise) && (
+          <TimesFact label="Promised" bad={!!card.overdue} anyStart overnight={day.workday[1] > DAY}
+            value={card.overdue ? new Date(`${card.overdue}T12:00`).toLocaleDateString(undefined, { weekday: 'long', month: 'short', day: 'numeric' }) : job.window ? promise(job.window) : 'Any time'}
+            times={agreed ? [agreed[0] > 0 ? written(agreed[0]) : '', written(agreed[1])] : ['', '']}
+            onSave={onPromise && ((a, b) => { const from = a ? secondsOf(a) : 0; const to = secondsOf(b); onPromise([from, to > from ? to : to + DAY]); })}
+            others={job.window ? [{ text: 'Any time', pick: () => onPromise?.(null) }] : []} />
+        )}
         {stop && <div><dt>Planned</dt><dd className={stop.late > 0 ? 'bad' : undefined}>{clock(stop.start)}{stop.late > 0 && !card.overdue && `, ${span(stop.late)} late`}</dd></div>}
         {!!card.parcels && card.parcels > 1 && <div><dt>Brings</dt><dd>{count(card.parcels, 'parcel')}</dd></div>}
         {card.phone && <div><dt>Phone</dt><dd><a href={`tel:${card.phone}`}><PhoneIcon /> {card.phone}</a></dd></div>}
@@ -73,12 +83,12 @@ interface VanPanelProps {
   day: FullDay;
   time: VanTiming;
   onStop: (jobId: string) => void;
-  onOff?: () => void;
+  onDay?: (works: VanDay) => void;
   onClose: () => void;
 }
 
 /** One van beside the map: its day in numbers and its stops. */
-export function VanPanel({ day, time, onStop, onOff, onClose }: VanPanelProps) {
+export function VanPanel({ day, time, onStop, onDay, onClose }: VanPanelProps) {
   const card = day.vans[time.vanId];
   const van = day.problem.vans.find((v) => v.id === time.vanId)!;
   const color = vanColor(card.color);
@@ -87,14 +97,17 @@ export function VanPanel({ day, time, onStop, onOff, onClose }: VanPanelProps) {
   return (
     <Panel title={card.name} onClose={onClose} style={{ '--van': color.line, '--ink': color.ink } as React.CSSProperties}>
       {card.vehicle && <p className="pb-street">{card.vehicle}</p>}
-      {time.stops.length > 0 && (
-        <dl className="pb-facts">
-          <div><dt>Out</dt><dd>{clock(time.depart)} – {clock(time.back)}</dd></div>
-          <div><dt>Drives</dt><dd>{span(time.driveSeconds)}, {far(time.driveMeters, day.units)}</dd></div>
-          {parcels > 0 && <div><dt>Carries</dt><dd className={room && parcels > room ? 'bad' : undefined}>{room ? `${parcels} of ${count(room, 'parcel')}` : count(parcels, 'parcel')}</dd></div>}
-        </dl>
-      )}
-      <StopList day={day} time={time} onStop={onStop} onOff={onOff} />
+      <dl className="pb-facts">
+        <VanHours workday={day.workday} hours={card.hours} onDay={onDay} />
+        {time.stops.length > 0 && (
+          <>
+            <div><dt>Out</dt><dd className={time.overtime >= 300 ? 'bad' : undefined}>{clock(time.depart)} – {clock(time.back)}</dd></div>
+            <div><dt>Drives</dt><dd>{span(time.driveSeconds)}, {far(time.driveMeters, day.units)}</dd></div>
+          </>
+        )}
+        {parcels > 0 && <div><dt>Carries</dt><dd className={room && parcels > room ? 'bad' : undefined}>{room ? `${parcels} of ${count(room, 'parcel')}` : count(parcels, 'parcel')}</dd></div>}
+      </dl>
+      <StopList day={day} time={time} onStop={onStop} />
     </Panel>
   );
 }

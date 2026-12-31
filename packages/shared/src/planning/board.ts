@@ -20,6 +20,8 @@ export interface VanCard {
   vehicle?: string;
   /** Still out on an earlier route; the shift in the problem starts when it is back. */
   out?: boolean;
+  /** Other hours than everybody's, for this day only. */
+  hours?: [from: number, to: number];
 }
 
 /** The part of the day that planning changes. */

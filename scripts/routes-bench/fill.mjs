@@ -27,7 +27,7 @@ await sql.begin(async (tx) => {
   await tx`delete from drivers where tenant_id = ${tenant}`;
   await tx`delete from vehicles where tenant_id = ${tenant}`;
   const depot = tx.json({ label: 'Shop', lng: points[0][0], lat: points[0][1] });
-  await tx`update tenants set settings = settings || jsonb_build_object('depot', ${depot}::jsonb) - 'off' where id = ${tenant}`;
+  await tx`update tenants set settings = settings || jsonb_build_object('depot', ${depot}::jsonb) - 'vanDays' where id = ${tenant}`;
   for (let i = 0; i < crew; i++) {
     const [v] = await tx`insert into vehicles (tenant_id, name, type, capacity_count) values (${tenant}, ${`Van ${i + 1}`}, 'van', ${problem.vans[0].capacity.count}) returning id`;
     await tx`insert into drivers (tenant_id, name, status, color, current_vehicle_id, current_lat, current_lng) values (${tenant}, ${`${FIRST[i % FIRST.length]} ${LAST[(i * 7) % LAST.length]}`}, 'available', ${i % 8}, ${v.id}, ${points[0][1]}, ${points[0][0]})`;

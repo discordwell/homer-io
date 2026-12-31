@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { bestMove, comparePlans, moveJob, solvePlan, timePlan, timeRoute, weigh, type Plan, type PlanProblem } from '../planning/index.js';
+import { bestMove, comparePlans, moveJob, planAgain, solvePlan, timePlan, timeRoute, weigh, type Plan, type PlanProblem } from '../planning/index.js';
 
 /** Places on a line, one minute and one kilometer apart; vans start and end at 0. */
 function day(places: number[], extra: Partial<PlanProblem['jobs'][number]>[] = [], vans = 2): PlanProblem {
@@ -99,5 +99,40 @@ describe('moving a stop', () => {
     const t = timeRoute(day([10], [{ window: [3600, 7200] }]), 'v0', ['j0']);
     expect(t.depart).toBe(3000);
     expect(t.stops[0]).toMatchObject({ arrive: 3600, start: 3600, late: 0 });
+  });
+});
+
+/** "Plan 12 more" moved stops between the vans that already had them, and Tidy up changed routes the drivers had. */
+describe('planning a day again', () => {
+  const problem = day([10, 11, -10, -11, 12, -12, 13], [], 3);
+  // Crossed on purpose: each van has a stop on the side of the other.
+  const plan: Plan = { routes: { v0: ['j0', 'j2'], v1: ['j1', 'j3'], v2: [] }, left: ['j4', 'j5'] };
+  problem.jobs = problem.jobs.slice(0, 6);
+  const again = (d: Partial<Parameters<typeof planAgain>[0]>, rearrange: boolean) => {
+    const next = planAgain({ problem, plan, pinned: [], sent: [], ...d }, rearrange);
+    return next.finish(solvePlan(next.problem, { rounds: 400 }));
+  };
+
+  it('gives the rest a van and leaves every other stop on its own', () => {
+    const next = again({}, false);
+    expect(next.left).toEqual([]);
+    expect(next.routes.v0).toEqual(expect.arrayContaining(['j0', 'j2']));
+    expect(next.routes.v1).toEqual(expect.arrayContaining(['j1', 'j3']));
+  });
+
+  it('keeps a stop on its van also when that van is too full or hours late', () => {
+    const full = { ...problem, jobs: problem.jobs.map((j) => ({ ...j, load: { weight: 0.1 }, window: j.id === 'j2' ? [0, 1] as [number, number] : undefined, service: 4 * 3600 })), vans: problem.vans.map((v) => ({ ...v, capacity: { weight: 0.15 }, maxStops: 1 })) };
+    const next = again({ problem: full }, false);
+    expect([...next.routes.v0].sort()).toEqual(['j0', 'j2']);
+    expect([...next.routes.v1].sort()).toEqual(['j1', 'j3']);
+    expect(next.routes.v2).toHaveLength(1);
+  });
+
+  it('rearranges when asked, but not what was placed by hand or is with the driver', () => {
+    expect(again({}, true).routes).not.toEqual(again({}, false).routes);
+    const next = again({ pinned: ['j3'], sent: ['v0'] }, true);
+    expect(next.routes.v0).toEqual(['j0', 'j2']);
+    expect(next.routes.v1).toContain('j3');
+    expect([...next.routes.v1, ...next.routes.v2].sort()).toEqual(['j1', 'j3', 'j4', 'j5']);
   });
 });

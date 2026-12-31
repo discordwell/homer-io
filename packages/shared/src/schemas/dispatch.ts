@@ -9,6 +9,8 @@ export const planDaySchema = z.object({
   date: day.optional(),
   /** At most this many stops for one van. */
   maxStops: z.number().int().min(1).max(200).optional(),
+  /** Stops may change vans. Without it, only orders that have no van are given one. */
+  rearrange: z.boolean().optional(),
 });
 export type PlanDayInput = z.infer<typeof planDaySchema>;
 
@@ -34,4 +36,8 @@ export const daySetupSchema = z.object({
 });
 export type DaySetupInput = z.infer<typeof daySetupSchema>;
 
-export const vanOffSchema = z.object({ off: z.boolean() });
+/** How a van works on one day: like the others, not at all, or in hours of its own. */
+export const vanDaySchema = z.object({
+  works: z.union([z.enum(['usual', 'off']), z.object({ from: clock, to: clock })]),
+});
+export type VanDay = z.infer<typeof vanDaySchema>['works'];

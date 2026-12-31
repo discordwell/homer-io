@@ -1,7 +1,7 @@
 import { FastifyInstance } from 'fastify';
-import { dayQuerySchema, daySetupSchema, planDaySchema, savePlanSchema, sendOutSchema, vanOffSchema } from '@homer-io/shared';
+import { dayQuerySchema, daySetupSchema, planDaySchema, savePlanSchema, sendOutSchema, vanDaySchema } from '@homer-io/shared';
 import { authenticate, requireRole } from '../../plugins/auth.js';
-import { getDay, planDay, savePlan, sendOut, setUpDays, setVanOff } from './service.js';
+import { getDay, planDay, savePlan, sendOut, setUpDays, setVanDay } from './service.js';
 
 export async function dispatchRoutes(app: FastifyInstance) {
   app.addHook('preHandler', authenticate);
@@ -21,7 +21,7 @@ export async function dispatchRoutes(app: FastifyInstance) {
 
   app.put('/vans/:id', async (request) => {
     const { id } = request.params as { id: string };
-    return setVanOff(request.user.tenantId, id, vanOffSchema.parse(request.body).off, dayQuerySchema.parse(request.query).date);
+    return setVanDay(request.user.tenantId, id, vanDaySchema.parse(request.body).works, dayQuerySchema.parse(request.query).date);
   });
 
   app.put('/setup', async (request) => setUpDays(request.user.tenantId, daySetupSchema.parse(request.body), dayQuerySchema.parse(request.query).date));

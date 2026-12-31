@@ -4,7 +4,8 @@ import { vanColor } from '../map/van-colors.js';
 import type { FullDay, Quote } from './board.js';
 import { PinIcon, SentIcon } from './icons.js';
 import type { Held } from './useStopDrag.js';
-import { clock, clockShort, costInWords, count, hourName, span, tooMuch } from './words.js';
+import { VanMeta } from './VanMeta.js';
+import { clock, costInWords, count, hourName, clockShort, promise, span } from './words.js';
 
 interface LanesProps {
   day: FullDay;
@@ -16,6 +17,8 @@ interface LanesProps {
   /** The van the held stop is on now. */
   ownVan: string | null;
   selected: string | null;
+  /** While somebody searches: the stops that fit. The others step back. */
+  found: Set<string> | null;
   tabStop: string | null;
   now?: number;
   /** Width of the time axis in pixels, which says how much of a stop can be written. */
@@ -33,7 +36,7 @@ const NUMBER = 15;
 const share = (t: number, [from, to]: [number, number]) => ((t - from) / (to - from)) * 100;
 
 /** One lane per van on a common time axis. */
-export function Lanes({ day, times, hours, held, quotes, ownVan, selected, tabStop, now, width, onHover, onStopDown, onStopFocus, onVan }: LanesProps) {
+export function Lanes({ day, times, hours, held, quotes, ownVan, selected, found, tabStop, now, width, onHover, onStopDown, onStopFocus, onVan }: LanesProps) {
   const length = hours[1] - hours[0];
   const step = length <= 4 * 3600 ? 1800 : length <= 14 * 3600 ? 3600 : 7200;
   const first = Math.ceil(hours[0] / step);
@@ -56,8 +59,9 @@ export function Lanes({ day, times, hours, held, quotes, ownVan, selected, tabSt
         const has = (id: string | null | undefined) => (id && t.stops.some((s) => s.jobId === id) ? id : null);
         return (
           <Lane key={v.id} id={v.id} index={i} card={day.vans[v.id]} time={t} hours={hours} width={width} units={day.units} cards={day.stops} jobs={day.problem.jobs}
-            shift={v.shift[0]} sent={day.sent.includes(v.id)} selected={has(selected)} tabStop={has(tabStop)} heldStop={has(held?.jobId)}
+            from={v.shift[0]} until={v.shift[1]} sent={day.sent.includes(v.id)} selected={has(selected)} tabStop={has(tabStop)} heldStop={has(held?.jobId)}
             pins={t.stops.filter((s) => pinned.has(s.jobId)).map((s) => s.jobId).join()}
+            found={found && t.stops.filter((s) => found.has(s.jobId)).map((s) => s.jobId).join()}
             asking={!!held} over={held?.over === v.id} own={ownVan === v.id} quote={quotes?.get(v.id)}
             onHover={onHover} onStopDown={onStopDown} onStopFocus={onStopFocus} onVan={onVan} />
         );
@@ -76,12 +80,14 @@ interface LaneProps {
   units: DayBoard['units'];
   cards: Record<string, StopCard>;
   jobs: PlanJob[];
-  shift: number;
+  from: number;
+  until: number;
   sent: boolean;
   selected: string | null;
   tabStop: string | null;
   heldStop: string | null;
   pins: string;
+  found: string | null;
   asking: boolean;
   over: boolean;
   own: boolean;
@@ -92,7 +98,7 @@ interface LaneProps {
   onVan: (vanId: string) => void;
 }
 
-const Lane = memo(function Lane({ id, index, card, time, hours, width, units, cards, jobs, shift, sent, selected, tabStop, heldStop, pins, asking, over, own, quote, onHover, onStopDown, onStopFocus, onVan }: LaneProps) {
+const Lane = memo(function Lane({ id, index, card, time, hours, width, units, cards, jobs, from, until, sent, selected, tabStop, heldStop, pins, found, asking, over, own, quote, onHover, onStopDown, onStopFocus, onVan }: LaneProps) {
   const color = vanColor(card.color);
   const [pointed, setPointed] = useState<string | null>(null);
   const at = (t: number) => `${share(t, hours)}%`;
@@ -121,26 +127,19 @@ const Lane = memo(function Lane({ id, index, card, time, hours, width, units, ca
               {cost.bad && <em>{cost.bad}</em>}
               {!cost.bad && <span>{cost.drive}</span>}
             </span>
-          ) : asking && own ? <span className="pb-meta">On this van now</span> : (
-            <span className="pb-meta">
-              {!used && (card.out ? `Back at ${clock(shift)}` : 'Free')}
-              {used && time.lateStops === 0 && time.over.length === 0 && time.overtime < 300 && `${count(time.stops.length, 'stop')}, back ${clock(time.back)}`}
-              {time.lateStops > 0 && <em>{count(time.lateStops, 'customer')} late</em>}
-              {time.lateStops === 0 && time.over.length > 0 && <em>{tooMuch(time.over)}</em>}
-              {time.lateStops === 0 && time.over.length === 0 && time.overtime >= 300 && <em>{span(time.overtime)} overtime</em>}
-            </span>
-          )}
+          ) : <span className="pb-meta">{asking && own ? 'On this van now' : <VanMeta card={card} time={time} shift={[from, until]} />}</span>}
         </span>
         {asking && quote?.best && <span className="pb-best">Best</span>}
       </button>
       <div className="pb-track" data-track>
-        {card.out && <span className="pb-out" style={{ left: 0, width: at(shift) }}>On the road</span>}
+        {card.out && <span className="pb-out" style={{ left: 0, width: at(from) }}>On the road</span>}
+        {card.hours && until < hours[1] && <span className="pb-closed" style={{ left: at(Math.max(hours[0], until)) }} />}
         {used && <span className="pb-line" style={{ left: at(time.depart), width: wide(time.back - time.depart) }} />}
         {shownWindow && <span className="pb-window" style={{ left: at(Math.max(hours[0], shownWindow[0])), width: wide(Math.min(hours[1], shownWindow[1]) - Math.max(hours[0], shownWindow[0])) }} />}
         {tip && (
           <span className="pb-tip" style={{ left: at(tip.start) }} data-low={index < 2 || undefined}>
             {time.stops.indexOf(tip) + 1}. <b>{cards[tip.jobId].name}</b> {clock(tip.start)}
-            {shownWindow && <i>promised {clockShort(shownWindow[0])} – {clock(shownWindow[1])}</i>}
+            {shownWindow && <i>promised {promise(shownWindow)}</i>}
             {tip.late > 0 && <em>{span(tip.late)} late</em>}
           </span>
         )}
@@ -151,6 +150,7 @@ const Lane = memo(function Lane({ id, index, card, time, hours, width, units, ca
               {s.start - s.arrive > 60 && <span className="pb-wait" style={{ left: at(s.arrive), width: wide(s.start - s.arrive) }} />}
               <button type="button" className="pb-stop" data-stop={s.jobId} tabIndex={tabStop === s.jobId ? 0 : -1}
                 data-late={s.late > 0 || undefined} data-promised={!!promised.get(s.jobId) || undefined} data-on={selected === s.jobId || undefined} data-held={heldStop === s.jobId || undefined}
+                data-dim={(found !== null && !found.includes(s.jobId)) || undefined}
                 aria-label={`${i + 1}, ${c.name}, ${clock(s.start)}${s.late > 0 ? `, ${span(s.late)} late` : ''}`} 
                 style={{ left: at(s.start), width: bead(i) }}
                 onPointerDown={(e) => onStopDown(e, s.jobId)} onPointerEnter={() => setPointed(s.jobId)} onPointerLeave={() => setPointed(null)}

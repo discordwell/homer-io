@@ -8,6 +8,7 @@ import { orgSettings } from '../../lib/db/schema/settings.js';
 import { tenants } from '../../lib/db/schema/tenants.js';
 import { vehicles } from '../../lib/db/schema/vehicles.js';
 import { dayOrigin, localDate } from '../../lib/local-day.js';
+import type { DaySettings } from '../dispatch/day.js';
 import { getOsrmETAs } from '../../lib/routing/index.js';
 
 const MINUTE = 60_000;
@@ -65,6 +66,7 @@ export async function getToday(tenantId: string, now = Date.now()): Promise<Toda
   ]);
 
   const timezone = tenant.set ?? tenant.timezone;
+  const daysOff = (tenant.settings as DaySettings | null)?.vanDays ?? {};
   const dayStart = new Date(dayOrigin(localDate(new Date(now - NIGHT), timezone), timezone).getTime() + NIGHT);
   const open = rounds.map((r) => r.id);
   const out = rounds.filter((r) => r.status === 'in_progress').map((r) => r.id);
@@ -105,7 +107,7 @@ export async function getToday(tenantId: string, now = Date.now()): Promise<Toda
       color: driver.color,
       vehicle: vehicle?.name ?? null,
       phone: driver.phone,
-      state: running ? 'out' : round ? 'sent' : driver.status === 'offline' ? 'off' : 'in',
+      state: running ? 'out' : round ? 'sent' : driver.status === 'offline' || daysOff[`${localDate(new Date(now), timezone)} ${driver.id}`] === 'off' ? 'off' : 'in',
       at,
       round: round ? { id: round.id, name: round.name, line: lineOf(round.waypoints), stops } : null,
     };
@@ -123,7 +125,7 @@ export async function getToday(tenantId: string, now = Date.now()): Promise<Toda
   const drafts = rounds.filter((r) => r.status === 'draft' && r.driverId && sizeOf(r.id));
   if (drafts.length) needs.push({ kind: 'to_send', rounds: drafts.length, stops: drafts.reduce((s, r) => s + sizeOf(r.id), 0) });
 
-  const depot = (tenant.settings as { depot?: { lat: number; lng: number } } | null)?.depot;
+  const depot = (tenant.settings as DaySettings | null)?.depot;
   return {
     shop: { name: tenant.name, at: depot ? [depot.lng, depot.lat] : null, timezone },
     vans,

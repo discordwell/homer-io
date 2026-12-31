@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import type { DayBoard, DayPlan, Plan } from '@homer-io/shared/planning';
+import type { DayBoard, DayPlan, Plan, PlanJob } from '@homer-io/shared/planning';
 import { api } from '../api/client.js';
 import { LoadingSpinner } from '../components/LoadingSpinner.js';
-import { withPlan } from '../components/plan/board.js';
+import { seenBy, withPlan } from '../components/plan/board.js';
 import { DaySetup } from '../components/plan/DaySetup.js';
 import { PlanBoard } from '../components/plan/PlanBoard.js';
+import { listOf } from '../components/plan/words.js';
 import { useToast } from '../components/Toast.js';
 import { PlacePin } from '../components/orders/PlacePin.js';
 import type { OrderRow } from '../components/orders/types.js';
@@ -31,7 +32,8 @@ export function DispatchPage() {
 
   // One request at a time, in order: each save names the version it changes.
   const queue = useRef<Promise<unknown>>(Promise.resolve());
-  const version = useRef('');
+  /** The day as the server has it, without what is not saved yet. */
+  const saved = useRef<DayBoard | null>(null);
   const edits = useRef(0);
   const inTurn = useCallback((work: () => Promise<void>) => {
     queue.current = queue.current.then(work);
@@ -39,10 +41,17 @@ export function DispatchPage() {
   }, []);
 
   const show = useCallback((next: DayBoard) => {
-    version.current = next.version;
+    saved.current = next;
     setDay(next);
     setFailed(null);
   }, []);
+  /** Takes in a saved plan, and says who has it before their eyes already. */
+  const settle = useCallback((next: DayPlan) => {
+    if (!saved.current) return;
+    const seen = seenBy(saved.current, next.plan);
+    saved.current = { ...saved.current, ...next };
+    if (seen.length) toast(`${listOf(seen)} ${seen.length === 1 ? 'sees' : 'see'} the change`, 'success');
+  }, [toast]);
   const load = useCallback((date: string) => inTurn(async () => {
     const before = edits.current;
     try {
@@ -67,7 +76,7 @@ export function DispatchPage() {
     document.addEventListener('visibilitychange', again);
     const heard = (e: { date: string; version: string }) => {
       // After our own save the version is known by the time its turn comes.
-      void inTurn(async () => { if (e.date === date && e.version !== version.current) void load(date); });
+      void inTurn(async () => { if (e.date === date && e.version !== saved.current?.version) void load(date); });
     };
     socket?.on('dispatch:changed', heard);
     return () => {
@@ -85,25 +94,25 @@ export function DispatchPage() {
     void inTurn(async () => {
       if (edit !== edits.current || !date) return; // a later change saves this one with it
       try {
-        const saved = await api.put<DayPlan>('/dispatch/plan', { date, version: version.current, routes: plan.routes, pinned });
-        version.current = saved.version;
-        if (edit === edits.current) setDay((d) => d && { ...d, ...saved });
+        const next = await api.put<DayPlan>('/dispatch/plan', { date, version: saved.current?.version, routes: plan.routes, pinned });
+        settle(next);
+        if (edit === edits.current) setDay((d) => d && { ...d, ...next });
       } catch (err) {
         toast(why(err), 'error');
         void load(date);
       }
     });
-  }, [date, inTurn, load, toast]);
+  }, [date, inTurn, load, settle, toast]);
 
-  function run(kind: 'plan' | 'send') {
+  function run(kind: 'plan' | 'send', rearrange?: boolean) {
     setBusy(kind);
     void inTurn(async () => {
       try {
-        const saved = await api.post<DayPlan>(`/dispatch/${kind}`, { date });
-        version.current = saved.version;
+        const next = await api.post<DayPlan>(`/dispatch/${kind}`, { date, rearrange });
+        settle(next);
         // Orders that came in since the board was loaded are planned as well.
         const known = new Set(day?.problem.jobs.map((j) => j.id));
-        if ([...Object.values(saved.plan.routes).flat(), ...saved.plan.left].every((id) => known.has(id))) setDay((d) => d && { ...d, ...saved });
+        if ([...Object.values(next.plan.routes).flat(), ...next.plan.left].every((id) => known.has(id))) setDay((d) => d && { ...d, ...next });
         else void load(date!);
         if (kind === 'send') toast('Sent. The drivers see their routes now.', 'success');
       } catch (err) {
@@ -123,6 +132,14 @@ export function DispatchPage() {
         toast(why(err), 'error');
       }
     });
+  }
+
+  function promise(orderId: string, window: [number, number] | null) {
+    const iso = (t: number) => new Date(Date.parse(day!.origin) + t * 1000).toISOString();
+    const jobs = (list: PlanJob[]) => list.map((j) => (j.id === orderId ? { ...j, window: window ?? undefined } : j));
+    setDay((d) => d && { ...d, problem: { ...d.problem, jobs: jobs(d.problem.jobs) } });
+    void api.patch(`/orders/${orderId}`, { timeWindow: window && { start: iso(window[0]), end: iso(window[1]) } })
+      .catch((err) => toast(why(err), 'error')).then(() => load(date!));
   }
 
   if (!day) {
@@ -152,8 +169,8 @@ export function DispatchPage() {
           </>
         )}
         onPlace={(id) => void api.get<OrderRow>(`/orders/${id}`).then(setUnplaced, (err) => toast(why(err), 'error'))}
-        onChange={change} onPlan={() => run('plan')} onSend={() => run('send')}
-        onVanOff={(id, off) => void put(`/dispatch/vans/${id}`, { off })} />
+        onChange={change} onPlan={(rearrange) => run('plan', rearrange)} onSend={() => run('send')}
+        onPromise={promise} onVanDay={(id, works) => void put(`/dispatch/vans/${id}`, { works })} />
       {unplaced && <PlacePin order={unplaced} near={day.start.at} onClose={() => setUnplaced(null)} onSaved={() => { setUnplaced(null); void load(day.date); }} />}
       {settingUp && <DaySetup day={day} onClose={() => setSettingUp(false)} onSave={(setup) => { setSettingUp(false); void put('/dispatch/setup', setup); }} />}
     </>

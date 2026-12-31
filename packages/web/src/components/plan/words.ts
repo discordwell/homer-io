@@ -11,6 +11,22 @@ export const clock = (t: number) => time.format(t * 1000);
 export const clockShort = (t: number) => short(clock(t));
 export const hourName = (t: number) => hour.format(t * 1000);
 
+export const DAY = 86400;
+/** The value of a time field, and back. */
+export const written = (t: number) => `${String(Math.floor(t / 3600) % 24).padStart(2, '0')}:${String(Math.floor((t % 3600) / 60)).padStart(2, '0')}`;
+export function secondsOf(field: string): number {
+  const [h, m] = field.split(':').map(Number);
+  return h * 3600 + m * 60;
+}
+
+/** "1:00 PM – 3:00 PM"; "by 10:00 AM" when it may come any time before. */
+export function promise([from, to]: [number, number]): string {
+  if (from <= 0) return `by ${clock(to)}`;
+  return to >= 2 * DAY ? `from ${clock(from)}` : `${clock(from)} – ${clock(to)}`;
+}
+
+export const listOf = (names: string[]) => (names.length < 2 ? names.join() : `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`);
+
 export function count(n: number, one: string, many = `${one}s`): string {
   return `${n} ${n === 1 ? one : many}`;
 }
@@ -45,7 +61,7 @@ export function costInWords({ change, lacks }: Pick<Quote, 'change' | 'lacks'>, 
   if (change.over.length) bad.push(tooMuch(change.over));
   if (change.lateStops > 0) bad.push(`${count(change.lateStops, 'customer')} late`);
   else if (change.lateSeconds >= 60) bad.push(`${span(change.lateSeconds)} later`);
-  if (change.overtime >= 60) bad.push(`${span(change.overtime)} overtime`);
+  if (change.overtime >= 60) bad.push(`back ${span(change.overtime)} too late`);
   const waits = change.dayLonger - Math.max(0, change.driveSeconds) >= LONGER_DAY;
   const day = waits ? [`day ${Math.round(change.dayLonger / 3600)} h longer`] : [];
   if (Math.abs(change.driveSeconds) < 30 && Math.abs(change.driveMeters) < 300) return { bad: bad.join(', '), drive: ['No extra driving', ...day].join(', ') };
@@ -69,6 +85,6 @@ export function headline(day: FullDay, times: VanTiming[]): { text: string; tone
   ].filter(Boolean).join(', ');
   if (bad) return { text: bad, tone: 'bad' };
   if (full) return { text: `${day.vans[full.vanId].name}: ${tooMuch(full.over)}`, tone: 'bad' };
-  if (long.overtime >= 300) return { text: `${day.vans[long.vanId].name} works ${span(long.overtime)} too long`, tone: 'bad' };
+  if (long.overtime >= 300) return { text: `${day.vans[long.vanId].name} is back ${span(long.overtime)} too late`, tone: 'bad' };
   return { text: 'Everyone on time', tone: 'good' };
 }

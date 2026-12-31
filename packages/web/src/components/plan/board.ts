@@ -76,6 +76,23 @@ export function withPlan<D extends BoardDay>(day: D, plan: Plan, pinned: string[
   return { ...day, plan, pinned, geometry: Object.fromEntries(Object.entries(day.geometry ?? {}).filter(([v]) => same(v))) };
 }
 
+/** The drivers who have a route already and see what `next` makes of it, by first name. */
+export function seenBy(day: Pick<DayBoard, 'plan' | 'sent' | 'vans'>, next: Plan): string[] {
+  return day.sent.filter((v) => (day.plan.routes[v] ?? []).join() !== (next.routes[v] ?? []).join()).map((v) => day.vans[v].name.split(' ')[0]);
+}
+
+const plain = (text: string) => text.toLowerCase().normalize('NFD').replace(/\p{M}/gu, '');
+
+/** The stops whose name and street have every word of the search, names that begin with it first. */
+export function findStops(day: FullDay, search: string): string[] {
+  const words = plain(search).split(/\s+/).filter(Boolean);
+  if (!words.length) return [];
+  const rank = (id: string) => { const at = plain(day.stops[id].name).indexOf(words[0]); return at < 0 ? 2 : at > 0 ? 1 : 0; };
+  return Object.keys(day.stops)
+    .filter((id) => { const text = plain(`${day.stops[id].name} ${day.stops[id].street}`); return words.every((w) => text.includes(w)); })
+    .sort((a, b) => rank(a) - rank(b) || day.stops[a].name.localeCompare(day.stops[b].name));
+}
+
 /** An earlier plan for the orders of today's board: some may be gone, others new. */
 export function onlyKnown(day: FullDay, plan: Plan): Plan {
   const open = new Set(day.problem.jobs.map((j) => j.id));
