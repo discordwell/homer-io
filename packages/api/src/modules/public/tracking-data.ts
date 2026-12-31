@@ -82,7 +82,7 @@ function stateOf(facts: TrackingFacts, now: Date): TrackingState {
   const { order, route } = facts;
   switch (order.status) {
     case 'delivered': {
-      const left = whereLeft(facts.proof?.notes ?? '');
+      const left = whereLeft(`${facts.proof?.notes ?? ''} ${facts.proof?.takenBy ?? ''}`);
       return {
         is: 'delivered',
         at: order.completedAt?.toISOString() ?? null,
@@ -106,7 +106,7 @@ function stateOf(facts: TrackingFacts, now: Date): TrackingState {
   return { is: 'received' };
 }
 
-/** The driver's app notes "At the door" or "With a neighbor, 1286". The words themselves stay inside. */
+/** The driver's app writes "At the door" or "With a neighbor, 1286" into the note or the signer's name. The words themselves stay inside. */
 function whereLeft(notes: string): 'door' | 'neighbor' | null {
   if (/neighbou?r/i.test(notes)) return 'neighbor';
   return /\bdoor\b|porch/i.test(notes) ? 'door' : null;

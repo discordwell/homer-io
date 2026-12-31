@@ -62,3 +62,14 @@ describe('where the van is (regression)', () => {
     expect(shown?.at).not.toEqual([-122.4396, 37.7668]);
   });
 });
+
+describe('who took it', () => {
+  const page = (takenBy: string | null, notes: string | null) =>
+    buildTracking(facts({ status: 'delivered', completedAt: NOW }, { proof: { takenBy, notes, photos: [] } }), NOW).state;
+
+  it('says neighbor, not "With", when the driver wrote where it is as the signer', () => {
+    expect(page('With a neighbor, Kim 1286', null)).toMatchObject({ left: 'neighbor', takenBy: null });
+    expect(page(null, 'At the door')).toMatchObject({ left: 'door', takenBy: null });
+    expect(page('Emma Lindqvist', null)).toMatchObject({ left: null, takenBy: 'Emma' });
+  });
+});
