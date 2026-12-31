@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <!-- The page a customer opens from a text message. Served for /track/*, see vite.config.ts and infra/Caddyfile. -->
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data: blob: https:; worker-src 'self' blob:; connect-src 'self' https:; base-uri 'self'; form-action 'self'; object-src 'none'"
+    />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="robots" content="noindex" />
+    <meta name="theme-color" content="#EAF1F5" />
+    <title>Your delivery</title>
+    <meta name="description" content="See when it arrives and where it is now." />
+    <meta property="og:title" content="Your delivery" />
+    <meta property="og:description" content="See when it arrives and where it is now." />
+    <meta property="og:type" content="website" />
+    <meta property="og:image" content="https://homer.discordwell.com/og-track.png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><path d='M8 52 50 14l42 38z' fill='%231F4F68'/><path d='M20 48h60v42H20z' fill='%23fff' stroke='%231F4F68' stroke-width='6'/><path d='M42 60h16v30H42z' fill='%232F6F8F'/></svg>" type="image/svg+xml" />
+    <script src="/track-init.js" async></script>
+    <link rel="preload" href="/src/components/tracking/fonts/gabarito.woff2" as="font" type="font/woff2" crossorigin />
+    <style>
+      html, body, #root { margin: 0; min-height: 100%; background: #FFFFFF; }
+      .tk-wait { margin: 0; padding: 40vh 20px 0; text-align: center; font: 18px system-ui, sans-serif; color: #55636B; animation: tk-wait .3s 1.2s both; }
+      @keyframes tk-wait { from { opacity: 0; } }
+      @media (prefers-color-scheme: dark) { html, body, #root { background: #101417; } .tk-wait { color: #AAB6BD; } }
+    </style>
+  </head>
+  <body>
+    <div id="root"><p class="tk-wait">Looking for your delivery</p></div>
+    <script type="module" src="/src/track-main.tsx"></script>
+  </body>
+</html>

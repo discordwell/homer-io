@@ -1,9 +1,33 @@
-import { defineConfig } from 'vite';
+import { defineConfig, type Plugin, type ViteDevServer, type PreviewServer } from 'vite';
 import react from '@vitejs/plugin-react';
 import { VitePWA } from 'vite-plugin-pwa';
 
 // `API_URL=http://localhost:3010 npm run dev:web` talks to another server.
 const API = process.env.API_URL || 'http://localhost:3000';
+
+/**
+ * /track/* is its own small page, track.html, for customers' phones. It must
+ * not bring the app's service worker, which loads the whole back office ahead.
+ */
+function trackingPage(): Plugin {
+  const serve = (server: ViteDevServer | PreviewServer) => {
+    server.middlewares.use((req, _res, next) => {
+      if (req.url?.startsWith('/track/')) req.url = '/track.html';
+      next();
+    });
+  };
+  return {
+    name: 'homer-tracking-page',
+    enforce: 'post',
+    configureServer: serve,
+    configurePreviewServer: serve,
+    transformIndexHtml: {
+      order: 'post',
+      handler: (html, { path }) => (path.endsWith('/track.html')
+        ? html.replace(/<script id="vite-plugin-pwa:[^>]*><\/script>|<link rel="manifest"[^>]*>/g, '') : html),
+    },
+  };
+}
 
 export default defineConfig({
   plugins: [
@@ -40,7 +64,8 @@ export default defineConfig({
       },
       workbox: {
         globPatterns: ['**/*.{js,css,html,ico,png,svg,woff2}'],
-        navigateFallbackDenylist: [/^\/demo/, /^\/api/, /^\/stripe/, /^\/health/],
+        globIgnores: ['**/track*', '**/og-*.png'],
+        navigateFallbackDenylist: [/^\/track/, /^\/demo/, /^\/api/, /^\/stripe/, /^\/health/],
         runtimeCaching: [
           {
             urlPattern: /^\/api\//,
@@ -70,6 +95,7 @@ export default defineConfig({
         ],
       },
     }),
+    trackingPage(),
   ],
   server: {
     port: 3001,
@@ -81,6 +107,7 @@ export default defineConfig({
   build: {
     outDir: 'dist',
     rollupOptions: {
+      input: ['index.html', 'track.html'],
       output: {
         // Zustand must live in its own chunk. Left to itself, Rollup inlines
         // it into whichever chunk reaches it first — often the entry — and the

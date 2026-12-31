@@ -2,9 +2,9 @@
 @font-face { font-family: 'Gabarito'; src: url('./fonts/gabarito-ext.woff2') format('woff2'); font-weight: 400 700; font-display: swap; unicode-range: U+0100-0130, U+0132-0151, U+0154-02BA, U+1E00-1E9F, U+1EF2-1EFF, U+20A0-20AB, U+20AD-20C4; }
 @font-face { font-family: 'Tracking Hand'; src: url('./fonts/caveat.woff2') format('woff2'); font-weight: 500; font-display: swap; }
 
-/* Sizes follow the box the page stands in, not the window: the demo shows it in a phone frame. */
-.tk { container-type: inline-size; position: relative; display: flex; flex-direction: column; min-height: 100%; background: var(--tk-panel); color: var(--tk-ink); font: 400 1.0625rem/1.45 'Gabarito', system-ui, sans-serif; --tk-lit: #FFD98A; --tk-dim: #C9CDD6; --tk-glass: #DCEEF5; --tk-number: var(--tk-ink2); --tk-pad: 1.25rem; }
-[data-theme='dark'] .tk { --tk-lit: #FFCB66; --tk-dim: #1A2230; --tk-glass: #8FB4C4; --tk-number: #1A2230; }
+/* The page brings the few names the map asks for, because it stands without app.css. Sizes follow the box the page stands in, not the window: the demo shows it in a phone frame. */
+.tk { container-type: inline-size; position: relative; display: flex; flex-direction: column; min-height: 100%; background: var(--tk-panel); color: var(--tk-ink); font: 400 1.0625rem/1.45 'Gabarito', system-ui, sans-serif; --tk-lit: #FFD98A; --tk-dim: #C9CDD6; --tk-glass: #DCEEF5; --tk-number: var(--tk-ink2); --tk-pad: 1.25rem; --bg2: var(--tk-soft); --t2: var(--tk-ink2); --border: var(--tk-line); --bg-rgb: 255, 255, 255; --fb: 'Gabarito', system-ui, sans-serif; }
+[data-theme='dark'] .tk { --tk-lit: #FFCB66; --tk-dim: #1A2230; --tk-glass: #8FB4C4; --tk-number: #1A2230; --bg-rgb: 16, 14, 18; }
 .tk :is(h1, h2, h3, p, ul) { margin: 0; padding: 0; font-family: inherit; }
 .tk button, .tk textarea { font: inherit; color: inherit; }
 .tk button { cursor: pointer; }
@@ -38,7 +38,6 @@
 .tk-todo { list-style: none; display: grid; gap: .625rem; }
 .tk-todo li { display: flex; gap: .625rem; }
 .tk-todo .tk-icon { color: var(--tk-link); }
-.tk-map .hm { background: var(--tk-soft); }
 .tk-map { height: 260px; border-radius: 18px; overflow: hidden; background: var(--tk-soft); }
 /* What everybody wants to see first once it is there: the card, then the photo. */
 .tk-arrived { order: -1; display: grid; gap: 1.25rem; }

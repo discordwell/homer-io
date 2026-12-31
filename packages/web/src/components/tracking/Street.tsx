@@ -159,7 +159,7 @@ function House({ x, look }: { x: number; look: number }) {
 function Tree({ x, size }: { x: number; size: number }) {
   return (
     <g transform={`translate(${x} 0) scale(${size})`}>
-      <rect x="-2.5" y="-30" width="5" height="30" fill="var(--tk-roof)" />
+      <rect x="-2.5" y="-50" width="5" height="50" fill="var(--tk-roof)" />
       <path d="M0 -84 C20 -84 22 -56 17 -44 C13 -34 -13 -34 -17 -44 C-22 -56 -20 -84 0 -84Z" fill="var(--tk-leaf)" />
     </g>
   );
