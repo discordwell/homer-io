@@ -109,18 +109,6 @@ export function AIChatPanel() {
     <>
       {thoughtOverlay}
 
-      {/* Toggle button */}
-      <button className="ai-chat-toggle" onClick={toggle} style={{
-        position: 'fixed', bottom: 24, right: 24, width: 48, height: 48,
-        borderRadius: '50%', background: C.accent, border: 'none',
-        color: '#000', fontSize: 16, cursor: 'pointer', zIndex: 999,
-        boxShadow: C.accentGlow, display: isOpen ? 'none' : 'flex',
-        alignItems: 'center', justifyContent: 'center',
-        fontFamily: F.display, fontWeight: 700, letterSpacing: 1,
-      }}>
-        H
-      </button>
-
       {/* Panel */}
       {isOpen && (
         <div className="ai-chat-panel" style={{

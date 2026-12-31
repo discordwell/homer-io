@@ -36,7 +36,7 @@ export async function seedDemoOrg(tenantId: string, near?: { lat?: number; lng?:
     settings: {
       ...(tenant?.settings as object | undefined),
       enabledFeatures: getDefaultFeatures('florist'),
-      depot: { address: { street: shop.name, city: shop.city, state: shop.state, zip: shop.zip }, lat: shop.lat, lng: shop.lng },
+      depot: { label: shop.name, lat: shop.lat, lng: shop.lng },
     },
     updatedAt: new Date(),
   }).where(eq(tenants.id, tenantId));

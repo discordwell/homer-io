@@ -86,6 +86,15 @@ export default function HomerMap({
       map.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'top-right');
     }
 
+    // On a small map the credits begin open and cover it. Their button stays.
+    const closeCredits = () => {
+      const credits = box.querySelector('.maplibregl-compact-show');
+      if (!credits) return;
+      credits.classList.remove('maplibregl-compact-show');
+      map.off('sourcedata', closeCredits);
+    };
+    map.on('sourcedata', closeCredits);
+
     // setStyle drops our sources, so they are added after every style load.
     map.on('style.load', () => {
       for (const id of ['hm-routes', 'hm-stops']) {

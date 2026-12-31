@@ -15,14 +15,13 @@ const ResetPasswordPage = lazy(() => import('./pages/ResetPassword.js').then((mo
 const VerifyEmailPage = lazy(() => import('./pages/VerifyEmail.js').then((module) => ({ default: module.VerifyEmailPage })));
 const OrgChoicePage = lazy(() => import('./pages/OrgChoice.js').then((module) => ({ default: module.OrgChoicePage })));
 const DashboardLayout = lazy(() => import('./components/DashboardLayout.js').then((module) => ({ default: module.DashboardLayout })));
-const DashboardPage = lazy(() => import('./pages/Dashboard.js').then((module) => ({ default: module.DashboardPage })));
+const TodayPage = lazy(() => import('./pages/Today.js').then((module) => ({ default: module.TodayPage })));
 const VehiclesPage = lazy(() => import('./pages/Vehicles.js').then((module) => ({ default: module.VehiclesPage })));
 const DriversPage = lazy(() => import('./pages/Drivers.js').then((module) => ({ default: module.DriversPage })));
 const OrdersPage = lazy(() => import('./pages/Orders.js').then((module) => ({ default: module.OrdersPage })));
 const RoutesPage = lazy(() => import('./pages/Routes.js').then((module) => ({ default: module.RoutesPage })));
 const RouteBuilderPage = lazy(() => import('./pages/RouteBuilder.js').then((module) => ({ default: module.RouteBuilderPage })));
 const RouteDetailPage = lazy(() => import('./pages/RouteDetail.js').then((module) => ({ default: module.RouteDetailPage })));
-const LiveMapPage = lazy(() => import('./pages/LiveMap.js'));
 const AnalyticsPage = lazy(() => import('./pages/Analytics.js').then((module) => ({ default: module.AnalyticsPage })));
 const SettingsPage = lazy(() => import('./pages/Settings.js').then((module) => ({ default: module.SettingsPage })));
 const DispatchPage = lazy(() => import('./pages/Dispatch.js').then((module) => ({ default: module.DispatchPage })));
@@ -33,6 +32,7 @@ const DriverStopDetailPage = lazy(() => import('./pages/driver/DriverStopDetail.
 const DriverMapPage = lazy(() => import('./pages/driver/DriverMap.js').then((module) => ({ default: module.DriverMapPage })));
 const DriverProfilePage = lazy(() => import('./pages/driver/DriverProfile.js').then((module) => ({ default: module.DriverProfilePage })));
 const MigrationPage = lazy(() => import('./pages/Migration.js').then((module) => ({ default: module.MigrationPage })));
+const EnterPage = lazy(() => import('./pages/Enter.js').then((module) => ({ default: module.EnterPage })));
 const DemoPage = lazy(() => import('./demo/DemoPage.js'));
 const VerticalLanding = lazy(() => import('./components/landing-v2/VerticalLanding.js').then((module) => ({ default: module.VerticalLanding })));
 const PricingPage = lazy(() => import('./pages/Pricing.js').then((module) => ({ default: module.PricingPage })));
@@ -98,7 +98,7 @@ export function App() {
         <Route path="/dashboard" element={
           <ProtectedRoute><DashboardLayout /></ProtectedRoute>
         }>
-          <Route index element={<DashboardPage />} />
+          <Route index element={<TodayPage />} />
           <Route path="fleet/vehicles" element={<VehiclesPage />} />
           <Route path="fleet/drivers" element={<DriversPage />} />
           <Route path="orders" element={<OrdersPage />} />
@@ -107,7 +107,7 @@ export function App() {
           <Route path="routes/:id" element={<RouteDetailPage />} />
           <Route path="dispatch" element={<DispatchPage />} />
           <Route path="messages" element={<MessagesPage />} />
-          <Route path="live" element={<LiveMapPage />} />
+          <Route path="live" element={<Navigate to="/dashboard" replace />} />
           <Route path="analytics" element={<AnalyticsPage />} />
           <Route path="migrate" element={<MigrationPage />} />
           <Route path="settings" element={<SettingsPage />} />
@@ -122,6 +122,7 @@ export function App() {
           <Route path="profile" element={<DriverProfilePage />} />
         </Route>
         <Route path="/demo" element={<DemoPage />} />
+        <Route path="/enter" element={<EnterPage />} />
         {/* Vertical landing pages */}
         <Route path="/cannabis" element={<VerticalLanding content={VERTICAL_CONTENT.cannabis} />} />
         <Route path="/florist" element={<VerticalLanding content={VERTICAL_CONTENT.florist} />} />

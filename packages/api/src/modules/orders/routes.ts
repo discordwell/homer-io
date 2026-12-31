@@ -1,7 +1,7 @@
 import { FastifyInstance } from 'fastify';
 import { createOrderSchema, updateOrderStatusSchema, paginationSchema, csvImportSchema, batchOrderStatusSchema, batchDriverAssignSchema } from '@homer-io/shared';
 import { authenticate, requireRole } from '../../plugins/auth.js';
-import { createOrder, listOrders, getOrder, updateOrderStatus, deleteOrder, importOrdersCsv, batchUpdateStatus, batchAssignToRoute } from './service.js';
+import { createOrder, listOrders, getOrder, updateOrderStatus, deleteOrder, deliverAgain, importOrdersCsv, batchUpdateStatus, batchAssignToRoute } from './service.js';
 import { OrderLimitExceededError } from '../billing/service.js';
 
 export async function orderRoutes(app: FastifyInstance) {
@@ -48,6 +48,12 @@ export async function orderRoutes(app: FastifyInstance) {
     const { id } = request.params as { id: string };
     const body = updateOrderStatusSchema.parse(request.body);
     return updateOrderStatus(request.user.tenantId, id, body);
+  });
+
+  // POST /api/orders/:id/again: an order that was not delivered waits for a plan again
+  app.post('/:id/again', { preHandler: [requireRole('dispatcher')] }, async (request) => {
+    const { id } = request.params as { id: string };
+    return deliverAgain(request.user.tenantId, id, request.user.id);
   });
 
   app.delete('/:id', { preHandler: [requireRole('admin')] }, async (request, reply) => {

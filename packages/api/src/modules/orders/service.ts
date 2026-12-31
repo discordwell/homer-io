@@ -213,6 +213,20 @@ export async function updateOrderStatus(tenantId: string, id: string, input: Upd
   return order;
 }
 
+/** Takes an order that was not delivered off its route and back among those to plan. Its old promise is gone. */
+export async function deliverAgain(tenantId: string, id: string, userId: string) {
+  const [order] = await db.update(orders)
+    .set({
+      status: 'received', routeId: null, stopSequence: null, completedAt: null, failureReason: null, failureCategory: null,
+      timeWindowStart: null, timeWindowEnd: null, updatedAt: new Date(),
+    })
+    .where(and(eq(orders.id, id), eq(orders.tenantId, tenantId), inArray(orders.status, ['failed', 'returned'])))
+    .returning();
+  if (!order) throw new HttpError(409, 'This order is not waiting for another try');
+  logActivity({ tenantId, userId, action: 'order_again', entityType: 'order', entityId: id });
+  return order;
+}
+
 export async function deleteOrder(tenantId: string, id: string) {
   const result = await db.delete(orders)
     .where(and(eq(orders.id, id), eq(orders.tenantId, tenantId)))

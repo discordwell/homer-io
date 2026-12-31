@@ -1,0 +1,37 @@
+import type { Today, TodayNeed, TodayVan } from '@homer-io/shared';
+
+export const clock = (iso: string) => new Date(iso).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }).replace(' ', '\u00a0');
+export const first = (name: string) => name.split(' ')[0];
+export const many = (n: number, one: string, more = `${one}s`) => `${n} ${n === 1 ? one : more}`;
+
+export function minutes(n: number): string {
+  if (n < 90) return `${n}\u00a0min`;
+  const hours = Math.round(n / 60);
+  return hours < 48 ? `${hours} h` : `${Math.round(hours / 24)} days`;
+}
+
+export function names(vans: TodayVan[]): string {
+  const list = vans.map((v) => first(v.name));
+  return list.length < 2 ? list.join('') : `${list.slice(0, -1).join(', ')} and ${list[list.length - 1]}`;
+}
+
+const PRESSING: TodayNeed['kind'][] = ['late', 'not_delivered', 'not_left', 'no_driver'];
+export const isPressing = (need: TodayNeed) => PRESSING.includes(need.kind);
+
+const WORDS = ['No', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine', 'Ten'];
+const spelled = (n: number, one: string) => `${WORDS[n] ?? n} ${n === 1 ? one : `${one}s`}`;
+
+/** The one sentence of the screen. */
+export function headline(today: Today): string {
+  const pressing = today.needs.filter(isPressing);
+  if (pressing.length) {
+    const people = pressing.every((n) => n.kind === 'late' || n.kind === 'not_delivered');
+    return `${spelled(pressing.length, people ? 'customer' : 'thing')} ${pressing.length === 1 ? 'needs' : 'need'} you`;
+  }
+  const plan = today.needs.find((n) => n.kind === 'to_plan');
+  if (plan) return `${spelled(plan.count, 'order')} to plan`;
+  if (today.needs.some((n) => n.kind === 'to_send')) return 'Ready to send out';
+  if (today.vans.some((v) => v.state === 'out')) return 'All on time';
+  if (today.delivered) return 'All done';
+  return 'Nothing to deliver';
+}

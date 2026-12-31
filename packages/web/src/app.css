@@ -125,8 +125,9 @@
 
   /* Layout */
   --topnav-h: 56px;
-  --sidebar-w: 240px;
+  --sidebar-w: 200px;
   --sidebar-w-collapsed: 64px;
+  --tabbar-h: calc(60px + env(safe-area-inset-bottom, 0px));
 
   /* Fluid spacing & typography tokens */
   --page-pad: clamp(16px, 3vw, 32px);
@@ -331,10 +332,40 @@ h1, h2, h3, h4, h5, h6 {
 .topnav-right {
   display: flex;
   align-items: center;
-  gap: 16px;
+  gap: 6px;
+  margin-left: auto;
 }
 
-/* ---- Collapsible Sidebar ---- */
+.topnav-demo {
+  margin-left: 12px;
+  padding: 3px 10px;
+  border-radius: 20px;
+  background: var(--accent-bg);
+  color: var(--accent-text);
+  font-size: 12.5px;
+  font-weight: 600;
+}
+
+.topnav-ask {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 40px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 10px;
+  background: none;
+  color: var(--t2);
+  font: 500 14px/1 var(--fb);
+  cursor: pointer;
+}
+
+.topnav-ask:hover {
+  color: var(--t1);
+  background: var(--bg-card);
+}
+
+/* ---- Sidebar ---- */
 
 .sidebar {
   position: fixed;
@@ -342,9 +373,9 @@ h1, h2, h3, h4, h5, h6 {
   left: 0;
   bottom: 0;
   width: var(--sidebar-w);
-  background: var(--bg2);
+  background: var(--bg);
   border-right: 1px solid var(--border2);
-  padding: 16px 12px;
+  padding: 14px 10px 10px;
   display: flex;
   flex-direction: column;
   transition: width 0.2s ease;
@@ -354,29 +385,6 @@ h1, h2, h3, h4, h5, h6 {
 
 .sidebar.collapsed {
   width: var(--sidebar-w-collapsed);
-}
-
-.sidebar-toggle {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 28px;
-  height: 28px;
-  border-radius: 6px;
-  border: 1px solid var(--border);
-  background: var(--bg-card);
-  color: var(--t3);
-  cursor: pointer;
-  margin-bottom: 16px;
-  align-self: flex-end;
-  transition: color 0.2s, border-color 0.2s;
-  font-size: 14px;
-  flex-shrink: 0;
-}
-
-.sidebar-toggle:hover {
-  color: var(--t1);
-  border-color: var(--t3);
 }
 
 .sidebar-nav {
@@ -390,166 +398,219 @@ h1, h2, h3, h4, h5, h6 {
 .sidebar-link {
   display: flex;
   align-items: center;
-  gap: 10px;
-  padding: 10px 12px;
-  border-radius: 8px;
-  color: var(--t3);
-  font-size: 14px;
-  font-weight: 400;
+  gap: 12px;
+  min-height: 42px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 10px;
+  background: none;
+  color: var(--t2);
+  font: 500 15px/1 var(--fb);
   text-decoration: none;
-  transition: background 0.15s, color 0.15s;
+  cursor: pointer;
   white-space: nowrap;
   overflow: hidden;
+  flex-shrink: 0;
 }
 
 .sidebar-link:hover {
   background: var(--bg-card);
-  color: var(--t2);
+  color: var(--t1);
 }
 
 .sidebar-link.active {
-  background: var(--bg-card);
-  color: var(--t1);
-  font-weight: 500;
+  background: var(--accent-bg);
+  color: var(--accent-text);
+  font-weight: 600;
 }
 
 .sidebar-link .icon {
-  font-size: 16px;
+  display: grid;
+  place-items: center;
   flex-shrink: 0;
   width: 20px;
-  text-align: center;
-}
-
-.sidebar-link .label {
-  opacity: 1;
-  transition: opacity 0.15s;
-}
-
-.sidebar.collapsed .sidebar-link .label {
-  opacity: 0;
-  width: 0;
-}
-
-.sidebar-link .live-dot {
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: var(--green);
-  animation: pulse 2s infinite;
-  position: absolute;
-  top: -2px;
-  right: -4px;
 }
 
 .sidebar-link .badge-count {
-  min-width: 16px;
-  height: 16px;
-  border-radius: 8px;
+  min-width: 18px;
+  height: 18px;
+  border-radius: 9px;
   background: var(--red);
   /* Literal white, not --t1: this always sits on the red fill, which is
      dark in both palettes. */
   color: #fff;
-  font-size: 10px;
+  font-size: 11px;
   font-weight: 700;
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 0 4px;
+  padding: 0 5px;
   margin-left: auto;
+}
+
+/* Set up once, looked at now and then: smaller and further down. */
+.sidebar-shop {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  margin-top: 14px;
+  padding-top: 14px;
+  border-top: 1px solid var(--border2);
+}
+
+.sidebar-shop .sidebar-link {
+  min-height: 38px;
+  font-size: 14px;
+  font-weight: 400;
+}
+
+.sidebar-shop .sidebar-link .icon svg {
+  width: 18px;
+  height: 18px;
+}
+
+.sidebar-user {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 4px 0 12px;
+  flex-shrink: 0;
+  font-size: 13.5px;
+  color: var(--t2);
+}
+
+.sidebar-user .name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sidebar-user .signout {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 40px;
+  min-height: 40px;
+  justify-content: center;
+  border: 0;
+  border-radius: 10px;
+  background: none;
+  color: var(--t2);
+  font: 500 14px/1 var(--fb);
+  cursor: pointer;
+}
+
+.sidebar-user .signout:hover {
+  color: var(--t1);
+  background: var(--bg-card);
+}
+
+.sidebar-user .signout .label {
+  display: none;
+}
+
+.sidebar-toggle {
+  align-self: flex-end;
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 32px;
+  margin-right: 4px;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: var(--t3);
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.sidebar-toggle:hover {
+  color: var(--t1);
+  background: var(--bg-card);
+}
+
+.sidebar.collapsed .label,
+.sidebar.collapsed .sidebar-user .name {
+  display: none;
+}
+
+.sidebar.collapsed .sidebar-user {
+  padding: 8px 2px 0;
 }
 
 .sidebar.collapsed .sidebar-link .badge-count {
   position: absolute;
-  top: 2px;
-  right: 2px;
+  right: 10px;
   min-width: 14px;
   height: 14px;
+  padding: 0 3px;
   font-size: 9px;
 }
 
-.sidebar-sub {
-  padding-left: 20px;
+.dashboard-main {
   display: flex;
   flex-direction: column;
-  gap: 1px;
+  min-height: 100vh;
+  margin-left: var(--sidebar-w);
+  padding-top: var(--topnav-h);
+  transition: margin-left 0.2s ease;
 }
 
-.sidebar.collapsed .sidebar-sub {
-  display: none;
+.shell[data-collapsed] .dashboard-main {
+  margin-left: var(--sidebar-w-collapsed);
 }
 
-.sidebar-expander {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 10px 12px;
-  border-radius: 8px;
-  color: var(--t3);
-  font-size: 14px;
-  cursor: pointer;
-  background: none;
-  border: none;
-  width: 100%;
-  text-align: left;
-  font-family: var(--fb);
-  transition: background 0.15s, color 0.15s;
-  white-space: nowrap;
+.dashboard-main main {
+  flex: 1;
+  padding: 20px var(--page-pad) var(--page-pad);
+  overflow: auto;
 }
 
-.sidebar-expander:hover {
-  background: var(--bg-card);
-  color: var(--t2);
+/* The first screen fills the page to its edges. */
+.dashboard-main main:has(> .today) {
+  padding: 0 !important;
+  overflow: visible;
 }
 
-.sidebar-expander.active {
-  color: var(--t1);
+/* ---- Tabs under the thumb, on a phone ---- */
+
+.tabbar {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 70;
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
+  height: var(--tabbar-h);
+  padding: 0 4px env(safe-area-inset-bottom, 0px);
+  background: var(--bg2);
+  border-top: 1px solid var(--border2);
 }
 
-.sidebar-expander .arrow {
-  margin-left: auto;
-  font-size: 10px;
-  transition: transform 0.2s;
-}
-
-.sidebar-expander .arrow.open {
-  transform: rotate(90deg);
-}
-
-.sidebar-user {
-  padding: 12px;
-  border-radius: 8px;
-  background: var(--bg-card);
-  margin-top: 12px;
-  flex-shrink: 0;
-}
-
-.sidebar-user .name {
-  font-size: 14px;
-  font-weight: 500;
-  color: var(--t1);
-}
-
-.sidebar-user .role {
-  font-size: 12px;
-  color: var(--t3);
-  margin-top: 2px;
-}
-
-.sidebar-user .signout {
-  margin-top: 8px;
-  font-size: 12px;
-  color: var(--red);
-  background: none;
-  border: none;
-  cursor: pointer;
+.tabbar .sidebar-link {
+  position: relative;
+  flex-direction: column;
+  justify-content: center;
+  gap: 5px;
+  height: 60px;
   padding: 0;
-  font-family: var(--fb);
+  font-size: 11.5px;
+  background: none;
 }
 
-.sidebar.collapsed .sidebar-user .name,
-.sidebar.collapsed .sidebar-user .role,
-.sidebar.collapsed .sidebar-user .signout {
-  display: none;
+.tabbar .sidebar-link .icon svg {
+  width: 23px;
+  height: 23px;
+}
+
+.tabbar .badge-count {
+  position: absolute;
+  top: 6px;
+  left: calc(50% + 6px);
+  margin: 0;
 }
 
 /* ---- Auth pages ---- */
@@ -672,48 +733,47 @@ h1, h2, h3, h4, h5, h6 {
 
 /* ---- Mobile Responsive: Dashboard ---- */
 
-/* Mobile hamburger button (shown only on mobile) */
-.mobile-menu-toggle {
-  display: none;
-  align-items: center;
-  justify-content: center;
-  width: 40px;
-  height: 40px;
-  border-radius: 8px;
-  border: none;
-  background: none;
-  color: var(--t2);
-  cursor: pointer;
-  font-size: 20px;
-  padding: 0;
-  flex-shrink: 0;
-  -webkit-tap-highlight-color: transparent;
-}
-
-/* Mobile sidebar backdrop overlay */
 .sidebar-backdrop {
   display: none;
 }
 
 @media (max-width: 768px) {
-  .mobile-menu-toggle {
-    display: flex;
-  }
-
+  /* Everything that is not under a tab comes in from the side. */
   .sidebar {
-    transform: translateX(-100%);
-    width: var(--sidebar-w) !important;
+    left: auto;
+    right: 0;
+    bottom: var(--tabbar-h);
+    width: min(280px, 84vw);
+    padding: 14px 12px 12px;
+    border-right: 0;
+    border-left: 1px solid var(--border2);
+    transform: translateX(100%);
+    visibility: hidden;
     z-index: 60;
-    transition: transform 0.25s ease;
+    transition: transform 0.22s ease, visibility 0.22s;
   }
 
   .sidebar.mobile-open {
-    transform: translateX(0);
+    transform: none;
+    visibility: visible;
   }
 
-  /* Hide the desktop collapse toggle on mobile */
   .sidebar .sidebar-toggle {
     display: none;
+  }
+
+  .sidebar .sidebar-link {
+    min-height: 48px;
+    font-size: 16px;
+  }
+
+  .sidebar-user .signout .label {
+    display: inline;
+  }
+
+  .sidebar-user .signout {
+    min-height: 48px;
+    padding: 0 12px;
   }
 
   .sidebar-backdrop {
@@ -722,70 +782,43 @@ h1, h2, h3, h4, h5, h6 {
     inset: 0;
     z-index: 55;
     background: var(--overlay);
-    backdrop-filter: blur(2px);
     -webkit-tap-highlight-color: transparent;
   }
 
-  /* On mobile, labels are always visible when sidebar is open */
-  .sidebar.mobile-open .sidebar-link .label {
-    opacity: 1 !important;
-    width: auto !important;
-  }
-
-  .sidebar.mobile-open .sidebar-sub {
-    display: flex !important;
-  }
-
-  .sidebar.mobile-open .sidebar-user .name,
-  .sidebar.mobile-open .sidebar-user .role,
-  .sidebar.mobile-open .sidebar-user .signout {
-    display: block !important;
-  }
-
-  /* Larger touch targets for sidebar links on mobile */
-  .sidebar-link {
-    padding: 12px 12px;
-    min-height: 44px;
-  }
-
-  .sidebar-expander {
-    padding: 12px 12px;
-    min-height: 44px;
-  }
-
-  /* Main content fills full width on mobile */
   .dashboard-main {
     margin-left: 0 !important;
+    padding-bottom: var(--tabbar-h);
   }
 
-  /* Fluid padding on mobile main content */
   .dashboard-main main {
-    padding: var(--page-pad) !important;
-    padding-bottom: calc(var(--page-pad) + 88px) !important;
+    padding: var(--page-pad);
   }
 
+  .topnav-ask span {
+    display: none;
+  }
+
+  .topnav-ask {
+    min-width: 44px;
+    justify-content: center;
+    padding: 0;
+  }
 }
 
-/* Tablet responsive (between mobile and desktop) */
+/* Tablets show the icons only. */
 @media (max-width: 1024px) and (min-width: 769px) {
-  /* Auto-collapse sidebar on tablets */
-  .sidebar:not(.collapsed) {
-    width: var(--sidebar-w-collapsed);
+  :root {
+    --sidebar-w: 64px;
   }
 
-  .sidebar:not(.collapsed) .sidebar-link .label {
-    opacity: 0;
-    width: 0;
-  }
-
-  .sidebar:not(.collapsed) .sidebar-sub {
+  .sidebar .label,
+  .sidebar .sidebar-user .name,
+  .sidebar .sidebar-toggle {
     display: none;
   }
 
-  .sidebar:not(.collapsed) .sidebar-user .name,
-  .sidebar:not(.collapsed) .sidebar-user .role,
-  .sidebar:not(.collapsed) .sidebar-user .signout {
-    display: none;
+  .sidebar .sidebar-user {
+    padding: 8px 2px 0;
   }
 }
 
@@ -866,14 +899,6 @@ h1, h2, h3, h4, h5, h6 {
     z-index: 1000 !important;
     border-left: none !important;
   }
-
-  .ai-chat-toggle {
-    bottom: calc(env(safe-area-inset-bottom, 0px) + 18px) !important;
-    right: 16px !important;
-    width: 48px !important;
-    height: 48px !important;
-    font-size: 14px !important;
-  }
 }
 
 /* ---- Mobile Responsive: Notification Center ---- */
@@ -945,17 +970,6 @@ h1, h2, h3, h4, h5, h6 {
     flex-direction: column;
     justify-content: center;
   }
-}
-
-/* ---- Live Map ---- */
-
-.live-map { display: flex; flex-direction: column; height: calc(100dvh - var(--topnav-h) - 20px - var(--page-pad)); }
-.live-map-content { flex: 1; display: grid; grid-template-columns: minmax(0, 7fr) minmax(260px, 3fr); gap: 16px; min-height: 0; }
-
-@media (max-width: 768px) {
-  .live-map { height: auto; }
-  .live-map-content { grid-template-columns: 1fr; }
-  .live-map-pane { height: 60dvh; }
 }
 
 /* ---- Mobile Responsive: Modal ---- */
@@ -1115,13 +1129,6 @@ h1, h2, h3, h4, h5, h6 {
   .bulk-action-bar button {
     min-height: 44px;
   }
-}
-
-/* ---- Fluid Intelligence widget KPIs ---- */
-
-.intel-kpi-grid {
-  grid-template-columns: repeat(auto-fit, minmax(min(160px, 100%), 1fr)) !important;
-  gap: var(--card-gap) !important;
 }
 
 /* ---- Fluid Migration page ---- */

@@ -72,7 +72,8 @@ export function startBackoffPoller(
  *
  * Starts at `baseIntervalMs`, doubles on each consecutive failure up to
  * `maxIntervalMs`, resets to base on success. Cleans up mid-backoff on unmount
- * or when `enabled` flips to false.
+ * or when `enabled` flips to false. Stands still while the tab is hidden, and
+ * asks at once when it is seen again.
  *
  * The `poll` callback MUST throw (or reject) on failure for backoff to engage.
  */
@@ -94,11 +95,17 @@ export function usePollingWithBackoff(
 
   useEffect(() => {
     if (!enabled) return;
-    const poller = startBackoffPoller(() => pollRef.current(), {
-      baseIntervalMs,
-      maxIntervalMs,
-    });
-    return () => poller.stop();
+    let poller: BackoffPoller | null = null;
+    const onVisibility = () => {
+      poller?.stop();
+      poller = document.hidden ? null : startBackoffPoller(() => pollRef.current(), { baseIntervalMs, maxIntervalMs });
+    };
+    onVisibility();
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => {
+      document.removeEventListener('visibilitychange', onVisibility);
+      poller?.stop();
+    };
   }, [enabled, baseIntervalMs, maxIntervalMs]);
 }
 

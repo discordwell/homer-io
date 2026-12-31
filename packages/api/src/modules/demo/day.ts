@@ -1,5 +1,4 @@
 import { and, eq, inArray, isNotNull, or, sql } from 'drizzle-orm';
-import { encodePolyline } from '@homer-io/shared';
 import { solvePlan, type PlanJob } from '@homer-io/shared/planning';
 import { db } from '../../lib/db/index.js';
 import { drivers } from '../../lib/db/schema/drivers.js';
@@ -9,6 +8,7 @@ import { routes } from '../../lib/db/schema/routes.js';
 import { tenants } from '../../lib/db/schema/tenants.js';
 import { users } from '../../lib/db/schema/users.js';
 import type { GeneratedAddress } from '../../lib/geocoding.js';
+import { encodePolyline } from './encode-polyline.js';
 import { flowerOrder } from './flower-orders.js';
 import { placesNear } from './places.js';
 import { metersBetween, streetTrip, travelBetween, type LngLat, type Trip } from './streets.js';
@@ -24,10 +24,11 @@ const HALF_HOUR = 30 * MINUTE;
 const at = (p: { lat: number; lng: number }): LngLat => [p.lng, p.lat];
 const halfHourBefore = (ms: number) => Math.floor(ms / HALF_HOUR) * HALF_HOUR;
 
-/** The shop's own address, kept in the workspace's settings. */
-export function shopOf(settings: unknown): GeneratedAddress | null {
-  const depot = (settings as { depot?: { address: { street: string; city: string; state: string; zip: string }; lat: number; lng: number } } | null)?.depot;
-  return depot ? { name: depot.address.street, city: depot.address.city, state: depot.address.state, zip: depot.address.zip, lat: depot.lat, lng: depot.lng } : null;
+/** Where the vans start, as the workspace's settings keep it (`tenants.settings.depot`). */
+export interface Depot { label: string; lat: number; lng: number }
+
+export function depotOf(settings: unknown): Depot | null {
+  return (settings as { depot?: Depot } | null)?.depot ?? null;
 }
 
 export function pointAlong(line: LngLat[], meters: number): { at: LngLat; heading: number } {
@@ -52,7 +53,7 @@ export function pointAlong(line: LngLat[], meters: number): { at: LngLat; headin
  */
 export async function startDay(tenantId: string, now = Date.now()): Promise<void> {
   const [tenant] = await db.select({ settings: tenants.settings, timezone: tenants.timezone }).from(tenants).where(eq(tenants.id, tenantId)).limit(1);
-  const shop = shopOf(tenant?.settings);
+  const shop = depotOf(tenant?.settings);
   if (!shop) return;
 
   const [fleet, active, open] = await Promise.all([
@@ -87,7 +88,7 @@ export async function startDay(tenantId: string, now = Date.now()): Promise<void
   }
 }
 
-async function putOnTheRoad(tenantId: string, shop: GeneratedAddress, team: (typeof drivers.$inferSelect)[], places: GeneratedAddress[], now: number, timezone: string) {
+async function putOnTheRoad(tenantId: string, shop: Depot, team: (typeof drivers.$inferSelect)[], places: GeneratedAddress[], now: number, timezone: string) {
   const customers = places.map((place) => ({ place, order: flowerOrder(tenantId, place) }));
   const travel = await travelBetween([at(shop), ...places.map(at)]);
   const jobs: PlanJob[] = customers.map((c, i) => ({ id: String(i), place: i + 1, service: (c.order.serviceDurationMinutes ?? 4) * 60 }));
@@ -123,7 +124,7 @@ async function putOnTheRoad(tenantId: string, shop: GeneratedAddress, team: (typ
       status: 'in_progress',
       driverId: driver.id,
       vehicleId: driver.currentVehicleId,
-      depotAddress: { street: shop.name, city: shop.city, state: shop.state, zip: shop.zip },
+      depotAddress: { street: shop.label },
       depotLat: String(shop.lat),
       depotLng: String(shop.lng),
       totalStops: stops.length,

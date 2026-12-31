@@ -26,8 +26,9 @@ describe('Mobile Responsive: CSS media queries', () => {
     expect(appCss).toContain('display: none');
   });
 
-  it('has mobile hamburger toggle styles', () => {
-    expect(appCss).toContain('.mobile-menu-toggle');
+  it('has tabs at the bottom on mobile, and room for them', () => {
+    expect(appCss).toContain('.tabbar');
+    expect(appCss).toContain('padding-bottom: var(--tabbar-h)');
   });
 
   it('has sidebar backdrop for mobile overlay', () => {
@@ -58,18 +59,13 @@ describe('Mobile Responsive: CSS media queries', () => {
     expect(appCss).toContain('.data-table-wrap');
   });
 
-  it('has mobile breakpoint for live map layout', () => {
-    expect(appCss).toContain('.live-map-content');
-    expect(appCss).toContain('flex-direction: column');
-  });
-
   it('has filter pills scrollable on mobile', () => {
     expect(appCss).toContain('.filter-pills');
     expect(appCss).toContain('flex-wrap: nowrap');
   });
 
   it('ensures adequate touch targets for sidebar links', () => {
-    expect(appCss).toContain('min-height: 44px');
+    expect(appCss).toContain('min-height: 48px');
   });
 
   it('has modal bottom-sheet style on mobile', () => {
@@ -166,7 +162,6 @@ describe('Mobile Responsive: Component class bindings', () => {
   it('AIChatPanel has mobile CSS class', () => {
     const chat = readSrc('./AIChatPanel.tsx');
     expect(chat).toContain('ai-chat-panel');
-    expect(chat).toContain('ai-chat-toggle');
   });
 
   it('NotificationCenter has mobile CSS class', () => {
@@ -206,11 +201,6 @@ describe('Mobile Responsive: Page class bindings', () => {
     expect(routes).toContain('filter-pills');
   });
 
-  it('Dashboard page has kpi-grid class', () => {
-    const dashboard = readSrc('../pages/Dashboard.tsx');
-    expect(dashboard).toContain('kpi-grid');
-  });
-
   it('Analytics page has kpi-grid class', () => {
     const analytics = readSrc('../pages/Analytics.tsx');
     expect(analytics).toContain('kpi-grid');
@@ -219,13 +209,6 @@ describe('Mobile Responsive: Page class bindings', () => {
   it('RouteDetail page has kpi-grid class', () => {
     const routeDetail = readSrc('../pages/RouteDetail.tsx');
     expect(routeDetail).toContain('kpi-grid');
-  });
-
-  it('LiveMap page has mobile layout classes', () => {
-    const liveMap = readSrc('../pages/LiveMap.tsx');
-    expect(liveMap).toContain('live-map-content');
-    expect(liveMap).toContain('live-map-pane');
-    expect(liveMap).toContain('live-map-feed');
   });
 
   it('Settings page has settings-tabs class', () => {

@@ -9,7 +9,7 @@ import { onVisit } from '../../lib/presence.js';
 import { checkIsDemo } from '../../plugins/auth.js';
 import { completeStop, transitionRouteStatus } from '../routes/service.js';
 import { updateDriverLocation } from '../tracking/service.js';
-import { pointAlong, shiftDay, shopOf, startDay } from './day.js';
+import { depotOf, pointAlong, shiftDay, startDay } from './day.js';
 import { metersBetween, streetTrip, type LngLat, type Trip } from './streets.js';
 
 /**
@@ -79,7 +79,7 @@ async function wake(tenantId: string): Promise<void> {
     await startDay(tenantId);
   }
   const [tenant] = await db.select({ settings: tenants.settings }).from(tenants).where(eq(tenants.id, tenantId)).limit(1);
-  const shop = shopOf(tenant?.settings);
+  const shop = depotOf(tenant?.settings);
   awake.set(tenantId, { lookedAt: Date.now(), shop: shop && [shop.lng, shop.lat], doing: new Map(), pinged: new Map(), busy: false });
   timer ??= setInterval(tick, TICK_MS);
 }

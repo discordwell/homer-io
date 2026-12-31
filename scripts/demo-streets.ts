@@ -5,7 +5,8 @@
  *   OSRM_URL=http://localhost:5000 npx tsx scripts/demo-streets.ts
  */
 import { writeFileSync } from 'node:fs';
-import { decodePolyline, encodePolyline } from '../packages/shared/src/utils/polyline.js';
+import { decodePolyline } from '../packages/shared/src/planning/polyline.js';
+import { encodePolyline } from '../packages/api/src/modules/demo/encode-polyline.js';
 import { SF_PLACES, SF_SHOP } from '../packages/api/src/modules/demo/sf-places.js';
 
 const OSRM = process.env.OSRM_URL || 'http://localhost:5000';

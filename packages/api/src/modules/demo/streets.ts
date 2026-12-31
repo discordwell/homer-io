@@ -1,4 +1,5 @@
-import { decodePolyline, haversineDistance } from '@homer-io/shared';
+import { haversineDistance } from '@homer-io/shared';
+import { decodePolyline } from '@homer-io/shared/planning';
 import { config } from '../../config.js';
 import { getDistanceMatrix, getRoute } from '../../lib/routing/osrm.js';
 import { SF_PLACES, SF_SHOP } from './sf-places.js';
