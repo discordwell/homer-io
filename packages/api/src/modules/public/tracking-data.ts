@@ -216,17 +216,20 @@ const PLACE_WORDS: Record<DeliveryPlace, string> = {
   door: 'Leave it at the door.', neighbor: 'Leave it with a neighbor.', again: 'Please try again.',
 };
 
-function customerLine(place: string | null, note: string | null): string {
-  const words = [place && PLACE_WORDS[place as DeliveryPlace], note].filter(Boolean).join(' ');
+type Wish = { place: string | null; note: string | null };
+
+export const wishWords = ({ place, note }: Wish): string =>
+  [place && PLACE_WORDS[place as DeliveryPlace], note].filter(Boolean).join(' ');
+
+function customerLine(wish: Wish): string {
+  const words = wishWords(wish);
   return words && `Customer: ${words}`;
 }
 
-type Wish = { place: string | null; note: string | null };
-
 /** Puts the customer's words under the shop's notes, in place of their earlier ones. */
 export function notesWithWish(notes: string | null, before: Wish, after: Wish): string | null {
-  const old = customerLine(before.place, before.note);
+  const old = customerLine(before);
   const lines = (notes ?? '').split('\n');
   const kept = (old ? lines.filter((line) => line !== old) : lines).join('\n').trimEnd();
-  return [kept, customerLine(after.place, after.note)].filter(Boolean).join('\n') || null;
+  return [kept, customerLine(after)].filter(Boolean).join('\n') || null;
 }

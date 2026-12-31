@@ -15,7 +15,7 @@ import { getWay } from '../../lib/routing/osrm.js';
 import { broadcastToTenant } from '../../lib/ws/index.js';
 import { calculateRouteETAs } from '../eta/service.js';
 import { podLink } from '../pod/service.js';
-import { buildTracking, firstName, isUnderWay, notesWithWish, type TrackingFacts } from './tracking-data.js';
+import { buildTracking, firstName, isUnderWay, notesWithWish, wishWords, type TrackingFacts } from './tracking-data.js';
 
 /** Many phones watch one van: the arrival times of a route are worked out once per this many seconds. */
 const ROUTE_CACHE_SECONDS = 10;
@@ -144,7 +144,7 @@ export async function saveWish(orderId: string, wish: TrackingWish): Promise<Tra
   }).where(eq(orders.id, orderId));
 
   await tellOffice(order, now.state.is === 'missed' ? `${order.recipientName} answered` : `Note from ${order.recipientName}`,
-    notesWithWish(null, before, after) ?? 'Took the note back');
+    wishWords(after) || 'Took the note back');
   return getPublicTracking(orderId);
 }
 
