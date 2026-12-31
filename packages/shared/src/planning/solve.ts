@@ -188,7 +188,7 @@ export function solvePlan(problem: PlanProblem, options: SolveOptions = {}): Pla
         for (let p = 0; p <= r.jobs.length; p++) {
           const c = insertCost(v, r, j, p, best);
           // Now and then a better place is overlooked, which keeps the search from circling.
-          if (c < best && rand() >= BLINK) { best = c; bestV = v; bestP = p; }
+          if (c < best && (bestV < 0 || rand() >= BLINK)) { best = c; bestV = v; bestP = p; }
         }
       }
       if (bestV < 0) { out.push(j); continue; }

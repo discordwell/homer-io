@@ -43,6 +43,11 @@ describe('solvePlan', () => {
     expect(solvePlan(problem, { rounds: 100 }).left).toEqual([]);
   });
 
+  it('never overlooks an order that has only one place to go', () => {
+    const problem = day([5], [], 1);
+    for (let seed = 1; seed <= 500; seed++) expect(solvePlan(problem, { rounds: 1, seed }).left).toEqual([]);
+  });
+
   it('respects needs and pins', () => {
     const problem = day([1, 2, 3, 4], [{ needs: ['fridge'] }, { pinnedTo: 'v0' }]);
     problem.vans[1].has = ['fridge'];
