@@ -5,7 +5,8 @@ import { usePollingWithBackoff } from '../../hooks/usePollingWithBackoff.js';
 import { useSocket } from '../../hooks/useSocket.js';
 import type { LngLat } from '../map/index.js';
 
-export interface Seen { at: LngLat; heading?: number; since: number }
+/** `from` is where the van was before: on the map it is still on its way to `at`. */
+export interface Seen { at: LngLat; from: LngLat; heading?: number; since: number }
 
 /** Anything here changes what the screen says. */
 const NEWS = ['delivery:event', 'route:status', 'dispatch:confirmed', 'dispatch:preview'];
@@ -37,7 +38,12 @@ export function useToday() {
     const soon = () => { clearTimeout(timer); timer = setTimeout(() => { load().catch(() => {}); }, 300); };
     const move = (d: { driverId: string | null; lat: number; lng: number; heading: number | null }) => {
       const { driverId } = d;
-      if (driverId) setSeen((old) => new Map(old).set(driverId, { at: [d.lng, d.lat], heading: d.heading ?? old.get(driverId)?.heading, since: Date.now() }));
+      if (!driverId) return;
+      setSeen((old) => {
+        const at: LngLat = [d.lng, d.lat];
+        const before = old.get(driverId);
+        return new Map(old).set(driverId, { at, from: before?.at ?? at, heading: d.heading ?? before?.heading, since: Date.now() });
+      });
     };
     for (const name of NEWS) socket.on(name, soon);
     socket.on('driver:location', move);

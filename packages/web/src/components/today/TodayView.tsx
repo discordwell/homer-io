@@ -63,7 +63,9 @@ export function TodayView({ today, seen, onAgain }: TodayViewProps) {
       let heading = seen.get(van.id)?.heading;
       if (at && van.round && van.state === 'out') {
         const line = lines.get(van.id);
-        const [behind, before] = line ? splitLine(line, at) : [[], [at, ...ahead.flatMap((s) => (s.at ? [s.at] : []))]];
+        // From where the van is seen, or the line would run ahead of it.
+        const from = seen.get(van.id)?.from ?? at;
+        const [behind, before] = line ? splitLine(line, from) : [[], [from, ...ahead.flatMap((s) => (s.at ? [s.at] : []))]];
         if (focus?.vanId === van.id) routes.push({ id: `${van.id}-behind`, color: color.line, coords: behind, done: true });
         routes.push({ id: van.id, color: color.line, coords: before, straight: !line, dim });
         heading ??= line && headingOf(before);

@@ -138,9 +138,9 @@ const bin = (name) => join(ROOT, 'node_modules', BIN[name]);
 async function install() {
   const needed = [BIN.tsx, BIN.tsc, BIN.vite, ...(alone ? [] : ['fastify/package.json', 'bullmq/package.json'])];
   if (needed.every((m) => existsSync(join(ROOT, 'node_modules', m)))) return;
-  // Not the phone app: it is most of the download, and the demo does not need it.
+  // Not the phone app, the command line or the linters: the demo does not need them.
   const parts = ['shared', 'web', ...(alone ? [] : ['api', 'worker'])].flatMap((p) => ['-w', `@homer-io/${p}`]);
-  await step('Packages', () => run('npm', ['ci', ...parts, '--include-workspace-root', '--no-audit', '--no-fund']));
+  await step('Packages', () => run('npm', ['ci', ...parts, '--no-audit', '--no-fund']));
 }
 
 const newest = (folder) => Math.max(0, ...readdirSync(folder, { recursive: true, withFileTypes: true })
