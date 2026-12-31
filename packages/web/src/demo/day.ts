@@ -22,6 +22,8 @@ export interface Choices {
   plan?: Plan;
   late?: LateChoice;
   home?: HomeChoice;
+  /** Texts the visitor had sent to everyone waiting for a van. */
+  texts?: { t: number; van: string; count: number }[];
 }
 
 interface Drive {
@@ -346,6 +348,7 @@ export function playDay(data: DayData, choices: Choices = {}, story: Story = dat
   const lastBack = Math.max(...lines.map((l) => l.clock));
   const ends = lastBack + 2 * MINUTE;
   events.push({ t: lastBack, kind: 'closed', text: 'Day closed' });
+  for (const m of choices.texts ?? []) events.push({ t: m.t, kind: 'fixed', van: m.van, text: `${m.count} ${m.count === 1 ? 'text' : 'texts'} sent: ${first(vanName(m.van))} is on the way` });
   events.sort((a, b) => a.t - b.t);
 
   const homeDecision = decisions.find((d) => d.id === 'home');

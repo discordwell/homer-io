@@ -7,6 +7,7 @@ import { clockText, playDay, type Choices, type Decision } from './day.js';
 import { nowOf, type Now } from './now.js';
 import { useDayDrawing, vansOf } from './useDayDrawing.js';
 import { usePlayback } from './usePlayback.js';
+import { AskHomer } from './AskHomer.js';
 import { DayEnd } from './DayEnd.js';
 import { DecisionCard, EventList, ShopTabs, Timeline, VanList } from './parts.js';
 import { SandboxDialog } from './SandboxForm.js';
@@ -82,6 +83,8 @@ function Stage({ data }: { data: DayData }) {
           onVanClick={(id) => setPicked((p) => (p === id ? null : id))}
           onStopClick={(id) => setPicked(now.orders.get(id)?.van ?? null)} onMapClick={() => setPicked(null)} />
         <div className="demo-clock"><b>{clockText(t)}</b><span>{status(now, day.planned)}</span></div>
+        {t >= day.planned && t < day.ends && <AskHomer day={day} now={now} onPoint={setPicked}
+          onText={(m) => setChoices((c) => ({ ...c, texts: [...(c.texts ?? []), { t, ...m }] }))} />}
         {now.decision && <DecisionCard key={now.decision.id} decision={now.decision} left={(now.decision.until - t) / (now.decision.until - now.decision.from)}
           onDecide={(o) => decide(now.decision!, o)} />}
         {t >= day.ends && <DayEnd day={day} now={now} yours={yours.length} onAgain={again} />}
