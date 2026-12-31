@@ -30,7 +30,7 @@ function Running({ data, named }: { data: DayData; named: boolean }) {
   const { routes, stops, places } = useDayDrawing(day, now, null);
   const last = now.events.at(-1);
   const [wide] = useState(() => window.innerWidth > 900);
-  const side = wide ? Math.round(window.innerWidth * 0.42) : 24;
+  const side = wide ? Math.round(window.innerWidth * 0.47) : 24;
 
   return (
     <>
