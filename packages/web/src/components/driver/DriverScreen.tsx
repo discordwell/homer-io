@@ -92,7 +92,7 @@ function Now({ route, next = null, stop, work, now, onWork, onStart, onEnd, onUn
   return (
     <div className="drv-slide" key={stop.id}>
       <StopSteps {...{ stop, work, now, onWork, onEnd, takePhoto }} place={`${route.stops.indexOf(stop) + 1} of ${route.stops.length}`}
-        back={skipped ? { label: `Back to ${inOrder.street}`, go: () => onWork(NEW_WORK) } : undefined} />
+        back={skipped ? { label: `Back to stop ${route.stops.indexOf(inOrder) + 1}`, go: () => onWork(NEW_WORK) } : undefined} />
     </div>
   );
 }

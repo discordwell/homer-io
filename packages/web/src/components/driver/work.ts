@@ -77,6 +77,13 @@ export function clockSpan(from: string, until: string): string {
   return `${half && a.endsWith(half) ? a.slice(0, -half.length) : a} – ${b}`;
 }
 
+/** "1284 Valencia St, Apt 3" in the parts a driver looks for: the number on the house, the street, the way inside. */
+export function readStreet(line: string): { house: string | null; street: string; inside: string | null } {
+  const [first, ...rest] = line.split(',');
+  const [, house = null, street = first] = /^(\d\S*)\s+(.+)$/.exec(first.trim()) ?? [];
+  return { house, street: street.trim(), inside: rest.join(',').trim() || null };
+}
+
 export function parcels(n: number): string {
   return n === 1 ? '1 parcel' : `${n} parcels`;
 }

@@ -29,6 +29,8 @@ interface DriverState extends Omit<Kept, 'work'> {
   end: (route: DriverRoute, stop: DriverStop, end: StopEnd) => void;
   undo: () => void;
   goTo: (routeId: string) => void;
+  /** Before signing out: addresses leave the phone, what is not sent yet stays. */
+  forgetDay: () => void;
   forgetRefused: () => void;
   setPosition: (position: Fix | null) => void;
 }
@@ -68,6 +70,7 @@ export const useDriverStore = create<DriverState>()((set, get) => {
       void keep({ work: before ?? NEW_WORK }, { drop: [last.id] });
     },
     goTo: (routeId) => void keep({ routeId, work: NEW_WORK }),
+    forgetDay: () => void keep({ day: null, dayAt: 0, routeId: null, work: NEW_WORK }),
     forgetRefused: () => void keep({ refused: [] }),
     setPosition: (position) => set({ position }),
   };
@@ -153,6 +156,7 @@ async function round() {
       }
       if (mine !== disk) return;
       await keep({ refused }, { put: [{ ...deed, sent: true }] });
+      failures = 0;
     }
     const told = get().deeds.filter((d) => d.sent).map((d) => d.id);
     const day = await api.get<DriverDay>('/driver/today', within(20));
@@ -173,7 +177,7 @@ function schedule() {
   clearTimeout(timer);
   if (!disk) return;
   const waiting = useDriverStore.getState().deeds.find((d) => !d.sent);
-  const wait = failures ? Math.min(POLL_MS, 3_000 * 2 ** (failures - 1)) : waiting ? Math.max(0, waiting.notBefore - Date.now()) + 50 : POLL_MS;
+  const wait = failures ? Math.min(waiting ? 20_000 : POLL_MS, 3_000 * 2 ** (failures - 1)) : waiting ? Math.max(0, waiting.notBefore - Date.now()) + 50 : POLL_MS;
   timer = setTimeout(() => void sync(), wait);
 }
 

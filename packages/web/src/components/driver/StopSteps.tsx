@@ -1,9 +1,9 @@
-import { useRef, useState, type ReactNode } from 'react';
+import { useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import type { DriverStop } from '@homer-io/shared';
 import { Icon, type IconName } from './icons.js';
 import { shrinkPhoto } from './photo.js';
 import { SignaturePad, type SignaturePadHandle } from './SignaturePad.js';
-import { clock, clockSpan, mapsLink, missingProof, parcels, type StopEnd, type Work } from './work.js';
+import { clock, clockSpan, mapsLink, missingProof, parcels, readStreet, type StopEnd, type Work } from './work.js';
 
 export interface StepProps {
   stop: DriverStop;
@@ -32,7 +32,7 @@ export function StopSteps(props: StepProps & { place: string; now: number; back?
 
 function StopCard({ stop, work, onWork, onEnd, takePhoto, place, now, back }: Parameters<typeof StopSteps>[0]) {
   const to = (step: Work['step']) => onWork({ ...work, step });
-  const house = /^(\d+\S*)\s+(.+)$/.exec(stop.street);
+  const { house, street, inside } = readStreet(stop.street);
   return (
     <>
       <div className="drv-stop">
@@ -41,10 +41,12 @@ function StopCard({ stop, work, onWork, onEnd, takePhoto, place, now, back }: Pa
           <span>{place}</span>
         </div>
         <h1 className="drv-where">
-          {house ? <><span className="drv-no">{house[1]}</span> <span className="drv-street">{house[2]}</span></>
-            : <span className="drv-street">{stop.street || 'No street given'}</span>}
+          {house && <><span className="drv-no" style={{ '--chars': house.length } as CSSProperties}>{house}</span> </>}
+          <span className={street.length > 17 ? 'drv-street long' : 'drv-street'}>{street || 'No street given'}</span>
         </h1>
+        {inside && <p className="drv-inside">{inside}</p>}
         <p className="drv-town">{stop.town}</p>
+        {stop.note && <p className={`drv-note ${stop.note.length > 90 ? 'long' : ''}`}>{stop.note}</p>}
         <div className="drv-who">
           <div>
             <strong>{stop.name}</strong>
@@ -53,7 +55,6 @@ function StopCard({ stop, work, onWork, onEnd, takePhoto, place, now, back }: Pa
           {stop.phone && <a className="drv-round" href={`tel:${stop.phone}`} aria-label={`Call ${stop.name}`}><Icon name="phone" /></a>}
         </div>
         {stop.extras.length > 0 && <p className="drv-extras">{stop.extras.map((words) => <span key={words}>{words}</span>)}</p>}
-        {stop.note && <p className={`drv-note ${stop.note.length > 90 ? 'long' : ''}`}>{stop.note}</p>}
         {work.left && <p className="drv-left"><Icon name="people" size={20} />{work.left}
           <button type="button" onClick={() => onWork({ ...work, left: null })}>Undo</button></p>}
       </div>

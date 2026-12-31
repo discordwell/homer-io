@@ -40,7 +40,7 @@ export function DriverPage() {
         onView={(to) => navigate(to === 'now' ? '/driver' : `/driver/${to}`, { replace: view !== 'now' })}
         empty={<Empty />}
         office={route && <OfficeChat messages={chat.messages} onSend={chat.send} />}
-        me={<DriverMe driving={driving} onSignOut={logout} />}
+        me={<DriverMe driving={driving} onSignOut={() => { s.forgetDay(); logout(); }} />}
       />
     </div>
   );

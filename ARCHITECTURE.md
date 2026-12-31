@@ -192,14 +192,18 @@ RESTful API at `/api/*` with Swagger docs at `/api/docs`:
 - `POST /api/notifications/mark-all-read` — Mark all read
 
 ### Driver (Phase 3)
-- `GET /api/driver/current-route` — Active route for logged-in driver
+- `GET /api/driver/today` — Running, planned and just finished routes with their stops, for the driver's phone to keep
+- `POST /api/driver/routes/:id/start` — The driver sets off; repeating it is fine
+- `POST /api/driver/:driverId/phone-link` — Signed link that signs a driver in on their phone (`/join/:code`)
+- `GET /api/driver/current-route` — Active route for logged-in driver (mobile app)
 - `GET /api/driver/upcoming-routes` — Planned routes for driver
 - `PATCH /api/driver/status` — Toggle online/offline/on_break
 
 ### Proof of Delivery (Phase 3)
 - `POST /api/pod/upload` — Upload POD files (base64)
 - `POST /api/pod/:orderId` — Create POD record (signature, photos, GPS, notes)
-- `GET /api/pod/:orderId` — Retrieve POD data
+- `GET /api/pod/:orderId` — Retrieve POD data with links that open its pictures
+- `GET /api/files/*` — A stored file, opened by a signed link
 
 ### Customer Notifications (Phase 3)
 - `CRUD /api/settings/notification-templates` — SMS/email templates (admin+)
@@ -361,10 +365,8 @@ Nested under `DashboardLayout` with sidebar navigation:
 ### Driver PWA Routes (Phase 3)
 Nested under `DriverLayout` with bottom tab bar (mobile-optimized):
 ```
-/driver                   → DriverRoutePage (active route + stop list)
-/driver/stop/:routeId/:orderId → DriverStopDetailPage (POD capture flow)
-/driver/map               → DriverMapPage (full-screen Leaflet map)
-/driver/profile           → DriverProfilePage (status toggle, sign out)
+/driver/:view?            → DriverPage (now, list, map, office, me; works without a net, see stores/driver.ts)
+/join/:code               → JoinPage (a driver's link from the office)
 ```
 
 ## Component Library
