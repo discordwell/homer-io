@@ -31,7 +31,8 @@ for (const kind of ['flowers', 'furniture', 'pharmacy']) {
     const none = late.options.find((o) => o.id === 'text')!.late;
     const top = late.options[0];
     const when = (late.from - base.chapters[2].t) / (base.ends - base.chapters[2].t);
-    if (none === 0 || top.late > 1 || top.late >= none || when < 0.15 || when > (kind === 'furniture' ? 0.65 : 0.55)) continue;
+    // The customer it is driving to cannot be helped, so nobody may be waiting there on a promise.
+    if (late.options.every((o) => o.late > 0) || none === 0 || top.late > 1 || top.late >= none || when < 0.15 || when > (kind === 'furniture' ? 0.65 : 0.55)) continue;
     const quick = [0, 10, 22, 20][none] ?? 5;
     const repair = -8 * top.late + (top.id === 'meet' ? 14 : 4) + late.options.length * 2 - Math.max(0, top.extra - 15) / 3;
     for (const o of open) {

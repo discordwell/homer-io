@@ -2,7 +2,8 @@
 .hm-canvas { position: absolute; inset: 0; }
 .hm-failed { position: absolute; inset: 0; display: grid; place-items: center; color: var(--t2); font-size: 14px; }
 
-.hm-van { all: unset; position: relative; width: 26px; height: 46px; cursor: pointer; z-index: 3; }
+/* `position` stays the map library's: another value shifts each van by the ones before it. */
+.hm-van { all: unset; position: absolute; width: 26px; height: 46px; cursor: pointer; z-index: 3; }
 .hm-van-body { display: block; color: var(--van); transform-origin: 50% 50%; transition: transform .25s linear; filter: drop-shadow(0 2px 3px rgb(0 0 0 / .45)); }
 .hm-van-body svg { display: block; }
 .hm-van-tag { position: absolute; left: 50%; top: calc(100% + 1px); transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; padding: 2px 7px 3px; border-radius: 7px; background: var(--van); color: var(--van-ink); font: 700 11.5px/1.25 var(--fb); white-space: nowrap; box-shadow: 0 1px 4px rgb(0 0 0 / .35); }

@@ -24,7 +24,7 @@ export function say(data: TrackingData, now: number): Words {
     case 'received':
       return { title: data.thing === 'gift' ? 'A surprise is coming' : 'We have your order', line: 'You will see the time here as soon as it is planned.' };
     case 'planned': {
-      if (late) return { title: 'Running late', line: `We promised it by ${clock(late.promisedBy)}. We do not have a new time yet.` };
+      if (late) return { title: 'Running late', line: `We promised it ${dayOf(late.promisedBy, now, timezone) === 'Today' ? 'by' : `for ${new Date(late.promisedBy).toLocaleDateString('en-US', { timeZone: timezone, weekday: 'long' })},`} ${timeOf(late.promisedBy, timezone, true)}. We do not have a new time yet.` };
       const day = dayOf(state.day, now, timezone);
       return {
         title: state.window ? `${day},\n${spanOf(state.window, timezone)}` : day,

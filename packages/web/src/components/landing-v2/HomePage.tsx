@@ -36,140 +36,58 @@ function Nav() {
   );
 }
 
-/* ---- NLOps section ---- */
+/* ---- Ask ---- */
 
-function NLOpsSection() {
+function AskSection() {
   return (
-    <div className="hp-section" id="nlops">
-      <Reveal>
-        <div className="nlops">
-          <div className="nlops-demo">
-            <div className="nlops-demo-header">
-              <span className="circle" />
-              <span>HOMER &mdash; natural language operations</span>
-            </div>
-            <div className="nlops-demo-body">
-              <div className="c-msg user" style={{ animation: 'none' }}>
-                Marcus called in sick. Reassign his afternoon route.
-              </div>
-              <div className="c-msg homer" style={{ animation: 'none' }}>
-                <div className="c-tool">Found Route #847 &mdash; Marcus Chen</div>
-                <div className="c-tool">12 stops remaining, 3 priority</div>
-                <div className="c-tool">Checking available drivers</div>
-                <div style={{ marginTop: 8 }}>
-                  I recommend splitting the route:
-                  <br /><br />
-                  <strong style={{ color: 'var(--t1)' }}>Lisa Park</strong> &mdash; 3 priority stops
-                  (she&apos;s closer, finishes at 1:30 PM)
-                  <br />
-                  <strong style={{ color: 'var(--t1)' }}>James Wu</strong> &mdash; 9 remaining stops
-                  (available, 8 mi away)
-                  <br /><br />
-                  Want me to proceed?
-                </div>
-              </div>
-              <div className="c-msg user" style={{ animation: 'none' }}>
-                Yes, and let the customers know about the driver change
-              </div>
-              <div className="c-msg homer" style={{ animation: 'none' }}>
-                <div className="c-tool">Moved 3 stops to Route #852 (Lisa Park)</div>
-                <div className="c-tool">Created Route #858 for James Wu</div>
-                <div className="c-tool">Both routes optimized</div>
-                <div className="c-tool">Sent driver change notifications to 12 customers</div>
-                <div style={{ marginTop: 8 }}>
-                  All set. Lisa&apos;s first new stop is at{' '}
-                  <strong style={{ color: 'var(--t1)' }}>1:45 PM</strong>.
-                </div>
+    <div className="hp-section" id="ask">
+      <div className="nlops">
+        <div className="nlops-demo">
+          <div className="nlops-demo-body">
+            <div className="c-msg user">Sam called in sick. Who takes his stops?</div>
+            <div className="c-msg homer">
+              <div className="c-tool">Seven stops, three with a promised time</div>
+              <div className="c-tool">Rosa, Priya and Theo planned anew</div>
+              <div style={{ marginTop: 8 }}>
+                Rosa takes four, Theo three. Back by 10:51, nobody late. Shall I change it?
               </div>
             </div>
-          </div>
-          <div className="nlops-text">
-            <span className="hp-eyebrow">Natural Language Operations</span>
-            <h2 className="hp-h2">Dispatch in plain English</h2>
-            <p className="hp-body">
-              No menus. No dropdowns. Tell HOMER what you need and it
-              executes&mdash;checking real-time fleet state, running multi-step
-              operations, and confirming before any changes go live.
-            </p>
+            <div className="c-msg user">Yes, and tell the seven customers who comes</div>
+            <div className="c-msg homer">
+              <div className="c-tool">Two routes changed</div>
+              <div className="c-tool">Seven texts sent</div>
+              <div style={{ marginTop: 8 }}>Done. Rosa leaves at 8:15, Theo at 8:20.</div>
+            </div>
           </div>
         </div>
-      </Reveal>
+        <div className="nlops-text">
+          <h2 className="hp-h2">Say it, and it is done</h2>
+          <p className="hp-body">Ask for what you need in your own words. Homer shows what it would change, and waits for your yes.</p>
+        </div>
+      </div>
     </div>
   );
 }
 
-/* ---- Learning section ---- */
+/* ---- Every door ---- */
 
-function LearningSection() {
+function DoorSection() {
+  const notes: [string, string][] = [
+    ['Gate', 'Code 4411, left of the garage'], ['Parking', 'Loading zone on 24th St, two hours'],
+    ['Dog', 'Friendly. Use the side door.'], ['Best time', 'Between 10 and 2'],
+  ];
   return (
-    <div className="hp-section" id="learning">
-      <Reveal>
-        <div className="learning">
-          <div className="learning-text">
-            <span className="hp-eyebrow">Address Intelligence</span>
-            <h2 className="hp-h2">Every delivery makes it smarter</h2>
-            <p className="hp-body">
-              HOMER learns from every drop-off. Gate codes, parking tips,
-              customer&nbsp;preferences, failure&nbsp;patterns&mdash;all fed back into
-              routing and risk scoring. Your 100th delivery to a building is seamless
-              because HOMER remembers the first&nbsp;99.
-            </p>
-          </div>
-          <div className="address-card">
-            <div className="address-card-header">
-              <span className="pin">&#x1F4CD;</span>
-              <span className="addr">1847 Broadway, Oakland CA</span>
-            </div>
-            <div className="address-card-stats">
-              <div className="address-card-stat">
-                <span className="val">47</span>
-                <span className="lbl">Deliveries</span>
-              </div>
-              <div className="address-card-stat">
-                <span className="val">91%</span>
-                <span className="lbl">Success rate</span>
-              </div>
-              <div className="address-card-stat">
-                <span className="val">4.2m</span>
-                <span className="lbl">Avg service</span>
-              </div>
-            </div>
-            <div className="address-card-notes">
-              <div className="address-card-note">
-                <span className="ico">&#x1F511;</span>
-                <span>
-                  Gate code #4521{' '}
-                  <span style={{ color: 'var(--t3)', fontSize: 11 }}>(updated 3 days ago)</span>
-                </span>
-              </div>
-              <div className="address-card-note">
-                <span className="ico">&#x1F17F;&#xFE0F;</span>
-                <span>Loading zone on 19th St &mdash; 2hr max</span>
-              </div>
-              <div className="address-card-note">
-                <span className="ico">&#x1F415;</span>
-                <span>Dog in yard. Use side entrance.</span>
-              </div>
-              <div className="address-card-note">
-                <span className="ico">&#x23F0;</span>
-                <span>
-                  Best hours: 10am&ndash;2pm{' '}
-                  <span style={{ color: 'var(--green)' }}>(89% success)</span>
-                </span>
-              </div>
-            </div>
-            <div className="address-card-risk">
-              <span style={{
-                fontFamily: 'var(--fm)',
-                fontSize: 11,
-                color: 'var(--t3)',
-                letterSpacing: '0.05em',
-              }}>RISK SCORE</span>
-              <span className="risk-badge low">&#x25CF; 12/100 &mdash; Low</span>
-            </div>
-          </div>
+    <div className="hp-section" id="doors">
+      <div className="learning">
+        <div className="learning-text">
+          <h2 className="hp-h2">Knows the door</h2>
+          <p className="hp-body">What one driver finds out, the next one sees: the gate code, where to park, when somebody is home.</p>
         </div>
-      </Reveal>
+        <div className="address-card">
+          <div className="address-card-header"><span className="addr">328 Vicksburg St</span><span>31 deliveries</span></div>
+          <dl className="door-notes">{notes.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>
+        </div>
+      </div>
     </div>
   );
 }
@@ -252,7 +170,6 @@ function PricingSection() {
       <div style={{ maxWidth: 1320, margin: '0 auto' }}>
         <Reveal>
           <div className="pricing-heading">
-            <span className="hp-eyebrow">Pricing</span>
             <h2 className="hp-h2">Unlimited drivers. Pay per order.</h2>
             <p className="hp-body">
               Every feature at every tier. No per-seat charges. No feature gates. Just volume.
@@ -270,13 +187,13 @@ function PricingSection() {
                 <ul className="plan-features">
                   <li>Unlimited drivers</li>
                   <li>All features included</li>
-                  <li>AI dispatch copilot</li>
-                  <li>Route optimization</li>
-                  <li>Real-time tracking</li>
+                  <li>Ask in your own words</li>
+                  <li>Planning with promised times</li>
+                  <li>Live page for customers</li>
                 </ul>
-                <Link to="/register" className={`plan-cta ${p.primary ? 'primary' : 'secondary'}`}>
-                  {p.cta}
-                </Link>
+                {p.cta === 'Contact us'
+                  ? <a href="mailto:hello@homer.io" className="plan-cta secondary">{p.cta}</a>
+                  : <Link to="/register" className={`plan-cta ${p.primary ? 'primary' : 'secondary'}`}>{p.cta}</Link>}
               </div>
             ))}
           </div>
@@ -301,7 +218,7 @@ function FinalCTA() {
           Free forever up to 100 orders/month. No credit card. Up and running today.
         </p>
         <div className="final-cta-buttons">
-          <Link to="/register" className="btn-primary">Get started free &rarr;</Link>
+          <Link to="/register" className="btn-primary">Start free</Link>
           <Link to="/demo" className="btn-outline">Try the demo</Link>
         </div>
       </Reveal>
@@ -329,8 +246,8 @@ function Footer() {
 
 export function HomePage() {
   useEffect(() => {
-    document.title = 'HOMER.io — AI-Powered Last-Mile Delivery Platform';
-    return () => { document.title = 'HOMER.io — AI-Powered Logistics Platform'; };
+    document.title = 'Homer: deliveries for small fleets';
+    return () => { document.title = 'Homer: deliveries for small fleets'; };
   }, []);
 
   return (
@@ -342,8 +259,8 @@ export function HomePage() {
         <h2 className="hp-h2 three-title">One morning, three screens</h2>
         <Suspense fallback={<div style={{ minHeight: 560 }} />}><ThreeScreens /></Suspense>
       </div>
-      <NLOpsSection />
-      <LearningSection />
+      <AskSection />
+      <DoorSection />
       <FeaturesSection />
       <PricingSection />
       <FinalCTA />

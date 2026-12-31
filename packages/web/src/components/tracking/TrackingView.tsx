@@ -184,7 +184,9 @@ function Note({ data, onWish }: { data: TrackingData; onWish: (wish: TrackingWis
 function WhatNow({ data, onWish }: { data: TrackingData; onWish: (wish: TrackingWish) => Promise<void> }) {
   const { wish, places, shop } = data;
   const [changing, setChanging] = useState(false);
-  const only = places.length === 1 ? places[0] : null;
+  // Nobody found the door, so the only useful answer is where it is.
+  const lost = data.state.is === 'missed' && data.state.why === 'wrong_address';
+  const only = lost ? 'again' : places.length === 1 ? places[0] : null;
   const [draft, setDraft] = useState({ place: wish.place ?? only, note: wish.note ?? '' });
   const { busy, failed, run } = useSend(onWish, () => setChanging(false));
 
@@ -199,12 +201,12 @@ function WhatNow({ data, onWish }: { data: TrackingData; onWish: (wish: Tracking
   }
   return (
     <form className="tk-form" onSubmit={(e) => { e.preventDefault(); void run(draft); }}>
-      <h3>{only ? 'We will come again' : 'What should we do?'}</h3>
+      <h3>{lost ? 'Where should we come?' : only ? 'We will come again' : 'What should we do?'}</h3>
       {!only && <Places places={places} value={draft.place} onChange={(place) => setDraft({ ...draft, place })} />}
       {draft.place && (
         <>
           <label>
-            <span>{{ again: 'When are you there?', neighbor: 'Which neighbor?', door: 'Gate code, bell, a good spot' }[draft.place]}</span>
+            <span>{lost ? 'The right address, and when you are there' : { again: 'When are you there?', neighbor: 'Which neighbor?', door: 'Gate code, bell, a good spot' }[draft.place]}</span>
             <textarea rows={2} maxLength={200} value={draft.note} onChange={(e) => setDraft({ ...draft, note: e.target.value })} />
           </label>
           {failed && <Failed />}

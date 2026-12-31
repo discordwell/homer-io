@@ -100,7 +100,7 @@ function Stage({ data }: { data: DayData }) {
     <div className="demo-stage" data-seen={seen} data-clock={clockText(t)} data-delivered={now.delivered}>
       <div className="demo-map">
         <MapView ref={map} routes={routes} stops={stops} places={places}
-          center={data.at} zoom={11.8} fitKey={data.kind} fitTo={data.orders.map((o) => o.at)} controls={false} padding={44}
+          center={data.at} zoom={11.8} fitKey={data.kind} fitTo={data.orders.map((o) => o.at)} controls={false} padding={{ top: 84, bottom: 40, left: 40, right: 40 }}
           onVanClick={(id) => setPicked((p) => (p === id ? null : id))}
           onStopClick={(id) => setPicked(now.orders.get(id)?.van ?? null)} onMapClick={() => setPicked(null)} />
         <div className="demo-clock"><b>{clockText(t)}</b><span>{status(now, day.planned)}</span></div>

@@ -205,6 +205,9 @@ export function playDay(data: DayData, choices: Choices = {}, story: Story = dat
 
   const before = restOf(problem, lines);
   const lateIfNothing = lateIn(before.problem, before.plan);
+  // The stop it is driving to waits in any case; nobody else can bring it.
+  const promise = problem.jobs.find((j) => j.id === arrival.job)?.window?.[1] ?? Infinity;
+  const held = arrival.from - promise > GRACE ? [{ late: arrival.from - promise }] : [];
   const name = first(vanName(slow.van));
 
   // The other van meets this one, takes the stops that would be late, and carries on.
@@ -246,24 +249,24 @@ export function playDay(data: DayData, choices: Choices = {}, story: Story = dat
   const ownBest = solvePlan({ ...before.problem, vans: [before.problem.vans.find((v) => v.id === slow.van)!], jobs: before.problem.jobs.filter((j) => slow.queue.includes(j.id)) }, { rounds: 300, fairness: 0 });
   const reordered: Plan = { routes: { ...before.plan.routes, [slow.van]: [...ownBest.routes[slow.van], ...ownBest.left] }, left: [] };
   const lateReordered = lateIn(before.problem, reordered);
-  const lateText = (n: number, of: { late: number }[]) => n === 0 ? 'nobody late' : `${n} late, up to ${minutes(Math.max(...of.map((s) => s.late)))} min`;
+  const lateText = (of: { late: number }[]) => of.length === 0 ? 'nobody late' : `${of.length} late, up to ${minutes(Math.max(...of.map((s) => s.late)))} min`;
 
   const backAt = (p: Plan) => timeRoute(before.problem, slow.van, p.routes[slow.van]).back;
   const options: DecisionOption[] = [{
-    id: 'text', label: 'Text the new times', cost: lateText(lateIfNothing.length, lateIfNothing), late: lateIfNothing.length, extra: 0,
+    id: 'text', label: 'Text the new times', cost: lateText([...held, ...lateIfNothing]), late: held.length + lateIfNothing.length, extra: 0,
   }];
   if (meet && meet.late < lateIfNothing.length) {
     const helper = first(vanName(meet.van));
     options.push({
       id: 'meet', label: `${helper} takes ${lateIfNothing.length} ${lateIfNothing.length === 1 ? 'stop' : 'stops'}`,
-      cost: `+${minutes(meet.extra)} min for ${helper}, ${meet.late === 0 ? 'nobody late' : `${meet.late} late`}`, late: meet.late, extra: minutes(meet.extra),
+      cost: `+${minutes(meet.extra)} min for ${helper}, ${meet.late + held.length === 0 ? 'nobody late' : `${meet.late + held.length} late`}`, late: meet.late + held.length, extra: minutes(meet.extra),
     });
   }
   if (lateReordered.length < lateIfNothing.length) {
     const extra = Math.max(0, backAt(reordered) - backAt(before.plan)) / MINUTE;
     options.push({
       id: 'reorder', label: 'Promised stops first',
-      cost: `${extra < 1 ? '' : `+${Math.round(extra)} min for ${name}, `}${lateText(lateReordered.length, lateReordered)}`, late: lateReordered.length, extra,
+      cost: `${extra < 1 ? '' : `+${Math.round(extra)} min for ${name}, `}${lateText([...held, ...lateReordered])}`, late: held.length + lateReordered.length, extra,
     });
   }
   options.sort((a, b) => a.late - b.late || a.extra - b.extra);
@@ -273,7 +276,7 @@ export function playDay(data: DayData, choices: Choices = {}, story: Story = dat
   decisions.push({
     id: 'late', from: noticed, until: decided, van: slow.van,
     title: `${name} is stuck`,
-    text: lateIfNothing.length ? `${lateIfNothing.length} ${lateIfNothing.length === 1 ? 'customer' : 'customers'} would get it late.` : 'Everyone after that waits a little.',
+    text: `“About ${minutes(drive.stuck.to - noticed)} more minutes.” ${options[options.length - 1].late ? `${options.find((o) => o.id === 'text')!.late} would get it late.` : 'Everyone after that waits a little.'}`,
     options,
   });
 

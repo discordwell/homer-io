@@ -226,34 +226,6 @@ html { scroll-behavior: smooth; }
 
 /* ---- Chat Preview ---- */
 
-.chat-head {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 14px 20px;
-  border-bottom: 1px solid var(--border2);
-  font-family: var(--fm);
-  font-size: 13px;
-  color: var(--t3);
-}
-
-.chat-head .dot {
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: var(--green);
-  animation: dot-pulse 2s ease-in-out infinite;
-}
-
-.chat-body {
-  padding: 16px 18px;
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  max-height: 350px;
-  overflow-y: auto;
-}
-
 .c-msg {
   max-width: 88%;
   padding: 10px 14px;
@@ -289,29 +261,6 @@ html { scroll-behavior: smooth; }
 }
 
 .c-tool::before { content: '\2713'; font-size: 10px; }
-
-.c-typing {
-  align-self: flex-start;
-  display: flex;
-  gap: 5px;
-  padding: 12px 16px;
-  background: var(--bg-card);
-  border-radius: 12px;
-  border: 1px solid var(--border2);
-  animation: msg-in 0.3s ease both;
-}
-
-.c-typing i {
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: var(--t3);
-  animation: typing-bounce 1.4s ease-in-out infinite;
-  font-style: normal;
-  display: block;
-}
-.c-typing i:nth-child(2) { animation-delay: 0.2s; }
-.c-typing i:nth-child(3) { animation-delay: 0.4s; }
 
 /* ---- Sections ---- */
 
@@ -362,24 +311,6 @@ html { scroll-behavior: smooth; }
   overflow: hidden;
 }
 
-.nlops-demo-header {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 14px 20px;
-  border-bottom: 1px solid var(--border2);
-  font-family: var(--fm);
-  font-size: 12px;
-  color: var(--t3);
-}
-
-.nlops-demo-header .circle {
-  width: 10px;
-  height: 10px;
-  border-radius: 50%;
-  border: 1.5px solid var(--t3);
-}
-
 .nlops-demo-body {
   padding: 20px;
   display: flex;
@@ -423,90 +354,11 @@ html { scroll-behavior: smooth; }
   gap: 10px;
 }
 
-.address-card-header .pin { font-size: 18px; }
-
 .address-card-header .addr {
   font-family: var(--fb);
   font-weight: 600;
   font-size: 15px;
   color: var(--t1);
-}
-
-.address-card-stats {
-  display: flex;
-  border-bottom: 1px solid var(--border2);
-}
-
-.address-card-stat {
-  flex: 1;
-  padding: 16px 20px;
-  border-right: 1px solid var(--border2);
-  text-align: center;
-}
-
-.address-card-stat:last-child { border-right: none; }
-
-.address-card-stat .val {
-  font-size: 24px;
-  font-weight: 700;
-  font-family: var(--fd);
-  color: var(--t1);
-  display: block;
-  margin-bottom: 2px;
-}
-
-.address-card-stat .lbl {
-  font-size: 10px;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: var(--t3);
-}
-
-.address-card-notes {
-  padding: 18px 24px;
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-}
-
-.address-card-note {
-  display: flex;
-  align-items: flex-start;
-  gap: 10px;
-  font-size: 13px;
-  font-family: var(--fb);
-  color: var(--t2);
-  line-height: 1.4;
-}
-
-.address-card-note .ico {
-  font-size: 14px;
-  flex-shrink: 0;
-  margin-top: 1px;
-}
-
-.address-card-risk {
-  padding: 14px 24px;
-  border-top: 1px solid var(--border2);
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-}
-
-.risk-badge {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 4px 12px;
-  border-radius: 20px;
-  font-size: 12px;
-  font-weight: 600;
-  font-family: var(--fb);
-}
-
-.risk-badge.low {
-  background: rgba(var(--green-rgb), 0.12);
-  color: var(--green);
 }
 
 /* ---- Features grid ---- */
@@ -527,6 +379,12 @@ html { scroll-behavior: smooth; }
 .hp .three-office .demo-decide { padding: 14px; }
 .hp .three-office .demo-decide p { margin: 4px 0 12px; }
 .hp .three-office .demo-decide button { flex-direction: row; justify-content: space-between; gap: 12px; align-items: center; min-height: 46px; padding: 8px 12px; color: var(--t1); font-family: inherit; }
+
+.address-card-header > span:last-child { margin-left: auto; color: var(--t2); font-size: 14px; }
+.door-notes { padding: 6px 24px 14px; }
+.door-notes div { display: grid; grid-template-columns: 96px 1fr; gap: 12px; padding: 13px 0; border-bottom: 1px solid var(--border2); font-size: 16px; }
+.door-notes div:last-child { border: 0; }
+.door-notes dt { color: var(--t2); }
 
 .features-heading {
   text-align: center;
@@ -808,19 +666,8 @@ html { scroll-behavior: smooth; }
 
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
-
-  .reveal {
-    opacity: 1;
-    transform: none;
-    transition: none;
-  }
-
-  .chat-head .dot,
-  .c-msg,
-  .c-typing,
-  .c-typing i {
-    animation: none !important;
-  }
+  .reveal { opacity: 1; transform: none; transition: none; }
+  .c-msg, .hero-now span { animation: none; }
 }
 
 /* ---- Scroll reveal ---- */
@@ -911,11 +758,6 @@ html { scroll-behavior: smooth; }
     white-space: nowrap;
   }
 
-  .chat-body {
-    max-height: 260px;
-    padding: 12px 14px;
-  }
-
   .c-msg { font-size: 13px; }
 
   .hp-section { padding: 60px 16px; }
@@ -959,17 +801,8 @@ html { scroll-behavior: smooth; }
 
   .hp-footer-links { gap: 16px; }
 
-  .address-card-stats { flex-direction: column; }
-  .address-card-stat { border-right: none; border-bottom: 1px solid var(--border2); }
-  .address-card-stat:last-child { border-bottom: none; }
-
   .nlops-demo-body { padding: 14px; gap: 10px; }
-  .nlops-demo-header { padding: 12px 14px; font-size: 11px; }
-
   .address-card-header { padding: 14px 16px; }
-  .address-card-notes { padding: 14px 16px; }
-  .address-card-risk { padding: 12px 16px; }
-
   .hp-nav-cta {
     padding: 8px 16px;
     font-size: 13px;

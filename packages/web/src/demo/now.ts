@@ -88,7 +88,9 @@ export function nowOf(day: Day, t: number): Now {
         result.still = isStuck ? t - s.stuck!.from : 0;
         result.job = s.job;
         driven += meters[s.a][s.b] * share;
-        arrivesAt = t + whole * (1 - share);
+        // Once the office has asked, everybody counts with the driver's own guess.
+        const wait = isStuck && day.events.some((e) => e.kind === 'stuck' && e.t <= t) ? s.stuck!.to - t : 0;
+        arrivesAt = t + wait + whole * (1 - share);
         clock = arrivesAt;
         place = s.b;
       } else {
