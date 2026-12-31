@@ -42,7 +42,7 @@ export async function getHealthStatus() {
 
     // Queue depths
     const queueNames = [
-      'route-optimization', 'notifications', 'analytics',
+      'notifications', 'analytics',
       'customer-notifications', 'webhook-delivery', 'billing-usage',
       'integration-sync', 'report-generation', 'route-template',
       'data-export', 'data-retention',

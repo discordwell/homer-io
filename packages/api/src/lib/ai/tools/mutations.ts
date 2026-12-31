@@ -321,7 +321,7 @@ type OptimizeRouteInput = z.infer<typeof optimizeRouteSchema>;
 
 export const optimizeRoute: NLOpsTool<OptimizeRouteInput> = {
   name: 'optimize_route',
-  description: 'Reorder stops on a route for optimal travel distance using AI. The route must have at least 2 stops.',
+  description: 'Put the stops of one route in the best order, keeping promised delivery times. The route must have at least 2 stops.',
   inputSchema: {
     type: 'object',
     properties: {
@@ -350,19 +350,17 @@ export const optimizeRoute: NLOpsTool<OptimizeRouteInput> = {
 // ---------- auto_dispatch ----------
 
 const autoDispatchSchema = z.object({
-  maxOrdersPerRoute: z.number().int().positive().optional(),
-  prioritizeUrgent: z.boolean().optional(),
+  maxOrdersPerRoute: z.number().int().positive().max(200).optional(),
 }).strict();
 type AutoDispatchInput = z.infer<typeof autoDispatchSchema>;
 
 export const triggerAutoDispatch: NLOpsTool<AutoDispatchInput> = {
   name: 'auto_dispatch',
-  description: 'Automatically generate routes for all unassigned orders, distributing them among available drivers using AI. Creates draft routes that need confirmation.',
+  description: 'Plan the day: spread all open orders over the working vans in the best order, keeping promised delivery times, working hours and load limits. Saves draft routes; drivers see them only after they are sent out on the dispatch board.',
   inputSchema: {
     type: 'object',
     properties: {
-      maxOrdersPerRoute: { type: 'number', description: 'Maximum orders per route (default 50)' },
-      prioritizeUrgent: { type: 'boolean', description: 'Assign urgent orders first (default true)' },
+      maxOrdersPerRoute: { type: 'number', description: 'At most this many orders for one van (default: no limit)' },
     },
     required: [],
     additionalProperties: false,
@@ -371,29 +369,18 @@ export const triggerAutoDispatch: NLOpsTool<AutoDispatchInput> = {
   riskLevel: 'destructive',
   requiredRole: 'dispatcher',
   async execute(input, ctx: ToolContext) {
-    const { autoDispatch } = await import('../../../modules/dispatch/service.js');
-    return autoDispatch(
-      ctx.tenantId,
-      {
-        maxOrdersPerRoute: input.maxOrdersPerRoute ?? 50,
-        prioritizeUrgent: input.prioritizeUrgent !== false,
-      },
-      ctx.userId,
-    );
+    const { planDay, planInWords } = await import('../../../modules/dispatch/service.js');
+    return planInWords(await planDay(ctx.tenantId, { maxStops: input.maxOrdersPerRoute }, ctx.userId));
   },
   async preview(input, ctx: ToolContext) {
-    const { listOrders } = await import('../../../modules/orders/service.js');
-    const { listDrivers } = await import('../../../modules/fleet/service.js');
-    const [orders, drivers] = await Promise.all([
-      listOrders(ctx.tenantId, { page: 1, limit: 1 }, 'received'),
-      listDrivers(ctx.tenantId, { page: 1, limit: 1 }, 'available'),
-    ]);
+    const { getDay } = await import('../../../modules/dispatch/service.js');
+    const day = await getDay(ctx.tenantId);
     return {
-      action: 'Auto-dispatch all unassigned orders',
-      unassignedOrders: orders.total,
-      availableDrivers: drivers.total,
-      maxOrdersPerRoute: input.maxOrdersPerRoute ?? 50,
-      prioritizeUrgent: input.prioritizeUrgent !== false,
+      action: 'Plan the day',
+      date: day.date,
+      ordersWithoutVan: day.plan.left.length,
+      vans: day.problem.vans.length,
+      maxOrdersPerRoute: input.maxOrdersPerRoute,
     };
   },
 };

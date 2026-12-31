@@ -1,7 +1,6 @@
 import { Worker, Queue } from 'bullmq';
 import { config } from './lib/config.js';
 import { logger } from './lib/logger.js';
-import { processOptimization } from './workers/optimization.js';
 import { processNotification } from './workers/notification.js';
 import { processAnalytics } from './workers/analytics.js';
 import { processCustomerNotification } from './workers/customer-notification.js';
@@ -18,7 +17,6 @@ import { processMigration } from './workers/migration.js';
 const connection = { url: config.redis.url };
 
 // Queue definitions
-export const optimizationQueue = new Queue('route-optimization', { connection });
 export const notificationQueue = new Queue('notifications', { connection });
 export const analyticsQueue = new Queue('analytics', { connection });
 export const customerNotificationQueue = new Queue('customer-notifications', { connection });
@@ -33,11 +31,6 @@ export const deliveryLearningQueue = new Queue('delivery-learning', { connection
 export const migrationQueue = new Queue('migration', { connection });
 
 // Workers
-const optimizationWorker = new Worker('route-optimization', processOptimization, {
-  connection,
-  concurrency: 2,
-});
-
 const notificationWorker = new Worker('notifications', processNotification, {
   connection,
   concurrency: 5,
@@ -81,7 +74,7 @@ const migrationWorker = new Worker('migration', processMigration, { connection, 
 
 // Event logging
 const allWorkers = [
-  optimizationWorker, notificationWorker, analyticsWorker,
+  notificationWorker, analyticsWorker,
   customerNotificationWorker, webhookDeliveryWorker,
   billingUsageWorker, integrationSyncWorker, reportGenerationWorker,
   routeTemplateWorker, dataExportWorker, dataRetentionWorker,
@@ -104,7 +97,7 @@ await reportGenerationQueue.upsertJobScheduler('report-generation-daily', { patt
 await routeTemplateQueue.upsertJobScheduler('route-template-periodic', { every: 300000 }, { name: 'route-template-cron' });
 await dataRetentionQueue.upsertJobScheduler('data-retention-daily', { pattern: '0 3 * * *' }, { name: 'data-retention-cron' });
 
-logger.info('HOMER.io Worker started', { queues: 13 });
+logger.info('HOMER.io Worker started', { queues: allWorkers.length });
 
 // Graceful shutdown
 const signals = ['SIGINT', 'SIGTERM'] as const;

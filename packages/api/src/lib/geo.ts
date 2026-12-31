@@ -3,6 +3,12 @@ import { vehicleSpeedsKmh, dwellTimesMinutes, haversineDistance } from '@homer-i
 // Re-export so existing consumers don't break
 export { haversineDistance };
 
+/** Seconds and meters of a drive when no street router answers: 30 km/h, streets 1.3 times the straight line. */
+export function straightLeg(a: [lat: number, lng: number], b: [lat: number, lng: number]): { seconds: number; meters: number } {
+  const meters = haversineDistance(a[0], a[1], b[0], b[1]) * 1300;
+  return { seconds: Math.round(meters / (30 / 3.6)), meters: Math.round(meters) };
+}
+
 /**
  * Estimate driving time in minutes from point A to B for a given vehicle type.
  * Travel time ONLY — does not include dwell/service time at the destination.
