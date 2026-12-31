@@ -129,13 +129,6 @@ describe('Mobile Responsive: Component class bindings', () => {
 });
 
 describe('Mobile Responsive: Page class bindings', () => {
-  it('Orders page has page-header and filter-pills classes', () => {
-    const orders = readSrc('../pages/Orders.tsx');
-    expect(orders).toContain('page-header');
-    expect(orders).toContain('page-header-actions');
-    expect(orders).toContain('filter-pills');
-  });
-
   it('Drivers page has page-header and filter-pills classes', () => {
     const drivers = readSrc('../pages/Drivers.tsx');
     expect(drivers).toContain('page-header');

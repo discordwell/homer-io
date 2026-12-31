@@ -23,6 +23,8 @@ export interface PlanBoardProps {
   onPlan?: () => void;
   onSend?: () => void;
   onVanOff?: (vanId: string, off: boolean) => void;
+  /** Opens an order whose address is not on the map. */
+  onPlace?: (orderId: string) => void;
   /** Goes beside the title, such as a switch to another day. */
   extra?: React.ReactNode;
 }
@@ -32,7 +34,7 @@ const NARROW = 760;
 const MANY = 10;
 
 /** The day on one screen: a map, one lane per van, and the orders that still need one. */
-export function PlanBoard({ day: given, title, now, busy = null, onChange, onPlan, onSend, onVanOff, extra }: PlanBoardProps) {
+export function PlanBoard({ day: given, title, now, busy = null, onChange, onPlan, onSend, onVanOff, onPlace, extra }: PlanBoardProps) {
   const day = useMemo(() => fullDay(given), [given]);
   const box = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState(() => (typeof window === 'undefined' ? 1200 : window.innerWidth));
@@ -221,7 +223,7 @@ export function PlanBoard({ day: given, title, now, busy = null, onChange, onPla
       <header className="pb-head">
         <div className="pb-say">
           <div className="pb-title"><p>{title}</p>{extra}</div>
-          <h1 className="pb-headline" data-tone={head.tone}>{head.text}</h1>
+          <h1 className="pb-headline" data-tone={head.tone === 'good' && day.lost.length > 0 ? undefined : head.tone}>{head.text}</h1>
           <p className="pb-sum">
             {stops > 0 && <><span>{count(stops, 'stop')}</span><span>{count(placed.length, 'van')}</span>
               <span>back by {clock(Math.max(...placed.map((t) => t.back)))}</span><span>{far(placed.reduce((n, t) => n + t.driveMeters, 0), day.units)}</span></>}
@@ -237,6 +239,14 @@ export function PlanBoard({ day: given, title, now, busy = null, onChange, onPla
           {onSend && !main && stops > 0 && <span className="pb-allsent">All sent</span>}
         </div>
       </header>
+
+      {day.lost.length > 0 && (
+        <p className="pb-lost" role="status">
+          {count(day.lost.length, 'order')} cannot be planned, the address is not on the map:
+          {day.lost.slice(0, 6).map((o) => <button key={o.id} type="button" onClick={() => onPlace?.(o.id)}>{o.name}</button>)}
+          {day.lost.length > 6 && ` and ${day.lost.length - 6} more`}
+        </p>
+      )}
 
       <div className="pb-body" ref={lanesRef}>
         <div className="pb-map">
@@ -277,7 +287,6 @@ export function PlanBoard({ day: given, title, now, busy = null, onChange, onPla
 
         <footer className="pb-foot">
           {day.off.length > 0 && <span>Not working {day.off.map((d) => <button key={d.id} type="button" onClick={() => onVanOff?.(d.id, false)} title="Works after all" aria-label={`${d.name} works after all`}>{d.name}</button>)}</span>}
-          {day.lost.length > 0 && <span className="pb-warn">{count(day.lost.length, 'order')} without a place on the map: {day.lost.slice(0, 3).map((o) => o.name).join(', ')}{day.lost.length > 3 && ' …'}</span>}
           {day.more > 0 && <span className="pb-warn">{day.more} more orders wait for another day</span>}
           {!narrow && stops > 0 && (
             <span className="pb-legend" aria-hidden="true">

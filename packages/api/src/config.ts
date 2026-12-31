@@ -135,6 +135,9 @@ export const config = {
     url: process.env.OSRM_URL ?? 'http://localhost:5000',
   },
 
+  /** Finds the place of an address: 'census' (US, no key), the address of a Nominatim, or 'off'. */
+  geocoder: process.env.GEOCODER || (process.env.NODE_ENV === 'test' ? 'off' : 'census'),
+
   google: {
     routesApiKey: process.env.GOOGLE_ROUTES_API_KEY || '',
     clientId: process.env.GOOGLE_CLIENT_ID || '',

@@ -1,7 +1,7 @@
 import { FastifyInstance } from 'fastify';
-import { createOrderSchema, updateOrderStatusSchema, paginationSchema, csvImportSchema, batchOrderStatusSchema, batchDriverAssignSchema } from '@homer-io/shared';
+import { createOrderSchema, editOrderSchema, updateOrderStatusSchema, paginationSchema, csvImportSchema, batchOrderStatusSchema, batchDriverAssignSchema } from '@homer-io/shared';
 import { authenticate, requireRole } from '../../plugins/auth.js';
-import { createOrder, listOrders, getOrder, updateOrderStatus, deleteOrder, deliverAgain, importOrdersCsv, batchUpdateStatus, batchAssignToRoute } from './service.js';
+import { createOrder, editOrder, listOrders, getOrder, updateOrderStatus, deleteOrder, deliverAgain, importOrdersCsv, batchUpdateStatus, batchAssignToRoute } from './service.js';
 import { OrderLimitExceededError } from '../billing/service.js';
 
 export async function orderRoutes(app: FastifyInstance) {
@@ -42,6 +42,12 @@ export async function orderRoutes(app: FastifyInstance) {
   app.get('/:id', async (request) => {
     const { id } = request.params as { id: string };
     return getOrder(request.user.tenantId, id);
+  });
+
+  // PATCH /api/orders/:id: the office corrects name, address, pin, promised time, note
+  app.patch('/:id', { preHandler: [requireRole('dispatcher')] }, async (request) => {
+    const { id } = request.params as { id: string };
+    return editOrder(request.user.tenantId, id, editOrderSchema.parse(request.body));
   });
 
   app.patch('/:id/status', { preHandler: [requireRole('driver')] }, async (request) => {

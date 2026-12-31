@@ -1,3 +1,4 @@
+import { lookUpPlaces } from '../orders/places.js';
 import { randomUUID } from 'node:crypto';
 import { and, eq, inArray, sql } from 'drizzle-orm';
 import type { DaySetupInput, PlanDayInput, SavePlanInput } from '@homer-io/shared';
@@ -21,7 +22,10 @@ import { loadDay, pinsKey, versionOf, type Day, type DaySettings } from './day.j
 const TWO_DAYS = 2 * 24 * 3600;
 
 export async function getDay(tenantId: string, date?: string): Promise<DayBoard> {
-  return (await loadDay(tenantId, date)).board;
+  const { board } = await loadDay(tenantId, date);
+  // Orders that came from a shop system or a file may still need their address looked up.
+  if (board.lost.length > 0) lookUpPlaces(tenantId);
+  return board;
 }
 
 /** Finds the best plan for all open orders of the day and saves it as draft routes. */

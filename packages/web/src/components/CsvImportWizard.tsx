@@ -57,7 +57,7 @@ export function CsvImportWizard({ open, onClose, onImport }: CsvImportWizardProp
   }
 
   return (
-    <Modal open={open} onClose={handleClose} title="Import Orders from CSV" size="lg">
+    <Modal open={open} onClose={handleClose} title="Orders from a file" size="lg">
       {error && (
         <div style={{
           background: alpha(C.red, 0.1), border: `1px solid ${C.red}`,
@@ -75,10 +75,9 @@ export function CsvImportWizard({ open, onClose, onImport }: CsvImportWizardProp
             onDragOver={e => e.preventDefault()}
             onDrop={e => { e.preventDefault(); const f = e.dataTransfer.files[0]; if (f) handleFile(f); }}
           >
-            <div style={{ fontSize: 40, marginBottom: 12 }}>📄</div>
-            <p style={{ color: C.dim, fontSize: 14 }}>Click or drag a CSV file here</p>
+            <p style={{ color: C.text, fontSize: 16, fontWeight: 600 }}>Drop a CSV file here, or choose one</p>
             <p style={{ color: C.dim, fontSize: 12, marginTop: 8 }}>
-              Expected columns: recipient_name/name, phone, email, street/address, city, state, zip, packages, priority, notes
+              Columns: name, phone, street, city, state, zip, packages, notes
             </p>
           </div>
           <input ref={fileRef} type="file" accept=".csv" style={{ display: 'none' }}
@@ -89,7 +88,7 @@ export function CsvImportWizard({ open, onClose, onImport }: CsvImportWizardProp
       {step === 2 && (
         <div>
           <p style={{ color: C.dim, fontSize: 14, marginBottom: 12 }}>
-            Preview: {rows.length} orders found
+            {rows.length} {rows.length === 1 ? 'order' : 'orders'} in this file
           </p>
           <div style={{ overflowX: 'auto', maxHeight: 300, marginBottom: 20 }}>
             <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12, fontFamily: F.mono }}>
@@ -117,15 +116,14 @@ export function CsvImportWizard({ open, onClose, onImport }: CsvImportWizardProp
               padding: '8px 20px', borderRadius: 8, background: C.accent,
               border: 'none', color: '#000', cursor: importing ? 'wait' : 'pointer',
               fontFamily: F.body, fontWeight: 600, opacity: importing ? 0.7 : 1,
-            }}>{importing ? 'Importing...' : `Import ${rows.length} Orders`}</button>
+            }}>{importing ? 'Adding' : `Add ${rows.length} ${rows.length === 1 ? 'order' : 'orders'}`}</button>
           </div>
         </div>
       )}
 
       {step === 3 && (
         <div style={{ textAlign: 'center', padding: 24 }}>
-          <div style={{ fontSize: 48, marginBottom: 16 }}>✅</div>
-          <p style={{ color: C.text, fontSize: 16, marginBottom: 20 }}>Successfully imported {rows.length} orders!</p>
+          <p style={{ color: C.text, fontSize: 16, marginBottom: 20 }}>{rows.length} {rows.length === 1 ? 'order' : 'orders'} added. Their addresses are being looked up.</p>
           <button onClick={handleClose} style={{
             padding: '10px 24px', borderRadius: 8, background: C.accent,
             border: 'none', color: '#000', cursor: 'pointer', fontFamily: F.body, fontWeight: 600,
