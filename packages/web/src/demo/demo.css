@@ -23,6 +23,8 @@
 .demo-clock span { font-size: 13.5px; color: var(--t2); font-variant-numeric: tabular-nums; }
 
 .ask { position: absolute; right: 16px; top: 16px; z-index: 6; width: min(340px, calc(100% - 190px)); border-radius: 16px; background: var(--bg2); border: 1px solid var(--border-strong); box-shadow: var(--shadow-md); }
+.ask:focus-within { border-color: var(--accent); }
+.demo .ask input:focus-visible { outline: 0; }
 .ask form { display: flex; align-items: center; }
 .ask input { flex: 1; min-width: 0; height: 46px; padding: 0 0 0 16px; border: 0; outline: 0; background: none; color: var(--t1); font: 500 16px var(--fb); }
 .ask input::placeholder { color: var(--t2); }
