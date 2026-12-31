@@ -1,9 +1,0 @@
-{
-  "version": "7",
-  "dialect": "postgresql",
-  "tables": {},
-  "enums": {},
-  "schemas": {},
-  "id": "0002_add_google_auth_columns",
-  "prevId": "0001_add_learning_layer"
-}
