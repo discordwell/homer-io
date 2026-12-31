@@ -17,6 +17,10 @@
     "./integration-sync": {
       "types": "./dist/utils/integration-sync.d.ts",
       "import": "./dist/utils/integration-sync.js"
+    },
+    "./planning": {
+      "types": "./dist/planning/index.d.ts",
+      "import": "./dist/planning/index.js"
     }
   },
   "scripts": {

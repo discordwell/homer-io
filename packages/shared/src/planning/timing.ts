@@ -1,0 +1,118 @@
+import type { Load, Plan, PlanChange, PlanJob, PlanProblem, PlanVan, VanTiming } from './types.js';
+
+const LOADS = ['weight', 'volume', 'count'] as const;
+
+function jobsById(problem: PlanProblem): Map<string, PlanJob> {
+  return new Map(problem.jobs.map((j) => [j.id, j]));
+}
+
+export function findVan(problem: PlanProblem, vanId: string): PlanVan {
+  const van = problem.vans.find((v) => v.id === vanId);
+  if (!van) throw new Error(`No van ${vanId}`);
+  return van;
+}
+
+/** Walks one route and says when the van is where. */
+export function timeRoute(problem: PlanProblem, vanId: string, jobIds: string[], jobs = jobsById(problem)): VanTiming {
+  const van = findVan(problem, vanId);
+  const { seconds, meters } = problem.travel;
+  const total: Required<Load> = { weight: 0, volume: 0, count: 0 };
+  const t: VanTiming = {
+    vanId, stops: [], depart: van.shift[0], back: van.shift[0],
+    driveSeconds: 0, driveMeters: 0, lateStops: 0, lateSeconds: 0, overtime: 0, over: [],
+  };
+  let place = van.start;
+  let clock = van.shift[0];
+
+  jobIds.forEach((id, i) => {
+    const job = jobs.get(id);
+    if (!job) throw new Error(`No job ${id}`);
+    const driveSeconds = seconds[place][job.place];
+    const driveMeters = meters[place][job.place];
+    // The first drive starts late enough not to wait at the door.
+    if (i === 0) {
+      clock = Math.max(clock, (job.window?.[0] ?? 0) - driveSeconds);
+      t.depart = clock;
+    }
+    const arrive = clock + driveSeconds;
+    const start = Math.max(arrive, job.window?.[0] ?? arrive);
+    const late = Math.max(0, start - (job.window?.[1] ?? start));
+    clock = start + job.service;
+    place = job.place;
+    t.stops.push({ jobId: id, arrive, start, leave: clock, late, driveSeconds, driveMeters });
+    t.driveSeconds += driveSeconds;
+    t.driveMeters += driveMeters;
+    if (late > 0) { t.lateStops += 1; t.lateSeconds += late; }
+    for (const k of LOADS) total[k] += job.load?.[k] ?? 0;
+  });
+
+  if (jobIds.length > 0 && van.end !== undefined) {
+    t.driveSeconds += seconds[place][van.end];
+    t.driveMeters += meters[place][van.end];
+    clock += seconds[place][van.end];
+  }
+  t.back = clock;
+  t.overtime = Math.max(0, clock - van.shift[1]);
+  t.over = LOADS.filter((k) => (van.capacity?.[k] ?? 0) > 0 && total[k] > (van.capacity?.[k] ?? 0));
+  if (van.maxStops && jobIds.length > van.maxStops) t.over.push('stops');
+  return t;
+}
+
+export function timePlan(problem: PlanProblem, plan: Plan): VanTiming[] {
+  const jobs = jobsById(problem);
+  return problem.vans.map((v) => timeRoute(problem, v.id, plan.routes[v.id] ?? [], jobs));
+}
+
+export function canCarry(van: PlanVan, job: PlanJob): boolean {
+  return (job.needs ?? []).every((n) => van.has?.includes(n));
+}
+
+export function vanOf(plan: Plan, jobId: string): string | null {
+  return Object.keys(plan.routes).find((v) => plan.routes[v].includes(jobId)) ?? null;
+}
+
+/** The plan with one job moved. `index` counts in the target route without the job. */
+export function moveJob(plan: Plan, jobId: string, toVan: string | null, index = 0): Plan {
+  const routes = Object.fromEntries(Object.entries(plan.routes).map(([v, ids]) => [v, ids.filter((id) => id !== jobId)]));
+  const left = plan.left.filter((id) => id !== jobId);
+  if (toVan === null) return { routes, left: [...left, jobId] };
+  const target = routes[toVan] ?? [];
+  routes[toVan] = [...target.slice(0, index), jobId, ...target.slice(index)];
+  return { routes, left };
+}
+
+const sum = (list: VanTiming[], pick: (t: VanTiming) => number) => list.reduce((s, t) => s + pick(t), 0);
+
+/** What `after` costs over `before`, looking only at vans whose route changed. */
+export function comparePlans(problem: PlanProblem, before: Plan, after: Plan): PlanChange {
+  const jobs = jobsById(problem);
+  const changed = problem.vans.filter((v) => (before.routes[v.id] ?? []).join() !== (after.routes[v.id] ?? []).join());
+  const a = changed.map((v) => timeRoute(problem, v.id, before.routes[v.id] ?? [], jobs));
+  const b = changed.map((v) => timeRoute(problem, v.id, after.routes[v.id] ?? [], jobs));
+  const diff = (pick: (t: VanTiming) => number) => sum(b, pick) - sum(a, pick);
+  return {
+    driveSeconds: diff((t) => t.driveSeconds),
+    driveMeters: diff((t) => t.driveMeters),
+    lateStops: diff((t) => t.lateStops),
+    lateSeconds: diff((t) => t.lateSeconds),
+    overtime: diff((t) => t.overtime),
+    over: [...new Set(b.flatMap((t) => t.over))],
+  };
+}
+
+/** The cheapest position for a job on a van, and what moving it there costs. */
+export function bestMove(problem: PlanProblem, plan: Plan, jobId: string, toVan: string): { index: number; plan: Plan; change: PlanChange } {
+  const length = (plan.routes[toVan] ?? []).filter((id) => id !== jobId).length;
+  let best: { index: number; plan: Plan; change: PlanChange } | null = null;
+  let bestCost = Infinity;
+  for (let index = 0; index <= length; index++) {
+    const next = moveJob(plan, jobId, toVan, index);
+    const change = comparePlans(problem, plan, next);
+    const cost = change.driveSeconds + LATE_WEIGHT * (change.lateSeconds + change.overtime);
+    if (cost < bestCost) { bestCost = cost; best = { index, plan: next, change }; }
+  }
+  return best!;
+}
+
+/** One second late weighs as much as this many seconds of driving. */
+export const LATE_WEIGHT = 20;

@@ -2,6 +2,9 @@ import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 import { VitePWA } from 'vite-plugin-pwa';
 
+// `API_URL=http://localhost:3010 npm run dev:web` talks to another server.
+const API = process.env.API_URL || 'http://localhost:3000';
+
 export default defineConfig({
   plugins: [
     react(),
@@ -71,10 +74,8 @@ export default defineConfig({
   server: {
     port: 3001,
     proxy: {
-      '/api': {
-        target: 'http://localhost:3000',
-        changeOrigin: true,
-      },
+      '/api': { target: API, changeOrigin: true },
+      '/socket.io': { target: API, ws: true },
     },
   },
   build: {

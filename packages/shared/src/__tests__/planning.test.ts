@@ -1,0 +1,66 @@
+import { describe, expect, it } from 'vitest';
+import { bestMove, comparePlans, moveJob, solvePlan, timePlan, timeRoute, type Plan, type PlanProblem } from '../planning/index.js';
+
+/** Places on a line, one minute and one kilometer apart; vans start and end at 0. */
+function day(places: number[], extra: Partial<PlanProblem['jobs'][number]>[] = [], vans = 2): PlanProblem {
+  const at = [0, ...places];
+  const grid = (f: number) => at.map((a) => at.map((b) => Math.abs(a - b) * f));
+  return {
+    travel: { seconds: grid(60), meters: grid(1000) },
+    jobs: places.map((_, i) => ({ id: `j${i}`, place: i + 1, service: 300, ...extra[i] })),
+    vans: Array.from({ length: vans }, (_, i) => ({ id: `v${i}`, start: 0, end: 0, shift: [0, 8 * 3600] as [number, number] })),
+  };
+}
+
+describe('solvePlan', () => {
+  // The planner before this one never read the windows and gave each order to the nearest van.
+  it('keeps promised windows', () => {
+    const late = [6 * 3600, 7 * 3600] as [number, number];
+    const early = [0, 1800] as [number, number];
+    const problem = day([5, 6, 7, -5, -6, -7], [{ window: late }, { window: early }, {}, { window: early }, {}, { window: late }], 1);
+    const [t] = timePlan(problem, solvePlan(problem, { rounds: 400 }));
+    expect(t.stops).toHaveLength(6);
+    expect(t.lateStops).toBe(0);
+  });
+
+  it('shares the work between vans that start at the same door', () => {
+    const problem = day([20, 21, 22, 23, -20, -21, -22, -23]);
+    const plan = solvePlan(problem, { rounds: 400 });
+    expect(plan.routes.v0).toHaveLength(4);
+    expect(plan.routes.v1).toHaveLength(4);
+  });
+
+  it('never overloads a van, and says what is left', () => {
+    const problem = day([1, 2, 3], [{ load: { count: 2 } }, { load: { count: 2 } }, { load: { count: 2 }, priority: 5 }], 1);
+    problem.vans[0].capacity = { count: 4 };
+    const plan = solvePlan(problem, { rounds: 200 });
+    expect(plan.left).toHaveLength(1);
+    expect(plan.routes.v0).toContain('j2');
+  });
+
+  it('respects needs and pins', () => {
+    const problem = day([1, 2, 3, 4], [{ needs: ['fridge'] }, { pinnedTo: 'v0' }]);
+    problem.vans[1].has = ['fridge'];
+    const plan = solvePlan(problem, { rounds: 200 });
+    expect(plan.routes.v1).toContain('j0');
+    expect(plan.routes.v0).toContain('j1');
+  });
+});
+
+describe('moving a stop', () => {
+  it('quotes exactly what the move then costs', () => {
+    const problem = day([10, 12, -10, -12], [{}, { window: [0, 900] }]);
+    const plan: Plan = { routes: { v0: ['j0', 'j1'], v1: ['j2', 'j3'] }, left: [] };
+    const { index, change, plan: moved } = bestMove(problem, plan, 'j3', 'v0');
+    expect(moved).toEqual(moveJob(plan, 'j3', 'v0', index));
+    expect(change).toEqual(comparePlans(problem, plan, moved));
+    const total = (p: Plan) => timePlan(problem, p).reduce((s, t) => s + t.driveSeconds, 0);
+    expect(change.driveSeconds).toBe(total(moved) - total(plan));
+  });
+
+  it('leaves the yard late enough not to wait at the first door', () => {
+    const t = timeRoute(day([10], [{ window: [3600, 7200] }]), 'v0', ['j0']);
+    expect(t.depart).toBe(3000);
+    expect(t.stops[0]).toMatchObject({ arrive: 3600, start: 3600, late: 0 });
+  });
+});
