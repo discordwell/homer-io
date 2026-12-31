@@ -24,6 +24,8 @@ vi.mock('../lib/activity.js', () => ({
   logActivity: vi.fn(async () => {}),
 }));
 
+vi.mock('../modules/orders/places.js', () => ({ lookUpPlaces: () => {}, ordersChanged: () => {} }));
+
 vi.mock('../lib/webhooks.js', () => ({
   enqueueWebhook: vi.fn(async () => {}),
   enqueueWebhookDelivery: vi.fn(async () => {}),
