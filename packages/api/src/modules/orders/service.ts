@@ -83,6 +83,7 @@ export async function createOrder(tenantId: string, input: CreateOrderInput) {
         senderPhone: input.senderPhone,
         giftMessage: input.giftMessage,
         isGift: input.isGift || !!input.giftMessage,
+        showSender: input.showSender ?? false,
         // Pharmacy compliance
         isControlledSubstance: input.isControlledSubstance || false,
         controlledSchedule: input.controlledSchedule,

@@ -194,14 +194,14 @@ function buildEtaResult(
     }
 
     const travelMinutes = leg.durationSeconds / 60;
-    const stopDwell = stop.serviceDurationMinutes ?? dwellMinutes;
-    cumulativeMinutes += travelMinutes + stopDwell;
-    const etaTimestamp = new Date(now.getTime() + cumulativeMinutes * 60_000);
+    const arrivalMinutes = cumulativeMinutes + travelMinutes;
+    cumulativeMinutes = arrivalMinutes + (stop.serviceDurationMinutes ?? dwellMinutes);
+    const etaTimestamp = new Date(now.getTime() + arrivalMinutes * 60_000);
 
     return {
       orderId: stop.orderId,
       sequence: stop.sequence,
-      etaMinutes: Math.round(cumulativeMinutes * 10) / 10,
+      etaMinutes: Math.round(arrivalMinutes * 10) / 10,
       etaTimestamp: etaTimestamp.toISOString(),
       distanceKm: Math.round(leg.distanceMeters / 10) / 100, // meters → km, 2 decimal
     };

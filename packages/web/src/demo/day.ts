@@ -313,7 +313,7 @@ export function playDay(data: DayData, choices: Choices = {}, story: Story = dat
     const again = bestMove(later.problem, { ...later.plan, left: [job] }, job, line.van);
     const extra = timeRoute(later.problem, line.van, again.plan.routes[line.van]).back - timeRoute(later.problem, line.van, line.queue).back;
     const home = choices.home ?? 'again';
-    events.push({ t: asked, kind: 'nobody', van: line.van, job, text: `Nobody home at ${o.name}. Text sent.` });
+    events.push({ t: asked, kind: 'nobody', van: line.van, job, text: `Nobody home at ${o.name.replace(/\.$/, '')}. Text sent.` });
     events.push({ t: asked + 1.5 * MINUTE, kind: 'reply', job, text: `${first(o.name)}: I am back at ${clockText(back)}. No. ${neighborOf(o)} can take it too.` });
     decisions.push({
       id: 'home', from: asked + 1.5 * MINUTE, until: answer, van: line.van, job,

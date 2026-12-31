@@ -40,8 +40,8 @@ describe('ETA — per-stop serviceDurationMinutes override', () => {
     expect(result.source).toBe('haversine');
     expect(result.stops).toHaveLength(2);
     // Both stops use default car dwell (3 min)
-    // Stop 1 ETA = travel1 + 3
-    // Stop 2 ETA = travel1 + 3 + travel2 + 3
+    // Stop 1 ETA = travel1
+    // Stop 2 ETA = travel1 + 3 + travel2
     const stop1 = result.stops[0];
     const stop2 = result.stops[1];
     expect(stop1.etaMinutes).toBeGreaterThan(0);
@@ -108,7 +108,7 @@ describe('ETA — per-stop serviceDurationMinutes override', () => {
 // stop N's ETA was inflated by N × dwell. These tests assert the absolute ETA,
 // which the older relative-only assertions above could not catch.
 describe('ETA — haversine fallback does not double-count dwell (regression)', () => {
-  it('getTrafficAwareETAs: each stop ETA = cumulative travel + exactly one dwell per stop', async () => {
+  it('getTrafficAwareETAs: an ETA is the arrival: cumulative travel + one dwell per EARLIER stop', async () => {
     const result = await getTrafficAwareETAs(
       'route-dwell-1',
       ORIGIN,
@@ -124,10 +124,9 @@ describe('ETA — haversine fallback does not double-count dwell (regression)', 
     const travel1 = estimateTravelMinutes(ORIGIN[0], ORIGIN[1], S1.lat, S1.lng, 'car');
     const travel2 = estimateTravelMinutes(S1.lat, S1.lng, S2.lat, S2.lng, 'car');
 
-    // Stop 1: travel(origin→s1) + ONE dwell  (old buggy code gave travel1 + 2×dwell)
-    expect(result.stops[0].etaMinutes!).toBeCloseTo(travel1 + CAR_DWELL, 1);
-    // Stop 2: cumulative travel + exactly TWO dwells (old buggy code gave +4 dwells)
-    expect(result.stops[1].etaMinutes!).toBeCloseTo(travel1 + travel2 + 2 * CAR_DWELL, 1);
+    // Nobody waits for the work at their own door before the van is there.
+    expect(result.stops[0].etaMinutes!).toBeCloseTo(travel1, 1);
+    expect(result.stops[1].etaMinutes!).toBeCloseTo(travel1 + CAR_DWELL + travel2, 1);
     expect(result.totalEtaMinutes).toBeCloseTo(travel1 + travel2 + 2 * CAR_DWELL, 1);
   });
 
@@ -147,8 +146,8 @@ describe('ETA — haversine fallback does not double-count dwell (regression)', 
     const travel1 = estimateTravelMinutes(ORIGIN[0], ORIGIN[1], S1.lat, S1.lng, 'car');
     const travel2 = estimateTravelMinutes(S1.lat, S1.lng, S2.lat, S2.lng, 'car');
 
-    expect(result.stops[0].etaMinutes!).toBeCloseTo(travel1 + CAR_DWELL, 1);
-    expect(result.stops[1].etaMinutes!).toBeCloseTo(travel1 + travel2 + 2 * CAR_DWELL, 1);
+    expect(result.stops[0].etaMinutes!).toBeCloseTo(travel1, 1);
+    expect(result.stops[1].etaMinutes!).toBeCloseTo(travel1 + CAR_DWELL + travel2, 1);
   });
 
   it('per-stop serviceDurationMinutes override is added exactly once', async () => {
@@ -161,7 +160,8 @@ describe('ETA — haversine fallback does not double-count dwell (regression)', 
     );
 
     const travel1 = estimateTravelMinutes(ORIGIN[0], ORIGIN[1], S1.lat, S1.lng, 'car');
-    // travel + the 15-min override once — not override + default, not override twice
-    expect(result.stops[0].etaMinutes!).toBeCloseTo(travel1 + override, 1);
+    // Arrival is travel alone; the route ends after the 15-min override, counted once.
+    expect(result.stops[0].etaMinutes!).toBeCloseTo(travel1, 1);
+    expect(result.totalEtaMinutes).toBeCloseTo(travel1 + override, 1);
   });
 });

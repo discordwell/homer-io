@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useSettingsStore } from '../../stores/settings.js';
 import { useOnboardingStore } from '../../stores/onboarding.js';
-import { FormField, inputStyle } from '../FormField.js';
+import { ShopCard } from './ShopCard.js';
 import { SelectField } from '../SelectField.js';
 import { LoadingSpinner } from '../LoadingSpinner.js';
 import { useToast } from '../Toast.js';
@@ -51,8 +51,6 @@ export function OrganizationTab() {
     timezone: 'America/Los_Angeles',
     units: 'imperial',
     industry: '',
-    companyName: '',
-    primaryColor: '#F59E0B',
   });
 
   useEffect(() => {
@@ -64,13 +62,10 @@ export function OrganizationTab() {
   const [seenSettings, setSeenSettings] = useState(orgSettings);
   if (seenSettings !== orgSettings && orgSettings) {
     setSeenSettings(orgSettings);
-    const branding = orgSettings.branding as Record<string, string> || {};
     setForm({
       timezone: orgSettings.timezone,
       units: orgSettings.units,
       industry: orgSettings.industry || '',
-      companyName: branding.companyName || '',
-      primaryColor: branding.primaryColor || '#F59E0B',
     });
   }
 
@@ -82,10 +77,6 @@ export function OrganizationTab() {
         timezone: form.timezone,
         units: form.units as 'imperial' | 'metric',
         ...(form.industry ? { industry: form.industry as 'courier' | 'restaurant' | 'florist' | 'pharmacy' | 'cannabis' | 'grocery' | 'furniture' | 'other' } : {}),
-        branding: {
-          companyName: form.companyName || undefined,
-          primaryColor: form.primaryColor || undefined,
-        },
       });
       toast('Settings saved', 'success');
     } catch (err) {
@@ -101,6 +92,8 @@ export function OrganizationTab() {
 
   return (
     <>
+    <ShopCard />
+
     <div style={{
       background: C.bg2, borderRadius: 12, border: `1px solid ${C.borderStrong}`,
       padding: 24, maxWidth: 560, marginBottom: 24,
@@ -177,47 +170,6 @@ export function OrganizationTab() {
             {sampleDataLoading ? 'Loading...' : industryDirty ? 'Save settings first' : 'Load Sample Data'}
           </button>
         </div>
-
-        <div style={{
-          borderTop: `1px solid ${C.border}`, paddingTop: 20, marginTop: 8, marginBottom: 16,
-        }}>
-          <span style={{ color: C.dim, fontSize: 13, display: 'block', marginBottom: 16 }}>
-            Branding
-          </span>
-        </div>
-
-        <FormField
-          label="Company Name"
-          value={form.companyName}
-          onChange={(e) => setForm({ ...form, companyName: e.target.value })}
-          placeholder="Your company name"
-        />
-
-        <label style={{ display: 'block', marginBottom: 16 }}>
-          <span style={{ color: C.dim, fontSize: 13, display: 'block', marginBottom: 6 }}>
-            Primary Color
-          </span>
-          <div style={{ display: 'flex', gap: 12, alignItems: 'center' }}>
-            <input
-              type="color"
-              value={form.primaryColor}
-              onChange={(e) => setForm({ ...form, primaryColor: e.target.value })}
-              style={{
-                width: 44, height: 44, border: `1px solid ${C.borderStrong}`,
-                borderRadius: 8, background: C.bg, cursor: 'pointer',
-                padding: 2,
-              }}
-            />
-            <input
-              type="text"
-              value={form.primaryColor}
-              onChange={(e) => setForm({ ...form, primaryColor: e.target.value })}
-              style={{ ...inputStyle, width: 140 }}
-              pattern="^#[0-9a-fA-F]{6}$"
-              placeholder="#F59E0B"
-            />
-          </div>
-        </label>
 
         <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: 24 }}>
           <button type="submit" disabled={saving} style={{

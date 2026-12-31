@@ -40,6 +40,8 @@ export const createOrderSchema = z.object({
   senderPhone: z.string().max(20).optional(),
   giftMessage: z.string().max(2000).optional(),
   isGift: z.boolean().default(false),
+  /** The recipient may read who sent it before it arrives. */
+  showSender: z.boolean().optional(),
   // Pharmacy compliance
   isControlledSubstance: z.boolean().default(false),
   controlledSchedule: z.enum(['II', 'III', 'IV', 'V']).optional(),

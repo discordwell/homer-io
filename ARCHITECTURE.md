@@ -251,7 +251,8 @@ RESTful API at `/api/*` with Swagger docs at `/api/docs`:
 - `GET /api/reports/route-efficiency` — Download route efficiency PDF
 
 ### Public (No Auth)
-- `GET /api/public/track/:orderId` — Public shipment tracking
+- `GET /api/public/track/:orderId` — What a customer sees of one delivery (`TrackingData` in shared). No sign-in, so first names only, no card or sender of a gift before delivery, and the van only while its route runs
+- `POST /api/public/track/:orderId/wish`, `/thanks` — The customer's note, place and thanks. The note also lands in the order's notes for the driver
 - `POST /api/ai/chat` — AI chat with fleet context
 - `GET /health` — Health check
 
@@ -353,7 +354,7 @@ Nested under `DashboardLayout` with sidebar navigation:
 ```
 /login                    → LoginPage
 /register                 → RegisterPage
-/track/:orderId           → PublicTrackingPage (standalone, no auth)
+/track/:orderId           → TrackingPage, from its own small entry track.html (no auth, no app around it)
 /dashboard                → DashboardPage (KPIs + recent orders)
 /dashboard/live           → LiveMapPage (real-time fleet tracking)
 /dashboard/fleet/vehicles → VehiclesPage (CRUD table)
@@ -382,7 +383,7 @@ One page with a tab bar at the bottom:
 **Maps:** RouteMap, AddressSearch, LiveFleetMap, DriverMarker, DeliveryEventFeed
 **Analytics:** TrendChart, DriverLeaderboard, RouteEfficiencyCard, CarbonDashboard, ReportDownload
 **Settings:** OrganizationTab, TeamTab, BillingTab, PlanSelector, IntegrationsTab, IntegrationConnectForm, IntegrationDetailPanel, ApiKeysTab, NotificationsTab, NotificationTemplateEditor, CustomerNotificationLog, WebhooksTab, WebhookEndpointForm, WebhookDeliveryLog
-**Public Tracking:** StatusTimeline, TrackingMap
+**Public Tracking:** TrackingView (the whole page, all data by props), Street (the picture), TrackingMap
 **Import:** CsvImportWizard
 **Driver PWA:** DriverLayout, BottomTabBar, StopCard, NavigateButton, SignaturePad, PhotoCapture, PODFlow, DeliveryFailureFlow, PODViewer
 **Dispatch:** AutoDispatchPanel, DispatchPreview

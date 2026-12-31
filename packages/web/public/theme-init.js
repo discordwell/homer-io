@@ -25,6 +25,8 @@
     mode = null;
   }
   if (mode !== 'light' && mode !== 'dark' && mode !== 'system') mode = DEFAULT_MODE;
+  // A customer on the tracking page never chose a theme: that page follows the phone.
+  if (window.location && window.location.pathname.indexOf('/track/') === 0) mode = 'system';
 
   var resolved = mode;
   if (mode === 'system') {

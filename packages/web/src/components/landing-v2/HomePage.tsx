@@ -1,8 +1,10 @@
-import { useState, useEffect, type ReactNode } from 'react';
+import { lazy, Suspense, useState, useEffect, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { LiveHero } from './LiveHero.js';
 import './home.css';
 import { ThemeToggle } from '../ThemeToggle.js';
+
+const ThreeScreens = lazy(() => import('../../demo/ThreeScreens.js'));
 
 /* ---- Scroll reveal ---- */
 
@@ -175,19 +177,6 @@ function LearningSection() {
 /* ---- Feature icons (inline SVG) ---- */
 
 const icons = {
-  route: (
-    <svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round">
-      <circle cx="4" cy="4" r="2" /><circle cx="16" cy="16" r="2" />
-      <path d="M6 4h4a4 4 0 0 1 4 4v2a4 4 0 0 1-4 4H6" />
-    </svg>
-  ),
-  tracking: (
-    <svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round">
-      <circle cx="10" cy="10" r="3" /><circle cx="10" cy="10" r="7" opacity="0.4" />
-      <line x1="10" y1="1" x2="10" y2="4" /><line x1="10" y1="16" x2="10" y2="19" />
-      <line x1="1" y1="10" x2="4" y2="10" /><line x1="16" y1="10" x2="19" y2="10" />
-    </svg>
-  ),
   pod: (
     <svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
       <rect x="3" y="3" width="14" height="14" rx="2" />
@@ -218,20 +207,17 @@ const icons = {
 
 function FeaturesSection() {
   const features = [
-    { icon: icons.route,    title: 'Route Optimization',  desc: 'Real road-network routing with OSRM + VRP solver. Not crow-flies estimates.' },
-    { icon: icons.tracking, title: 'Live Tracking',       desc: 'Every driver, every second. Geofencing, auto-arrival detection, live ETAs.' },
-    { icon: icons.pod,      title: 'Proof of Delivery',   desc: 'Photos, signatures, GPS stamps. Complete chain of custody for every package.' },
-    { icon: icons.notify,   title: 'Customer Updates',    desc: 'Automated SMS and email at every stage. Customizable templates.' },
-    { icon: icons.chart,    title: 'Analytics',           desc: 'Driver leaderboards, route efficiency, carbon tracking, PDF reports.' },
-    { icon: icons.plug,     title: 'Integrations',        desc: 'Shopify, WooCommerce, webhooks. Migrate from Tookan, Onfleet, and more.' },
+    { icon: icons.pod,    title: 'Proof',        desc: 'Photo, signature, or the neighbor who has it. With time and place.' },
+    { icon: icons.notify, title: 'Messages',     desc: 'Text and email to customers when the van leaves, comes close and has been there.' },
+    { icon: icons.chart,  title: 'Numbers',      desc: 'On time, per driver, per route, per week. As a file, too.' },
+    { icon: icons.plug,   title: 'Your shop',    desc: 'Orders from Shopify, WooCommerce, Square, Toast and others. Or a spreadsheet.' },
   ];
 
   return (
-    <div className="hp-section" id="features">
+    <div className="hp-section">
       <Reveal>
         <div className="features-heading">
-          <span className="hp-eyebrow">Capabilities</span>
-          <h2 className="hp-h2">Everything to run your fleet</h2>
+          <h2 className="hp-h2">And the rest of the work</h2>
         </div>
       </Reveal>
       <Reveal>
@@ -352,6 +338,10 @@ export function HomePage() {
       <Nav />
       <LiveHero shop="flowers" start="/register" startLabel="Start free" title={<>Plan the day.<br />Watch it <em>arrive</em>.</>}
         text="Orders, vans and customers of a small delivery fleet on one screen." />
+      <div className="hp-section" id="features">
+        <h2 className="hp-h2 three-title">One morning, three screens</h2>
+        <Suspense fallback={<div style={{ minHeight: 560 }} />}><ThreeScreens /></Suspense>
+      </div>
       <NLOpsSection />
       <LearningSection />
       <FeaturesSection />

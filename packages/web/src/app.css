@@ -1189,11 +1189,3 @@ h1, h2, h3, h4, h5, h6 {
     font-size: 12px !important;
   }
 }
-
-/* ---- Mobile Responsive: Public tracking ---- */
-
-@media (max-width: 480px) {
-  .tracking-main {
-    padding: 16px 12px !important;
-  }
-}

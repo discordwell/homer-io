@@ -46,7 +46,7 @@ const emptyForm = {
   recipientName: '', recipientPhone: '', recipientEmail: '',
   street: '', city: '', state: '', zip: '',
   packageCount: 1, priority: 'normal' as const, notes: '',
-  isGift: false, senderName: '', senderEmail: '', senderPhone: '', giftMessage: '',
+  isGift: false, showSender: false, senderName: '', senderEmail: '', senderPhone: '', giftMessage: '',
   // Pharmacy fields
   isControlledSubstance: false, controlledSchedule: '' as string,
   isColdChain: false, patientDob: '', prescriberName: '', prescriberNpi: '',
@@ -204,10 +204,14 @@ export function OrdersPage() {
       render: (o) => new Date(o.createdAt).toLocaleDateString(),
     },
     {
-      key: 'actions', header: '', width: 50,
+      key: 'actions', header: '', width: 120,
       render: (o) => (
-        <button onClick={(e) => { e.stopPropagation(); setDeleteId(o.id); }}
-          style={{ background: 'none', border: 'none', color: C.red, cursor: 'pointer', fontSize: 13, fontFamily: F.body }}>Del</button>
+        <>
+          <a href={`/track/${o.id}`} target="_blank" rel="noreferrer" onClick={(e) => e.stopPropagation()}
+            style={{ color: C.accentText, fontSize: 13, marginRight: 12 }}>Customer page</a>
+          <button onClick={(e) => { e.stopPropagation(); setDeleteId(o.id); }}
+            style={{ background: 'none', border: 'none', color: C.red, cursor: 'pointer', fontSize: 13, fontFamily: F.body }}>Del</button>
+        </>
       ),
     },
   ];
@@ -268,6 +272,7 @@ export function OrdersPage() {
       priority: form.priority,
       notes: form.notes || undefined,
       isGift: form.isGift,
+      showSender: form.isGift && form.showSender,
     };
     if (form.isGift) {
       input.senderName = form.senderName || undefined;
@@ -478,6 +483,15 @@ export function OrdersPage() {
                 <FormField label="Sender Phone" value={form.senderPhone} onChange={(e) => setForm({ ...form, senderPhone: e.target.value })} />
               </div>
               <FormField label="Sender Email" type="email" value={form.senderEmail} onChange={(e) => setForm({ ...form, senderEmail: e.target.value })} />
+              <label style={{ display: 'flex', gap: 10, alignItems: 'center', cursor: 'pointer', marginBottom: 16 }}>
+                <input
+                  type="checkbox"
+                  checked={form.showSender}
+                  onChange={(e) => setForm({ ...form, showSender: e.target.checked })}
+                  style={{ width: 18, height: 18, accentColor: C.accent }}
+                />
+                <span style={{ fontSize: 14, color: C.text }}>Say who sent it before it arrives</span>
+              </label>
               <label style={{ display: 'block', marginBottom: 0 }}>
                 <span style={{ color: C.dim, fontSize: 13, display: 'block', marginBottom: 6 }}>Gift Message</span>
                 <textarea

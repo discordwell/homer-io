@@ -10,6 +10,8 @@ import { usePlayback } from './usePlayback.js';
 import { AskHomer } from './AskHomer.js';
 import { DayEnd } from './DayEnd.js';
 import { DecisionCard, EventList, ShopTabs, Timeline, VanList } from './parts.js';
+import { DayPhone } from './DayPhone.js';
+import { phoneOwner, type PhoneSide } from './phones.js';
 import { SandboxDialog } from './SandboxForm.js';
 import './demo.css';
 
@@ -46,6 +48,9 @@ function Stage({ data }: { data: DayData }) {
   const [choices, setChoices] = useState<Choices>({});
   const [yours, setYours] = useState<Decision['id'][]>([]);
   const [picked, setPicked] = useState<string | null>(null);
+  /** On a small screen one of the three is seen at a time; on a large one the office always is. */
+  const [seen, setSeen] = useState<'office' | PhoneSide>('office');
+  const side: PhoneSide = seen === 'office' ? 'customer' : seen;
   const day = useMemo(() => playDay(data, choices), [data, choices]);
   const map = useRef<HomerMapHandle>(null);
 
@@ -76,7 +81,7 @@ function Stage({ data }: { data: DayData }) {
   }
 
   return (
-    <div className="demo-stage" data-clock={clockText(t)} data-delivered={now.delivered}>
+    <div className="demo-stage" data-seen={seen} data-clock={clockText(t)} data-delivered={now.delivered}>
       <div className="demo-map">
         <MapView ref={map} routes={routes} stops={stops} places={places}
           center={data.at} zoom={11.8} fitKey={data.kind} fitTo={data.orders.map((o) => o.at)} controls={false} padding={44}
@@ -89,6 +94,19 @@ function Stage({ data }: { data: DayData }) {
           onDecide={(o) => decide(now.decision!, o)} />}
         {t >= day.ends && <DayEnd day={day} now={now} yours={yours.length} onAgain={again} />}
       </div>
+      <nav className="demo-sides" aria-label="Whose screen">
+        {(['office', 'customer', 'driver'] as const).map((x) => (
+          <button key={x} type="button" className={x} aria-pressed={x === 'office' ? seen === 'office' : side === x} data-now={seen === x || undefined} onClick={() => setSeen(x)}>
+            {{ office: 'Office', customer: 'Customer', driver: 'Driver' }[x]}
+          </button>
+        ))}
+      </nav>
+      <section className="demo-phone" aria-label={`${phoneOwner(day, now, side, picked)}, phone`}>
+        <h2>{phoneOwner(day, now, side, picked)}</h2>
+        <div className="demo-phone-frame"><div className="demo-phone-screen">
+          <DayPhone day={day} now={now} side={side} picked={picked} onHome={(o) => now.decision && decide(now.decision, o)} />
+        </div></div>
+      </section>
       <aside className="demo-side">
         <VanList now={now} planned={t >= day.planned} picked={picked} onPick={(id) => setPicked((p) => (p === id ? null : id))} />
         <EventList now={now} orders={data.orders} />

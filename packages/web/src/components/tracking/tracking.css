@@ -1,0 +1,90 @@
+@font-face { font-family: 'Gabarito'; src: url('./fonts/gabarito.woff2') format('woff2'); font-weight: 400 700; font-display: swap; unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02C6, U+02DA, U+02DC, U+2000-206F, U+20AC, U+2122, U+2212; }
+@font-face { font-family: 'Gabarito'; src: url('./fonts/gabarito-ext.woff2') format('woff2'); font-weight: 400 700; font-display: swap; unicode-range: U+0100-0130, U+0132-0151, U+0154-02BA, U+1E00-1E9F, U+1EF2-1EFF, U+20A0-20AB, U+20AD-20C4; }
+@font-face { font-family: 'Tracking Hand'; src: url('./fonts/caveat.woff2') format('woff2'); font-weight: 500; font-display: swap; }
+
+/* The page brings the few names the map asks for, because it stands without app.css. Sizes follow the box the page stands in, not the window: the demo shows it in a phone frame. */
+.tk { container-type: inline-size; position: relative; display: flex; flex-direction: column; min-height: 100%; background: var(--tk-panel); color: var(--tk-ink); font: 400 1.0625rem/1.45 'Gabarito', system-ui, sans-serif; --tk-lit: #FFD98A; --tk-dim: #C9CDD6; --tk-glass: #DCEEF5; --tk-number: var(--tk-ink2); --tk-pad: 1.25rem; --bg2: var(--tk-soft); --t2: var(--tk-ink2); --border: var(--tk-line); --bg-rgb: 255, 255, 255; --fb: 'Gabarito', system-ui, sans-serif; }
+[data-theme='dark'] .tk { --tk-lit: #FFCB66; --tk-dim: #1A2230; --tk-glass: #8FB4C4; --tk-number: #1A2230; --bg-rgb: 16, 14, 18; }
+.tk :is(h1, h2, h3, p, ul) { margin: 0; padding: 0; font-family: inherit; }
+.tk button, .tk textarea { font: inherit; color: inherit; }
+.tk button { cursor: pointer; }
+.tk :is(button, a, textarea):focus-visible { outline: 3px solid var(--tk-link); outline-offset: 2px; }
+.tk-icon { flex: none; width: 1.4em; height: 1.4em; }
+
+.tk-sky { background: var(--tk-sky); transition: background .4s; }
+.tk-shop { display: flex; flex-wrap: wrap; align-items: center; gap: .625rem; padding: 1rem var(--tk-pad) 0; font-size: 1.1875rem; line-height: 1.2; min-height: 3rem; }
+.tk-shop b { flex: 1; font-weight: 600; overflow-wrap: break-word; }
+.tk-shop img { width: 2.5rem; height: 2.5rem; border-radius: .625rem; object-fit: contain; background: #fff; }
+.tk-call { display: inline-flex; align-items: center; gap: .375rem; min-height: 3rem; padding: 0 1.125rem 0 .875rem; border-radius: 1.5rem; background: var(--tk-panel); color: var(--tk-link); font-size: 1.0625rem; font-weight: 600; text-decoration: none; }
+.tk-when { padding: 1.5rem var(--tk-pad) .25rem; min-height: 8.5rem; box-sizing: border-box; }
+.tk-when h1 { font-size: clamp(2.5rem, 15cqi, 3.75rem); font-weight: 700; line-height: 1; letter-spacing: -.025em; text-wrap: balance; white-space: pre-line; font-variant-numeric: tabular-nums; }
+.tk-when p { margin-top: .625rem; font-size: 1.25rem; line-height: 1.3; color: var(--tk-ink2); text-wrap: balance; white-space: pre-line; max-width: 34ch; }
+
+.tk-street { display: block; width: 100%; overflow: hidden; font-family: 'Gabarito', system-ui, sans-serif; }
+.tk-eye { transition: transform 1.8s cubic-bezier(.45, 0, .2, 1); }
+.tk-van { transition: transform 2.6s cubic-bezier(.45, 0, .2, 1); }
+.tk-beam { display: none; }
+[data-theme='dark'] .tk-van[data-driving] .tk-beam { display: block; }
+.tk-van[data-driving] .tk-van-body { animation: tk-bob 1.1s ease-in-out infinite; }
+.tk-van[data-driving] .tk-wheel { animation: tk-roll 1.6s linear infinite; }
+@keyframes tk-bob { 50% { transform: translateY(-1px); } }
+@keyframes tk-roll { to { transform: rotate(360deg); } }
+
+.tk-rest { flex: 1; display: grid; grid-template-columns: minmax(0, 1fr); gap: 1.25rem; align-content: start; padding: 1.25rem var(--tk-pad) 1.5rem; }
+.tk-facts { display: grid; gap: 1.125rem; align-content: start; justify-items: start; }
+.tk-facts > * { max-width: 100%; box-sizing: border-box; }
+.tk-who h2 { font-size: 1.375rem; font-weight: 600; line-height: 1.25; }
+.tk-who p { display: flex; align-items: center; gap: .375rem; margin-top: .25rem; color: var(--tk-ink2); }
+.tk-todo { list-style: none; display: grid; gap: .625rem; }
+.tk-todo li { display: flex; gap: .625rem; }
+.tk-todo .tk-icon { color: var(--tk-link); }
+.tk-map { height: 260px; border-radius: 18px; overflow: hidden; background: var(--tk-soft); }
+/* What everybody wants to see first once it is there: the card, then the photo. */
+.tk-arrived { order: -1; display: grid; gap: 1.25rem; }
+.tk-photo { display: block; width: 100%; max-width: 27rem; height: auto; border-radius: 18px; background: var(--tk-soft); }
+
+.tk-open { display: inline-flex; align-items: center; gap: .625rem; min-height: 3.25rem; padding: .5rem 1.25rem .5rem 1rem; border: 0; border-radius: 1.625rem; background: var(--tk-soft); color: var(--tk-link); font-weight: 600; text-align: left; }
+.tk .tk-go { display: inline-flex; align-items: center; justify-content: center; text-decoration: none; min-height: 3.25rem; padding: .5rem 1.75rem; border: 0; border-radius: 1.625rem; background: var(--tk-shop); color: var(--tk-on-shop); font-weight: 600; }
+.tk .tk-go:disabled { opacity: .6; }
+.tk-link { min-height: 3rem; padding: 0; border: 0; background: none; font-weight: 600; text-decoration: underline; text-underline-offset: .2em; }
+.tk .tk-link { color: var(--tk-link); }
+.tk-form { width: 100%; display: grid; gap: .875rem; }
+.tk h3 { font-size: 1.1875rem; font-weight: 600; line-height: 1.3; }
+.tk-form label { display: grid; gap: .375rem; color: var(--tk-ink2); }
+.tk-form label h3 { color: var(--tk-ink); }
+.tk .tk-form textarea { width: 100%; box-sizing: border-box; padding: .75rem .875rem; border: 1.5px solid var(--tk-line); border-radius: 14px; background: var(--tk-panel); color: var(--tk-ink); font-size: max(1rem, 16px); line-height: 1.4; resize: vertical; }
+.tk-places { display: grid; gap: .5rem; }
+.tk-places button { display: flex; align-items: center; justify-content: space-between; gap: .75rem; min-height: 3.25rem; padding: .5rem 1rem; border: 1.5px solid var(--tk-line); border-radius: 14px; background: none; text-align: left; font-weight: 500; }
+.tk .tk-places button[aria-pressed='true'] { border-color: var(--tk-link); background: var(--tk-soft); color: var(--tk-link); }
+.tk-buttons { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem 1.25rem; }
+.tk-failed { font-weight: 500; }
+.tk-said { width: 100%; }
+.tk-said p { margin-top: .25rem; overflow-wrap: anywhere; }
+
+/* The card rises out of its envelope, once, when the gift has arrived. */
+.tk-gift { position: relative; width: 100%; max-width: 27rem; margin: .5rem 0 0; clip-path: inset(-2rem -2rem 0 -2rem); }
+.tk-card { margin: 0 .875rem; padding: 1.5rem min(1.375rem, 5.5cqi) 5rem; background: #FFFDF8; color: #2B2430; border-radius: 4px 4px 0 0; box-shadow: 0 1px 14px rgb(30 10 20 / .16); white-space: pre-wrap; overflow-wrap: break-word; transform-origin: 50% 100%; rotate: -1.2deg; animation: tk-rise 1.5s cubic-bezier(.2, .8, .2, 1) .35s backwards; }
+.tk .tk-card p { font: 500 min(1.875rem, 9.5cqi)/1.15 'Tracking Hand', 'Segoe Print', cursive; }
+.tk .tk-card[data-long] p { font-size: min(1.5rem, 8cqi); }
+.tk-from { padding-top: .75rem !important; text-align: right; }
+.tk-envelope { position: absolute; left: 0; right: 0; bottom: 0; width: 100%; height: 4.5rem; }
+@keyframes tk-rise { from { transform: translateY(calc(100% - 2.5rem)); } }
+
+.tk-foot { padding: 0 var(--tk-pad) calc(1.25rem + env(safe-area-inset-bottom)); font-size: .9375rem; color: var(--tk-ink2); }
+.tk-lost { position: sticky; bottom: 0; z-index: 5; padding: .75rem max(var(--tk-pad), 50% - 35rem) !important; background: var(--tk-ink); color: var(--tk-panel); }
+
+@container (min-width: 820px) {
+  .tk-shop, .tk-when, .tk-rest, .tk-foot { width: min(100% - 5rem, 70rem); box-sizing: border-box; margin-inline: auto; padding-inline: 0; }
+  .tk-shop { padding-top: 1.5rem; }
+  .tk-when { min-height: 0; padding-block: 2.25rem .5rem; }
+  .tk-when h1 { font-size: 5rem; }
+  .tk-when p { font-size: 1.5rem; max-width: none; }
+  .tk-rest { grid-template-columns: minmax(0, 24rem) minmax(0, 1fr); gap: 3.5rem; padding-block: 2rem; }
+  .tk-map { height: 100%; min-height: 360px; }
+  .tk-arrived { order: 0; align-items: start; align-content: start; grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr)); gap: 2rem; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .tk-eye, .tk-van, .tk-sky { transition: none; }
+  .tk-van[data-driving] :is(.tk-van-body, .tk-wheel), .tk-card { animation: none; }
+}
+.tk-page { display: grid; min-height: 100vh; min-height: 100dvh; }

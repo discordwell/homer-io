@@ -511,6 +511,23 @@ html { scroll-behavior: smooth; }
 
 /* ---- Features grid ---- */
 
+.three-title { margin-bottom: clamp(32px, 5vw, 56px); }
+.three { display: grid; grid-template-columns: 1.25fr 1fr 1fr; gap: clamp(20px, 3vw, 44px); align-items: end; }
+.three figure { margin: 0; min-width: 0; }
+.three figcaption { margin-top: 20px; color: var(--t2); font-size: 16px; line-height: 1.5; }
+.three figcaption b { display: block; color: var(--t1); font-size: 19px; }
+.three-phone { height: 560px; max-width: 322px; margin: 0 auto; padding: 9px; overflow: hidden; border-radius: 42px; background: #05070B; box-shadow: 0 0 0 1px var(--border-strong), var(--shadow-lg); }
+.three-phone > div { height: 100%; overflow: hidden; border-radius: 34px; }
+.three-phone > div > * { zoom: .78; height: 100%; }
+.three-office { position: relative; height: 560px; border: 1px solid var(--border-strong); border-radius: 22px; background: var(--bg2); overflow: hidden; }
+.hp .three-office .demo-vans { padding: 8px 10px; gap: 0; border: 0; }
+.hp .three-office .demo-vans button { padding: 7px 10px 8px 14px; color: var(--t1); font-family: inherit; }
+.three-office .demo-decide { width: calc(100% - 28px); bottom: 14px; animation: none; }
+.three-office .demo-decide > div { flex-direction: column; }
+.hp .three-office .demo-decide { padding: 14px; }
+.hp .three-office .demo-decide p { margin: 4px 0 12px; }
+.hp .three-office .demo-decide button { flex-direction: row; justify-content: space-between; gap: 12px; align-items: center; min-height: 46px; padding: 8px 12px; color: var(--t1); font-family: inherit; }
+
 .features-heading {
   text-align: center;
   margin-bottom: 64px;
@@ -832,6 +849,7 @@ html { scroll-behavior: smooth; }
   .nlops { flex-direction: column; gap: 48px; }
   .learning { flex-direction: column; gap: 48px; }
   .feature-grid { grid-template-columns: repeat(2, 1fr); }
+  .three { grid-template-columns: repeat(2, 1fr); }
   .pricing-grid { grid-template-columns: repeat(2, 1fr); }
 }
 
@@ -904,6 +922,8 @@ html { scroll-behavior: smooth; }
   .hp-section-full { padding: 60px 16px; }
 
   .feature-grid { grid-template-columns: 1fr; gap: 12px; }
+  .three { display: flex; gap: 16px; margin: 0 -16px; padding: 0 16px 8px; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; }
+  .three figure { flex: 0 0 86%; scroll-snap-align: center; }
   .feature-card { padding: 24px 20px; }
 
   .pricing-grid {
