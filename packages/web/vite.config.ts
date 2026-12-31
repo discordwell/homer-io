@@ -10,11 +10,10 @@ export default defineConfig({
     react(),
     VitePWA({
       registerType: 'autoUpdate',
-      includeAssets: ['favicon.ico'],
       manifest: {
-        name: 'HOMER.io — AI-Powered Logistics',
-        short_name: 'HOMER.io',
-        description: 'AI-powered logistics platform for route optimization, fleet management, and delivery tracking',
+        name: 'Homer',
+        short_name: 'Homer',
+        description: 'Deliveries for small fleets',
         // Matches --bg / the meta theme-color that theme-init.js stamps for the
         // dark default. Installed PWAs get one static value, so it tracks the
         // product default rather than the user's chosen theme.
@@ -22,52 +21,19 @@ export default defineConfig({
         background_color: '#06090F',
         display: 'standalone',
         orientation: 'portrait',
+        // Sends a driver on to /driver.
         start_url: '/dashboard',
         scope: '/',
         icons: [
-          {
-            src: '/pwa-192x192.png',
-            sizes: '192x192',
-            type: 'image/png',
-          },
-          {
-            src: '/pwa-512x512.png',
-            sizes: '512x512',
-            type: 'image/png',
-            purpose: 'any maskable',
-          },
+          { src: '/pwa-192x192.png', sizes: '192x192', type: 'image/png' },
+          { src: '/pwa-512x512.png', sizes: '512x512', type: 'image/png', purpose: 'any maskable' },
         ],
       },
       workbox: {
+        // The whole app is kept on the phone. Answers of the API never are: the
+        // driver's day has its own store, which knows how old it is.
         globPatterns: ['**/*.{js,css,html,ico,png,svg,woff2}'],
         navigateFallbackDenylist: [/^\/demo/, /^\/api/, /^\/stripe/, /^\/health/],
-        runtimeCaching: [
-          {
-            urlPattern: /^\/api\//,
-            handler: 'NetworkFirst',
-            options: {
-              cacheName: 'homer-api-cache',
-              expiration: { maxEntries: 100, maxAgeSeconds: 300 },
-              networkTimeoutSeconds: 10,
-            },
-          },
-          {
-            urlPattern: /\.(js|css|woff2?|png|svg|ico)$/,
-            handler: 'CacheFirst',
-            options: {
-              cacheName: 'homer-static-cache',
-              expiration: { maxEntries: 200, maxAgeSeconds: 86400 * 30 },
-            },
-          },
-          {
-            urlPattern: /^https:\/\/fonts\.(googleapis|gstatic)\.com/,
-            handler: 'CacheFirst',
-            options: {
-              cacheName: 'homer-fonts-cache',
-              expiration: { maxEntries: 30, maxAgeSeconds: 86400 * 365 },
-            },
-          },
-        ],
       },
     }),
   ],

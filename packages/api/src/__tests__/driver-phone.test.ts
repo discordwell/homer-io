@@ -55,14 +55,13 @@ describe('ending a stop twice', () => {
 });
 
 describe('the time a phone tells', () => {
-  const began = new Date(Date.now() - 3_600_000);
   it('is kept when it can be true', () => {
-    const tapped = new Date(Date.now() - 60_000).toISOString();
-    expect(tapTime(tapped, began).toISOString()).toBe(tapped);
+    const tapped = new Date(Date.now() - 5 * 3_600_000).toISOString();
+    expect(tapTime(tapped).toISOString()).toBe(tapped);
   });
-  it('is held between the start of the route and now when the clock is wrong', () => {
-    expect(tapTime('2020-01-01T00:00:00.000Z', began)).toEqual(began);
-    expect(tapTime('2099-01-01T00:00:00.000Z', began).getTime()).toBeLessThanOrEqual(Date.now());
+  it('is held between yesterday and now when the clock is wrong', () => {
+    expect(tapTime('2020-01-01T00:00:00.000Z').getTime()).toBeGreaterThan(Date.now() - 25 * 3_600_000);
+    expect(tapTime('2099-01-01T00:00:00.000Z').getTime()).toBeLessThanOrEqual(Date.now());
   });
 });
 

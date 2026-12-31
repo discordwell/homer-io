@@ -9,7 +9,6 @@
 
       Origins allowed and why:
       - Google OAuth (accounts.google.com / apis.google.com / gstatic): sign-in button
-      - Google Fonts + Fontshare: typography (preconnected above)
       - OpenFreeMap (tiles.openfreemap.org): map tiles and fonts, no key (covered by connect-src https:)
       - Photos and logos on any https host
       - https: broadly on img-src: allows MinIO presigned URLs for POD photos
@@ -27,7 +26,6 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="description" content="HOMER.io is an AI-powered logistics platform for route optimization, fleet management, and real-time delivery tracking." />
     <meta name="theme-color" content="#06090F" />
-    <link rel="manifest" href="/manifest.webmanifest" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <meta name="apple-mobile-web-app-title" content="HOMER.io" />
@@ -50,15 +48,8 @@
       <html> before first paint, so light-mode users never see a dark flash.
       Must stay an external same-origin file: the CSP above is `script-src
       'self'` with no 'unsafe-inline', which would block an inline block.
-
-      Placed above the font <link> deliberately: a classic script blocks on any
-      stylesheet declared before it, which would serialize theme resolution
-      behind a third-party CSS fetch.
     -->
     <script src="/theme-init.js"></script>
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600&family=JetBrains+Mono:wght@400;500&family=Space+Grotesk:wght@500;700&family=Syne:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
     <style>
       /* Minimal pre-app styles — full tokens in app.css.
          Both palettes live here so the first paint (before app.css arrives)
