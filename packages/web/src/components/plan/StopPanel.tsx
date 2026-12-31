@@ -1,13 +1,13 @@
 import { useEffect, useMemo, useRef } from 'react';
-import { weigh, type DayBoard, type VanTiming } from '@homer-io/shared/planning';
+import { weigh, type VanTiming } from '@homer-io/shared/planning';
 import { vanColor } from '../map/van-colors.js';
-import type { Quote } from './board.js';
+import type { FullDay, Quote } from './board.js';
 import { CloseIcon, EarlierIcon, LaterIcon, PhoneIcon } from './icons.js';
 import { StopList } from './VanList.js';
 import { clock, costInWords, count, far, span } from './words.js';
 
 interface StopPanelProps {
-  day: DayBoard;
+  day: FullDay;
   times: VanTiming[];
   jobId: string;
   ownVan: string | null;
@@ -28,7 +28,7 @@ export function StopPanel({ day, times, jobId, ownVan, quotes, onMove, onShift, 
   const stop = own?.stops[place];
   const index = (v: string) => day.problem.vans.findIndex((x) => x.id === v);
   const sorted = useMemo(() => [...quotes].sort(([, a], [, b]) =>
-    a.change.over.length - b.change.over.length || weigh(a.change) - weigh(b.change)), [quotes]);
+    a.lacks.length - b.lacks.length || a.change.over.length - b.change.over.length || weigh(a.change) - weigh(b.change)), [quotes]);
 
   return (
     <Panel title={card.name} onClose={onClose}>
@@ -52,10 +52,10 @@ export function StopPanel({ day, times, jobId, ownVan, quotes, onMove, onShift, 
       <h4>{ownVan ? 'Move to' : 'Give to'}</h4>
       <ul className="pb-moves" onPointerLeave={() => onPreview(null)}>
         {sorted.map(([v, q]) => {
-          const cost = costInWords(q.change, day.units);
+          const cost = costInWords(q, day.units);
           return (
             <li key={v}>
-              <button type="button" onClick={() => onMove(v)} onPointerEnter={(e) => { if (e.pointerType === 'mouse') onPreview(v); }} onFocus={() => onPreview(v)}>
+              <button type="button" disabled={q.lacks.length > 0} onClick={() => onMove(v)} onPointerEnter={(e) => { if (e.pointerType === 'mouse') onPreview(v); }} onFocus={() => onPreview(v)}>
                 <span className="pb-dot" style={{ background: vanColor(index(v)).line }} />
                 <b>{day.vans[v].name}</b>
                 <span className="pb-cost">{cost.bad ? <em>{cost.bad}</em> : cost.drive}</span>
@@ -71,7 +71,7 @@ export function StopPanel({ day, times, jobId, ownVan, quotes, onMove, onShift, 
 }
 
 interface VanPanelProps {
-  day: DayBoard;
+  day: FullDay;
   time: VanTiming;
   onStop: (jobId: string) => void;
   onOff?: () => void;

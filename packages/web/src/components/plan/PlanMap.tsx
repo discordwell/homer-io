@@ -1,11 +1,11 @@
 import { useEffect, useMemo, useRef } from 'react';
-import { decodePolyline, type DayBoard, type Plan, type VanTiming } from '@homer-io/shared/planning';
+import { decodePolyline, type Plan, type VanTiming } from '@homer-io/shared/planning';
 import { MapView, type HomerMapHandle, type LngLat, type MapPlace, type MapRoute, type MapStop } from '../map/index.js';
 import { vanColor } from '../map/van-colors.js';
-import { timesOf } from './board.js';
+import { timesOf, type FullDay } from './board.js';
 
 interface PlanMapProps {
-  day: DayBoard;
+  day: FullDay;
   /** The plan to draw, with the held stop where it would go. */
   shown: Plan;
   times: VanTiming[];
@@ -19,7 +19,7 @@ interface PlanMapProps {
 
 /** The plan on the map. Routes that a move would change are drawn as straight dashes, the others step back. */
 export function PlanMap({ day, shown, times, active, focusVan, zoomVan, onStop }: PlanMapProps) {
-  const streets = useMemo(() => Object.fromEntries(Object.entries(day.geometry).map(([v, line]) => [v, decodePolyline(line)])), [day.geometry]);
+  const streets = useMemo(() => Object.fromEntries(Object.entries(day.geometry).map(([v, line]): [string, LngLat[]] => [v, typeof line === 'string' ? decodePolyline(line) : line])), [day.geometry]);
   const changes = shown !== day.plan;
   const activeVan = active ? Object.keys(day.plan.routes).find((v) => day.plan.routes[v].includes(active)) : undefined;
   const strong = changes ? null : focusVan ?? activeVan;
@@ -62,7 +62,7 @@ export function PlanMap({ day, shown, times, active, focusVan, zoomVan, onStop }
   return <MapView ref={map} routes={routes} stops={stops} preview={preview} places={places} fitKey={`${day.date} ${Object.values(day.plan.routes).some((r) => r.length)}`} padding={30} onStopClick={onStop} />;
 }
 
-function stopsOf(day: DayBoard, time: VanTiming, van: number, active: string | null, dim: boolean): MapStop[] {
+function stopsOf(day: FullDay, time: VanTiming, van: number, active: string | null, dim: boolean): MapStop[] {
   const color = vanColor(van);
   return time.stops.map((s, n) => ({
     id: s.jobId, at: day.stops[s.jobId].at, label: String(n + 1),

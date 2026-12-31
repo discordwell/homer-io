@@ -1,4 +1,5 @@
-import type { DayBoard, PlanChange, VanTiming } from '@homer-io/shared/planning';
+import type { DayBoard, VanTiming } from '@homer-io/shared/planning';
+import type { FullDay, Quote } from './board.js';
 
 const time = new Intl.DateTimeFormat(undefined, { hour: 'numeric', minute: '2-digit', timeZone: 'UTC' });
 const hour = new Intl.DateTimeFormat(undefined, { hour: 'numeric', timeZone: 'UTC' });
@@ -35,7 +36,8 @@ export interface Cost {
   drive: string;
 }
 
-export function costInWords(change: PlanChange, units: DayBoard['units']): Cost {
+export function costInWords({ change, lacks }: Pick<Quote, 'change' | 'lacks'>, units: DayBoard['units']): Cost {
+  if (lacks.length) return { bad: `needs ${lacks.join(' and ')}`, drive: '' };
   const bad: string[] = [];
   if (change.over.length) bad.push(tooMuch(change.over));
   if (change.lateStops > 0) bad.push(`${count(change.lateStops, 'customer')} late`);
@@ -48,7 +50,7 @@ export function costInWords(change: PlanChange, units: DayBoard['units']): Cost 
 }
 
 /** The one thing to know about the day, and whether it is good news. */
-export function headline(day: DayBoard, times: VanTiming[]): { text: string; tone: 'todo' | 'bad' | 'good' | 'quiet' } {
+export function headline(day: FullDay, times: VanTiming[]): { text: string; tone: 'todo' | 'bad' | 'good' | 'quiet' } {
   const left = day.plan.left.length;
   const placed = times.reduce((n, t) => n + t.stops.length, 0);
   if (left + placed === 0) return { text: 'No open orders', tone: 'quiet' };

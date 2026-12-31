@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { moveJob, vanOf, type DayBoard, type Plan } from '@homer-io/shared/planning';
-import { hoursShown, onlyKnown, quotesFor, reorder, timesOf, type Quote } from './board.js';
+import { moveJob, vanOf, type Plan } from '@homer-io/shared/planning';
+import { fullDay, hoursShown, onlyKnown, quotesFor, reorder, timesOf, type BoardDay, type Quote } from './board.js';
 import { UndoIcon } from './icons.js';
 import { Lanes } from './Lanes.js';
 import { PlanMap } from './PlanMap.js';
@@ -11,7 +11,7 @@ import { clock, costInWords, count, far, headline } from './words.js';
 import './plan.css';
 
 export interface PlanBoardProps {
-  day: DayBoard;
+  day: BoardDay;
   /** "Today", or whatever the day is called. */
   title: string;
   /** Seconds on the clock of the day, when it is today. */
@@ -19,9 +19,9 @@ export interface PlanBoardProps {
   busy?: 'plan' | 'send' | null;
   /** The plan was changed by hand. */
   onChange: (plan: Plan, pinned: string[]) => void;
-  /** Plan all that is open. Stops in `day.pinned` are to stay on their van. */
-  onPlan: () => void;
-  onSend: () => void;
+  /** Plan all that is open. Stops in `day.pinned` are to stay on their van. Without it there is no such button. */
+  onPlan?: () => void;
+  onSend?: () => void;
   onVanOff?: (vanId: string, off: boolean) => void;
   /** Goes beside the title, such as a switch to another day. */
   extra?: React.ReactNode;
@@ -32,7 +32,8 @@ const NARROW = 760;
 const MANY = 10;
 
 /** The day on one screen: a map, one lane per van, and the orders that still need one. */
-export function PlanBoard({ day, title, now, busy = null, onChange, onPlan, onSend, onVanOff, extra }: PlanBoardProps) {
+export function PlanBoard({ day: given, title, now, busy = null, onChange, onPlan, onSend, onVanOff, extra }: PlanBoardProps) {
+  const day = useMemo(() => fullDay(given), [given]);
   const box = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState(() => (typeof window === 'undefined' ? 1200 : window.innerWidth));
   const narrow = width <= NARROW;
@@ -99,7 +100,7 @@ export function PlanBoard({ day, title, now, busy = null, onChange, onPlan, onSe
     if (!day.stops[h.jobId] || h.over === null || (h.over === TRAY && own === null)) return;
     if (h.over === TRAY) { move(h.jobId, null); return; }
     const quote = quoteOf(h);
-    if (!quote) return;
+    if (!quote || quote.lacks.length) return;
     if (h.over === own && quote.plan.routes[own].join() === day.plan.routes[own].join()) return;
     move(h.jobId, quote);
   }
@@ -114,7 +115,8 @@ export function PlanBoard({ day, title, now, busy = null, onChange, onPlan, onSe
     if (!active || !over) return day.plan;
     if (over === TRAY) return own ? moveJob(day.plan, active, null) : day.plan;
     if (over === own) return place === undefined ? day.plan : reorder(day, active, own, place).plan;
-    return quotes?.get(over)?.plan ?? day.plan;
+    const quote = quotes?.get(over);
+    return quote && !quote.lacks.length ? quote.plan : day.plan;
   }, [day, active, over, own, quotes, place]);
   const times = useMemo(() => timesOf(day.problem, preview), [day.problem, preview]);
 
@@ -123,14 +125,14 @@ export function PlanBoard({ day, title, now, busy = null, onChange, onPlan, onSe
   const stops = placed.reduce((n, t) => n + t.stops.length, 0);
   const drafts = placed.filter((t) => !day.sent.includes(t.vanId)).length;
   const left = day.plan.left;
-  const canPlan = left.length > 0 && left.join() !== hopeless;
+  const canPlan = !!onPlan && left.length > 0 && left.join() !== hopeless;
 
   const planning = useRef(false);
   function plan() {
     planning.current = true;
     if (stops) setPast((p) => [...p.slice(-49), { plan: day.plan, pinned: day.pinned }]);
     setSelected(null);
-    onPlan();
+    onPlan?.();
   }
   useEffect(() => {
     if (busy || !planning.current) return;
@@ -202,16 +204,16 @@ export function PlanBoard({ day, title, now, busy = null, onChange, onPlan, onSe
     const name = day.stops[held.jobId].name;
     if (held.over === TRAY || held.over === null) return `${name}: no van`;
     const quote = quoteOf(held);
-    const cost = quote ? costInWords(quote.change, day.units) : null;
+    const cost = quote ? costInWords(quote, day.units) : null;
     return `${name} to ${day.vans[held.over].name}: ${cost ? cost.bad || cost.drive : 'on this van now'}`;
   })();
   const heldCost = held && held.over && held.over !== TRAY ? quoteOf(held) : null;
   const ghost = held && day.stops[held.jobId];
-  const words = heldCost ? costInWords(heldCost.change, day.units) : null;
+  const words = heldCost ? costInWords(heldCost, day.units) : null;
 
   const main = busy === 'plan' ? <button type="button" className="pb-main" disabled><span className="pb-spin" />Planning</button>
     : canPlan ? <button type="button" className="pb-main" onClick={plan} disabled={!day.problem.vans.length}>{stops ? `Plan ${left.length} more` : 'Plan the day'}</button>
-      : drafts ? <button type="button" className="pb-main" onClick={onSend} disabled={!!busy}>{busy === 'send' ? <><span className="pb-spin" />Sending</> : `Send out ${count(drafts, 'route')}`}</button>
+      : drafts && onSend ? <button type="button" className="pb-main" onClick={onSend} disabled={!!busy}>{busy === 'send' ? <><span className="pb-spin" />Sending</> : `Send out ${count(drafts, 'route')}`}</button>
         : null;
 
   return (
@@ -229,10 +231,10 @@ export function PlanBoard({ day, title, now, busy = null, onChange, onPlan, onSe
         </div>
         <div className="pb-actions">
           {past.length > 0 && !busy && <button type="button" className="pb-quiet" onClick={undo}><UndoIcon /> Undo</button>}
-          {stops > 0 && !busy && !canPlan && <button type="button" className="pb-quiet" onClick={plan}>Tidy up</button>}
-          {canPlan && drafts > 0 && !busy && <button type="button" className="pb-quiet" onClick={onSend}>Send out {count(drafts, 'route')}</button>}
+          {onPlan && stops > 0 && !busy && !canPlan && <button type="button" className="pb-quiet" onClick={plan}>Tidy up</button>}
+          {onSend && canPlan && drafts > 0 && !busy && <button type="button" className="pb-quiet" onClick={onSend}>Send out {count(drafts, 'route')}</button>}
           {main}
-          {!main && stops > 0 && <span className="pb-allsent">All sent</span>}
+          {onSend && !main && stops > 0 && <span className="pb-allsent">All sent</span>}
         </div>
       </header>
 
@@ -289,7 +291,7 @@ export function PlanBoard({ day, title, now, busy = null, onChange, onPlan, onSe
         <div className="pb-ghost" ref={ghostRef} aria-hidden="true">
           <div>
             <b>{ghost.name}</b>
-            <span>{held.over === TRAY ? 'No van' : words ? <>{words.bad && <em>{words.bad}</em>}{words.bad && ', '}{words.drive}</> : held.over ? 'On this van now' : 'Drop on a van'}</span>
+            <span>{held.over === TRAY ? 'No van' : words ? <>{words.bad && <em>{words.bad}</em>}{words.bad && words.drive && ', '}{words.drive}</> : held.over ? 'On this van now' : 'Drop on a van'}</span>
           </div>
         </div>
       )}

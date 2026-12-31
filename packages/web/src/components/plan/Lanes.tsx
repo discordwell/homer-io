@@ -1,13 +1,13 @@
 import { memo, useState } from 'react';
 import type { DayBoard, PlanJob, StopCard, VanCard, VanTiming } from '@homer-io/shared/planning';
 import { vanColor } from '../map/van-colors.js';
-import type { Quote } from './board.js';
+import type { FullDay, Quote } from './board.js';
 import { PinIcon, SentIcon } from './icons.js';
 import type { Held } from './useStopDrag.js';
 import { clock, clockShort, costInWords, count, hourName, span, tooMuch } from './words.js';
 
 interface LanesProps {
-  day: DayBoard;
+  day: FullDay;
   /** The timing to draw, with the held stop where it would go. */
   times: VanTiming[];
   hours: [from: number, to: number];
@@ -96,7 +96,7 @@ const Lane = memo(function Lane({ id, index, card, time, hours, width, units, ca
   const at = (t: number) => `${share(t, hours)}%`;
   const wide = (s: number) => `${(s / (hours[1] - hours[0])) * 100}%`;
   const used = time.stops.length > 0;
-  const cost = quote && costInWords(quote.change, units);
+  const cost = quote && costInWords(quote, units);
   const promised = new Map(jobs.map((j) => [j.id, j.window]));
   const shownWindow = promised.get(heldStop ?? selected ?? pointed ?? '');
   const tip = !asking && pointed ? time.stops.find((s) => s.jobId === pointed) : undefined;
@@ -107,7 +107,7 @@ const Lane = memo(function Lane({ id, index, card, time, hours, width, units, ca
     return Math.max((s.leave - s.start) * px, Math.min(BEAD, next ? (next.start - s.start) * px - 2 : BEAD), 3);
   };
   return (
-    <div className="pb-lane" data-lane={id} data-over={over || undefined} data-own={(asking && own) || undefined} data-best={(asking && quote?.best) || undefined}
+    <div className="pb-lane" data-lane={id} data-over={over || undefined} data-own={(asking && own) || undefined} data-best={(asking && quote?.best) || undefined} data-cannot={(asking && !!quote?.lacks.length) || undefined}
       data-empty={!used || undefined} role="group" aria-label={`${card.name}, ${count(time.stops.length, 'stop')}`}
       style={{ '--van': color.line, '--ink': color.ink } as React.CSSProperties} onPointerEnter={() => onHover(id)}>
       <button type="button" className="pb-van" onClick={() => onVan(id)}>

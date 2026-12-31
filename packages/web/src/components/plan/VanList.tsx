@@ -1,10 +1,11 @@
-import type { DayBoard, VanTiming } from '@homer-io/shared/planning';
+import type { VanTiming } from '@homer-io/shared/planning';
 import { vanColor } from '../map/van-colors.js';
+import type { FullDay } from './board.js';
 import { DownIcon, PinIcon, SentIcon } from './icons.js';
 import { clock, count, span, tooMuch } from './words.js';
 
 interface VanListProps {
-  day: DayBoard;
+  day: FullDay;
   times: VanTiming[];
   hours: [from: number, to: number];
   open: string | null;
@@ -50,7 +51,7 @@ export function VanList({ day, times, hours, open, onOpen, onStop, onOff }: VanL
 }
 
 interface StopListProps {
-  day: DayBoard;
+  day: FullDay;
   time: VanTiming;
   onStop: (jobId: string) => void;
   onOff?: () => void;
