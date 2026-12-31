@@ -73,7 +73,7 @@ export const todayNeedSchema = z.discriminatedUnion('kind', [
 export type TodayNeed = z.infer<typeof todayNeedSchema>;
 
 export const todaySchema = z.object({
-  shop: z.object({ name: z.string(), at: placeSchema.nullable() }),
+  shop: z.object({ name: z.string(), at: placeSchema.nullable(), timezone: z.string() }),
   vans: z.array(todayVanSchema),
   needs: z.array(todayNeedSchema),
   delivered: z.number(),

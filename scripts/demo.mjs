@@ -255,7 +255,7 @@ async function main() {
       ]);
     });
     await step('A flower shop', async () => {
-      const made = await fetch(`http://localhost:${ports.api}/api/auth/demo-session`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ email: EMAIL }) });
+      const made = await fetch(`http://localhost:${ports.api}/api/auth/demo-session`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ email: EMAIL, timezone: Intl.DateTimeFormat().resolvedOptions().timeZone }) });
       if (!made.ok) throw new Error(`The sample workspace could not be made: ${await made.text()}`);
     });
     say();

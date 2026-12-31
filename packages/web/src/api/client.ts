@@ -92,7 +92,8 @@ async function request<T>(
   const { accessToken } = useAuthStore.getState();
 
   const headers: Record<string, string> = {
-    'Content-Type': 'application/json',
+    // Announcing JSON and sending nothing is a bad request to the server.
+    ...(options.body ? { 'Content-Type': 'application/json' } : {}),
     ...options.headers as Record<string, string>,
   };
 

@@ -153,7 +153,7 @@ body.pb-holding, body.pb-holding * { cursor: grabbing !important; }
 .pb[data-narrow] .pb-headline { margin-top: 12px !important; font-size: 28px; }
 .pb[data-narrow] .pb-body { display: flex; flex-direction: column; }
 .pb[data-narrow] .pb-map { height: 34vh; min-height: 230px; }
-.pb[data-narrow] .pb-actions { position: fixed; left: 0; right: 0; bottom: 0; z-index: 20; padding: 10px 84px calc(10px + env(safe-area-inset-bottom)) 16px; background: var(--chrome-bg); backdrop-filter: blur(10px); border-top: 1px solid var(--border); }
+.pb[data-narrow] .pb-actions { position: fixed; left: 0; right: 0; bottom: 0; z-index: 20; padding: 10px 16px calc(10px + env(safe-area-inset-bottom)); background: var(--chrome-bg); backdrop-filter: blur(10px); border-top: 1px solid var(--border); }
 .pb[data-narrow] .pb-main { flex: 1; min-height: 52px; }
 .pb[data-narrow] .pb-tray { display: block; }
 .pb[data-narrow] .pb-tray h3 { width: auto; padding: 0 0 8px; }
@@ -216,3 +216,6 @@ body.pb-holding, body.pb-holding * { cursor: grabbing !important; }
 .pb-form-map { position: relative; height: 240px; border-radius: 12px; overflow: hidden; border: 1px solid var(--border); }
 .pb-form-map > span { position: absolute; left: 10px; top: 10px; padding: 5px 11px; border-radius: 8px; background: var(--bg2); font-size: 13px; pointer-events: none; }
 .pb-form-hours { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+
+/* In the workspace a phone has its tabs below. */
+@media (max-width: 768px) { .shell .pb[data-narrow] .pb-actions { bottom: var(--tabbar-h); padding-bottom: 10px; } }

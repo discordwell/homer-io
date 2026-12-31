@@ -66,5 +66,9 @@ export const demoSessionSchema = z.object({
   lat: z.number().min(-90).max(90).optional(),
   lng: z.number().min(-180).max(180).optional(),
   city: z.string().max(100).optional(),
+  /** The visitor's, so that the shop's day is at the hour on their own clock. */
+  timezone: z.string().max(100).refine((zone) => {
+    try { return !!new Intl.DateTimeFormat('en', { timeZone: zone }); } catch { return false; }
+  }, 'Unknown time zone').optional(),
 });
 export type DemoSessionInput = z.infer<typeof demoSessionSchema>;

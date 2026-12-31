@@ -5,7 +5,7 @@ import { decodePolyline } from '@homer-io/shared/planning';
 import { Icon } from '../icons.js';
 import { MapView, type HomerMapHandle, type LngLat, type MapRoute, type MapStop, type MapVan } from '../map/index.js';
 import { vanColor } from '../map/van-colors.js';
-import { clock, first, headline, many, minutes, names } from './words.js';
+import { ShopZone, first, headline, many, minutes, names, useClock } from './words.js';
 import type { Seen } from './useToday.js';
 import './today.css';
 
@@ -120,6 +120,7 @@ export function TodayView({ today, seen, onAgain }: TodayViewProps) {
   const chosen = focus?.vanId && !focus.stopId ? today.vans.find((v) => v.id === focus.vanId && v.round) : undefined;
 
   return (
+    <ShopZone value={today.shop.timezone}>
     <div className="today" data-map-only={mapOnly || undefined}>
       <section className="today-map" aria-label="Map">
         <MapView ref={map} {...drawn} places={places} fitKey="day" glideMs={4200} padding={narrow ? PHONE_ROOM : 72} maxFitZoom={14.5}
@@ -136,7 +137,7 @@ export function TodayView({ today, seen, onAgain }: TodayViewProps) {
         {chosen ? <Round van={chosen} color={colorOf.get(chosen.id)!.line} onBack={() => show(null)} /> : (
           <>
             <header className="today-head">
-              <p>{today.shop.name}, {new Date().toLocaleDateString([], { weekday: 'long', day: 'numeric', month: 'long' })}</p>
+              <p>{today.shop.name}, {new Date().toLocaleDateString([], { timeZone: today.shop.timezone, weekday: 'long', day: 'numeric', month: 'long' })}</p>
               <h1>{headline(today)}</h1>
             </header>
 
@@ -162,17 +163,25 @@ export function TodayView({ today, seen, onAgain }: TodayViewProps) {
             {today.latest.length > 0 && (
               <section className="today-part">
                 <h2>Delivered <b>{today.delivered}</b></h2>
-                <ol className="today-latest">
-                  {today.latest.filter((d) => d.ok).map((d) => (
-                    <li key={d.id}><time>{clock(d.at)}</time><span>{d.name}</span><span>{d.street}</span></li>
-                  ))}
-                </ol>
+                <Latest list={today.latest} />
               </section>
             )}
           </>
         )}
       </div>
     </div>
+    </ShopZone>
+  );
+}
+
+function Latest({ list }: { list: Today['latest'] }) {
+  const clock = useClock();
+  return (
+    <ol className="today-latest">
+      {list.filter((d) => d.ok).map((d) => (
+        <li key={d.id}><time>{clock(d.at)}</time><span>{d.name}</span><span>{d.street}</span></li>
+      ))}
+    </ol>
   );
 }
 
@@ -185,6 +194,7 @@ function Call({ name, phone }: { name: string; phone: string | null }) {
 
 function Need({ need, vans, chosen, onAgain, onShow }: { need: TodayNeed; vans: TodayVan[]; chosen: boolean; onAgain: TodayViewProps['onAgain']; onShow: (f: Focus | null) => void }) {
   const [busy, setBusy] = useState(false);
+  const clock = useClock();
   const van = 'vanId' in need ? vans.find((v) => v.id === need.vanId) : undefined;
 
   if (need.kind === 'to_plan') {
@@ -249,6 +259,7 @@ const stateOf = (s: TodayStop) => (s.state === 'open' || s.state === 'next' ? (s
 
 function Van({ van, color, onOpen }: { van: TodayVan; color: string; onOpen: () => void }) {
   const stops = van.round!.stops;
+  const clock = useClock();
   const next = stops.find((s) => s.state === 'next');
   const done = stops.filter((s) => s.state === 'done' || s.state === 'failed').length;
   return (
@@ -264,6 +275,7 @@ function Van({ van, color, onOpen }: { van: TodayVan; color: string; onOpen: () 
 
 function Round({ van, color, onBack }: { van: TodayVan; color: string; onBack: () => void }) {
   const round = van.round!;
+  const clock = useClock();
   return (
     <div className="round" style={{ '--van': color } as React.CSSProperties}>
       <header>

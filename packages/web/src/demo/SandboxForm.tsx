@@ -16,7 +16,7 @@ export function SandboxForm() {
     setBusy(true);
     setError('');
     try {
-      useAuthStore.getState().setAuth(await api.post<AuthResponse>('/auth/demo-session', { email }));
+      useAuthStore.getState().setAuth(await api.post<AuthResponse>('/auth/demo-session', { email, timezone: Intl.DateTimeFormat().resolvedOptions().timeZone }));
       navigate('/dashboard');
     } catch (err) {
       setError(err instanceof Error ? err.message : 'That did not work. Try again.');

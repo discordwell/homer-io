@@ -121,6 +121,7 @@ export async function handleDemoSession(
           name: 'Poppy Lane Flowers',
           slug,
           isDemo: true,
+          timezone: body.timezone,
         })
         .returning();
 

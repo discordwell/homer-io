@@ -19,7 +19,7 @@ export function EnterPage() {
   useEffect(() => {
     if (!email || asked.current || useAuthStore.getState().isAuthenticated) return;
     asked.current = true;
-    api.post<AuthResponse>('/auth/demo-session', { email })
+    api.post<AuthResponse>('/auth/demo-session', { email, timezone: Intl.DateTimeFormat().resolvedOptions().timeZone })
       .then((auth) => useAuthStore.getState().setAuth(auth))
       .catch((err: unknown) => setError(err instanceof Error ? err.message : 'That did not work.'));
   }, [email]);

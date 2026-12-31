@@ -1,6 +1,13 @@
+import { createContext, useContext } from 'react';
 import type { Today, TodayNeed, TodayVan } from '@homer-io/shared';
 
-export const clock = (iso: string) => new Date(iso).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }).replace(' ', '\u00a0');
+/** The shop's time zone. Every time on the screen is the time on the shop's wall, as on the planning board. */
+export const ShopZone = createContext<string | undefined>(undefined);
+
+export function useClock(): (iso: string) => string {
+  const timeZone = useContext(ShopZone);
+  return (iso) => new Date(iso).toLocaleTimeString([], { timeZone, hour: 'numeric', minute: '2-digit' }).replace(' ', '\u00a0');
+}
 export const first = (name: string) => name.split(' ')[0];
 export const many = (n: number, one: string, more = `${one}s`) => `${n} ${n === 1 ? one : more}`;
 

@@ -196,3 +196,16 @@ describe('api client — 401 refresh flow (Finding H12)', () => {
     expect(useAuthStore.getState()).toMatchObject({ isAuthenticated: true, refreshToken: 'valid-refresh' });
   });
 });
+
+/** Reading a notification, skipping the setup and everything else that sends no body was refused with 400. */
+describe('api client: requests without a body', () => {
+  afterEach(() => { vi.restoreAllMocks(); });
+
+  it('do not say that JSON follows', async () => {
+    const fetchMock = vi.spyOn(globalThis, 'fetch').mockImplementation(async () => makeResponse(200, {}));
+    await api.post('/notifications/mark-all-read');
+    await api.post('/orders', { name: 'Ada' });
+    const types = fetchMock.mock.calls.map(([, init]) => new Headers(init?.headers).get('Content-Type'));
+    expect(types).toEqual([null, 'application/json']);
+  });
+});

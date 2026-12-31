@@ -4,6 +4,7 @@ import { db } from '../../lib/db/index.js';
 import { drivers } from '../../lib/db/schema/drivers.js';
 import { orders } from '../../lib/db/schema/orders.js';
 import { routes } from '../../lib/db/schema/routes.js';
+import { orgSettings } from '../../lib/db/schema/settings.js';
 import { tenants } from '../../lib/db/schema/tenants.js';
 import { vehicles } from '../../lib/db/schema/vehicles.js';
 import { dayOrigin, localDate } from '../../lib/local-day.js';
@@ -49,7 +50,8 @@ function stopOf(o: Order, arrives: Date | null, now: number, next = false): Toda
 /** Everything the first screen shows, in one answer. */
 export async function getToday(tenantId: string, now = Date.now()): Promise<Today> {
   const [[tenant], team, rounds, [toPlan]] = await Promise.all([
-    db.select({ name: tenants.name, settings: tenants.settings, timezone: tenants.timezone }).from(tenants).where(eq(tenants.id, tenantId)).limit(1),
+    db.select({ name: tenants.name, settings: tenants.settings, timezone: tenants.timezone, set: orgSettings.timezone }).from(tenants)
+      .leftJoin(orgSettings, eq(orgSettings.tenantId, tenants.id)).where(eq(tenants.id, tenantId)).limit(1),
     db.select({ driver: drivers, vehicle: { name: vehicles.name, type: vehicles.type } }).from(drivers)
       .leftJoin(vehicles, eq(drivers.currentVehicleId, vehicles.id))
       // The order the planning board uses, so that a van has one color everywhere.
@@ -63,7 +65,8 @@ export async function getToday(tenantId: string, now = Date.now()): Promise<Toda
         or(isNull(orders.timeWindowStart), lt(orders.timeWindowStart, new Date(now + AHEAD))))),
   ]);
 
-  const dayStart = new Date(dayOrigin(localDate(new Date(now - NIGHT), tenant.timezone), tenant.timezone).getTime() + NIGHT);
+  const timezone = tenant.set ?? tenant.timezone;
+  const dayStart = new Date(dayOrigin(localDate(new Date(now - NIGHT), timezone), timezone).getTime() + NIGHT);
   const open = rounds.map((r) => r.id);
   const out = rounds.filter((r) => r.status === 'in_progress').map((r) => r.id);
   const [onRounds, ended] = await Promise.all([
@@ -122,7 +125,7 @@ export async function getToday(tenantId: string, now = Date.now()): Promise<Toda
 
   const depot = (tenant.settings as { depot?: { lat: number; lng: number } } | null)?.depot;
   return {
-    shop: { name: tenant.name, at: depot ? [depot.lng, depot.lat] : null },
+    shop: { name: tenant.name, at: depot ? [depot.lng, depot.lat] : null, timezone },
     vans,
     needs,
     delivered: ended.filter((e) => e.order.status === 'delivered').length,
