@@ -50,6 +50,8 @@ export interface Now {
 }
 
 const GRACE = 5 * MINUTE;
+/** How long a driver rings before nobody is home. */
+export const RING = 1.5 * MINUTE;
 
 export function nowOf(day: Day, t: number): Now {
   const orders = new Map<string, OrderNow>();
@@ -97,7 +99,7 @@ export function nowOf(day: Day, t: number): Now {
           const promise = jobs.get(s.job)?.window?.[1] ?? Infinity;
           Object.assign(o, {
             van: line.van, seq, before: 0, time: done && s.result !== 'nobody' ? s.to : s.from, late: Math.max(0, s.from - promise - GRACE),
-            state: !done ? 'door' : s.result === 'nobody' ? 'nobody' : s.result === 'neighbor' ? 'neighbor' : 'delivered',
+            state: s.result === 'nobody' && t > s.from + RING ? 'nobody' : !done ? 'door' : s.result === 'neighbor' ? 'neighbor' : 'delivered',
           });
           if (done && s.result !== 'nobody') result.served += 1;
         }
