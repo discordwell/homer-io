@@ -1,4 +1,5 @@
-import { and, eq, inArray, notInArray, sql } from 'drizzle-orm';
+import { randomUUID } from 'node:crypto';
+import { and, eq, inArray, sql } from 'drizzle-orm';
 import type { DaySetupInput, PlanDayInput, SavePlanInput } from '@homer-io/shared';
 import { moveJob, timePlan, timeRoute, vanOf, type DayBoard, type DayPlan, type Plan } from '@homer-io/shared/planning';
 import { db } from '../../lib/db/index.js';
@@ -146,77 +147,79 @@ async function write(tenantId: string, day: Day, plan: Plan, pinned: string[]): 
       : null;
     return [v.id, line] as const;
   })));
-  const routeIds = day.routes.map((r) => r.id);
+  const label = new Date(`${date}T12:00:00Z`).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' });
+  const onBoard = new Set(problem.jobs.map((j) => j.id));
 
+  // Few and large statements: a plan of 300 stops would otherwise take longer to save than to find.
   await db.transaction(async (tx) => {
     // Two dispatchers at one time: the second waits here, and then sees that the plan is another.
     await tx.select({ id: tenants.id }).from(tenants).where(eq(tenants.id, tenantId)).for('update');
-    const live = routeIds.length ? await tx.select().from(routes).where(inArray(routes.id, routeIds)) : [];
-    const members = routeIds.length
-      ? await tx.select({ id: orders.id, routeId: orders.routeId }).from(orders)
-        .where(and(inArray(orders.routeId, routeIds), inArray(orders.status, ['received', 'assigned']))).orderBy(orders.stopSequence, orders.timeWindowStart, orders.createdAt, orders.id)
+    const ids = day.routes.map((r) => r.id);
+    const live = ids.length ? await tx.select({ id: routes.id, status: routes.status }).from(routes).where(inArray(routes.id, ids)) : [];
+    const members = ids.length
+      ? await tx.select({ id: orders.id, routeId: orders.routeId, status: orders.status }).from(orders).where(inArray(orders.routeId, ids))
+        .orderBy(orders.stopSequence, orders.timeWindowStart, orders.createdAt, orders.id)
       : [];
     const before = versionOf(day.routes.map((r) => ({
-      id: r.id, status: live.find((x) => x.id === r.id)?.status ?? 'gone', orderIds: members.filter((o) => o.routeId === r.id).map((o) => o.id),
+      id: r.id, status: live.find((x) => x.id === r.id)?.status ?? 'gone',
+      orderIds: members.filter((o) => o.routeId === r.id && (o.status === 'received' || o.status === 'assigned')).map((o) => o.id),
     })));
     if (before !== board.version) throw stale();
 
+    // Orders the board does not show, such as those without a position, stay in their route.
+    const kept = (routeId: string) => members.filter((o) => o.routeId === routeId && !onBoard.has(o.id)).length;
+    const target = new Map<string, string>();
+    const made: (typeof routes.$inferInsert)[] = [];
+    const updates: Promise<unknown>[] = [];
     for (const van of touched) {
-      const ids = plan.routes[van.id];
-      const mine = day.routes.filter((r) => r.driverId === van.id);
-      if (ids.length === 0) {
-        await free(tx, tenantId, board.plan.routes[van.id].filter((id) => plan.left.includes(id)));
-        continue;
-      }
-      const t = timeRoute(problem, van.id, ids);
+      const stopIds = plan.routes[van.id];
+      if (stopIds.length === 0) continue;
+      const known = day.routes.find((r) => r.driverId === van.id);
+      const t = timeRoute(problem, van.id, stopIds);
+      const line = lines.get(van.id);
       const values = {
         depotAddress: { street: start.label }, depotLat: String(start.at[1]), depotLng: String(start.at[0]),
         plannedStartAt: at(t.depart), plannedEndAt: at(t.back),
+        totalStops: stopIds.length + (known ? kept(known.id) : 0),
         totalDistance: (t.driveMeters / 1000).toFixed(2), totalDuration: Math.round((t.back - t.depart) / 60),
-        waypoints: lines.get(van.id) ? [lines.get(van.id)] : [],
+        waypoints: line ? [line] : [],
         optimizationNotes: board.streets ? null : 'Times are approximate: the street router did not answer.',
         updatedAt: new Date(),
       };
-      let routeId = mine[0]?.id;
-      if (routeId) {
-        await tx.update(routes).set(values).where(eq(routes.id, routeId));
-      } else {
-        const [driver] = await tx.select({ vehicleId: drivers.currentVehicleId }).from(drivers).where(eq(drivers.id, van.id));
-        const [row] = await tx.insert(routes).values({
-          ...values, tenantId, driverId: van.id, vehicleId: driver?.vehicleId,
-          name: `${board.vans[van.id].name}, ${new Date(`${date}T12:00:00Z`).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' })}`,
-        }).returning();
-        routeId = row.id;
-        day.routes.push(row);
-      }
-      await free(tx, tenantId, board.plan.routes[van.id].filter((id) => plan.left.includes(id)));
-      const placed = sql`(values ${sql.join(ids.map((id, i) => sql`(${id}::uuid, ${i + 1}::int)`), sql`, `)}) as p(id, seq)`;
-      await tx.execute(sql`update orders set route_id = ${routeId}, stop_sequence = p.seq, status = 'assigned', updated_at = now() from ${placed} where orders.id = p.id and orders.tenant_id = ${tenantId}`);
+      const id = known?.id ?? randomUUID();
+      target.set(van.id, id);
+      if (known) updates.push(tx.update(routes).set(values).where(eq(routes.id, id)));
+      else made.push({ ...values, id, tenantId, driverId: van.id, vehicleId: day.vehicleOf.get(van.id), name: `${board.vans[van.id].name}, ${label}` });
+    }
+    if (made.length) await tx.insert(routes).values(made);
+    await Promise.all(updates);
+
+    const freed = plan.left.filter((id) => touched.some((v) => board.plan.routes[v.id].includes(id)));
+    if (freed.length) {
+      await tx.update(orders).set({ routeId: null, stopSequence: null, status: 'received', updatedAt: new Date() })
+        .where(and(inArray(orders.id, freed), eq(orders.tenantId, tenantId)));
+    }
+    const placed = [...target].flatMap(([van, routeId]) => plan.routes[van].map((id, i) => sql`(${id}::uuid, ${routeId}::uuid, ${i + 1}::int)`));
+    if (placed.length) {
+      await tx.execute(sql`update orders set route_id = p.route, stop_sequence = p.seq, status = 'assigned', updated_at = now()
+        from (values ${sql.join(placed, sql`, `)}) as p(id, route, seq) where orders.id = p.id and orders.tenant_id = ${tenantId}`);
     }
 
     // A route without stops is no route. One that a driver saw is called off, a draft just goes.
-    const all = day.routes.map((r) => r.id);
-    if (all.length) {
-      const counts = await tx.select({ routeId: orders.routeId, stops: sql<number>`count(*)::int` }).from(orders).where(inArray(orders.routeId, all)).groupBy(orders.routeId);
-      for (const r of day.routes) {
-        const total = counts.find((c) => c.routeId === r.id)?.stops ?? 0;
-        if (total !== r.totalStops) await tx.update(routes).set({ totalStops: total }).where(eq(routes.id, r.id));
-      }
-      const full = counts.flatMap((c) => c.routeId ?? []);
-      const empty = and(inArray(routes.id, all), full.length ? notInArray(routes.id, full) : undefined);
-      await tx.update(routes).set({ status: 'cancelled', updatedAt: new Date() }).where(and(empty, eq(routes.status, 'planned')));
-      await tx.delete(routes).where(and(empty, eq(routes.status, 'draft')));
+    const moved = new Set([...freed, ...[...target.keys()].flatMap((v) => plan.routes[v])]);
+    const filled = new Set(target.values());
+    const empty = day.routes.filter((r) => !filled.has(r.id) && members.every((o) => o.routeId !== r.id || moved.has(o.id)));
+    const emptyIds = (status: string) => empty.filter((r) => r.status === status).map((r) => r.id);
+    if (emptyIds('planned').length) await tx.update(routes).set({ status: 'cancelled', totalStops: 0, updatedAt: new Date() }).where(inArray(routes.id, emptyIds('planned')));
+    if (emptyIds('draft').length) await tx.delete(routes).where(inArray(routes.id, emptyIds('draft')));
+    // A route without a driver may have lost only some of its orders to the vans.
+    for (const r of day.routes) {
+      if (filled.has(r.id) || empty.includes(r)) continue;
+      const rest = members.filter((o) => o.routeId === r.id && !moved.has(o.id)).length;
+      if (rest !== r.totalStops) await tx.update(routes).set({ totalStops: rest }).where(eq(routes.id, r.id));
     }
   });
 
   await cacheSet(pinsKey(tenantId, date), pinned, TWO_DAYS);
   return planOf(await changedDay(tenantId, date));
-}
-
-type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
-
-async function free(tx: Tx, tenantId: string, orderIds: string[]) {
-  if (orderIds.length === 0) return;
-  await tx.update(orders).set({ routeId: null, stopSequence: null, status: 'received', updatedAt: new Date() })
-    .where(and(inArray(orders.id, orderIds), eq(orders.tenantId, tenantId)));
 }

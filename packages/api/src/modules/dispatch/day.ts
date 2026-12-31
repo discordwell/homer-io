@@ -38,6 +38,7 @@ export interface Day {
   board: DayBoard;
   /** Draft and planned routes of the day, by driver. A van's first route is the one its lane is saved to. */
   routes: RouteRow[];
+  vehicleOf: Map<string, string | null>;
 }
 
 export const pinsKey = (tenantId: string, date: string) => `plan:pins:${tenantId}:${date}`;
@@ -239,7 +240,7 @@ export async function loadDay(tenantId: string, wanted?: string, now = new Date(
       return typeof line === 'string' ? [[d.id, line]] : [];
     })),
   };
-  return { board, routes: dayRoutes };
+  return { board, routes: dayRoutes, vehicleOf: new Map(working.map((d) => [d.id, d.currentVehicleId])) };
 }
 
 /** Orders nobody has started to bring. */
