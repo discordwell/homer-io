@@ -6,6 +6,9 @@ import { withPlan } from '../components/plan/board.js';
 import { DaySetup } from '../components/plan/DaySetup.js';
 import { PlanBoard } from '../components/plan/PlanBoard.js';
 import { useToast } from '../components/Toast.js';
+import { PlacePin } from '../components/orders/PlacePin.js';
+import type { OrderRow } from '../components/orders/types.js';
+import { useOrdersChanged } from '../hooks/useOrdersChanged.js';
 import { useSocket } from '../hooks/useSocket.js';
 
 const REFRESH_MS = 120_000;
@@ -23,6 +26,7 @@ export function DispatchPage() {
   const [failed, setFailed] = useState<string | null>(null);
   const [busy, setBusy] = useState<'plan' | 'send' | null>(null);
   const [settingUp, setSettingUp] = useState(false);
+  const [unplaced, setUnplaced] = useState<OrderRow | null>(null);
   const [clock, setClock] = useState(() => Date.now());
 
   // One request at a time, in order: each save names the version it changes.
@@ -72,6 +76,8 @@ export function DispatchPage() {
       socket?.off('dispatch:changed', heard);
     };
   }, [date, socket, load, inTurn]);
+
+  useOrdersChanged(() => { if (date) void load(date); });
 
   const change = useCallback((plan: Plan, pinned: string[]) => {
     const edit = ++edits.current;
@@ -145,8 +151,10 @@ export function DispatchPage() {
             </button>
           </>
         )}
+        onPlace={(id) => void api.get<OrderRow>(`/orders/${id}`).then(setUnplaced, (err) => toast(why(err), 'error'))}
         onChange={change} onPlan={() => run('plan')} onSend={() => run('send')}
         onVanOff={(id, off) => void put(`/dispatch/vans/${id}`, { off })} />
+      {unplaced && <PlacePin order={unplaced} near={day.start.at} onClose={() => setUnplaced(null)} onSaved={() => { setUnplaced(null); void load(day.date); }} />}
       {settingUp && <DaySetup day={day} onClose={() => setSettingUp(false)} onSave={(setup) => { setSettingUp(false); void put('/dispatch/setup', setup); }} />}
     </>
   );

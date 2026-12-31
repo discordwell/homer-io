@@ -1,3 +1,4 @@
+import { lookUpPlaces, ordersChanged } from '../orders/places.js';
 import { eq, and, desc, sql, inArray } from 'drizzle-orm';
 import { createHmac, randomBytes } from 'crypto';
 import { db } from '../../lib/db/index.js';
@@ -369,6 +370,10 @@ export async function syncOrders(tenantId: string, connectionId: string, since?:
         updatedAt: new Date(),
       })
       .where(eq(integrationConnections.id, connectionId));
+    if (imported) {
+      ordersChanged(conn.tenantId);
+      lookUpPlaces(conn.tenantId);
+    }
 
     return { imported, skipped, failed, total: externalOrders.length };
   } catch (err) {
@@ -531,6 +536,8 @@ export async function processInboundWebhook(
       })
       .where(eq(integrationConnections.id, connectionId));
 
+    ordersChanged(conn.tenantId);
+    lookUpPlaces(conn.tenantId);
     return { status: 'imported', orderId: newOrder.id };
   } catch (err) {
     // Record the failed import attempt

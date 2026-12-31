@@ -1,23 +1,6 @@
 import { create } from 'zustand';
 import { api, BillingError } from '../api/client.js';
-
-interface Order {
-  id: string;
-  externalId: string | null;
-  status: string;
-  priority: string;
-  recipientName: string;
-  recipientPhone: string | null;
-  recipientEmail: string | null;
-  deliveryAddress: { street: string; city: string; state: string; zip: string; country: string };
-  packageCount: number;
-  weight: string | null;
-  volume: string | null;
-  notes: string | null;
-  routeId: string | null;
-  stopSequence: number | null;
-  createdAt: string;
-}
+import type { OrderRow as Order } from '../components/orders/types.js';
 
 interface PaginatedResponse<T> {
   items: T[];

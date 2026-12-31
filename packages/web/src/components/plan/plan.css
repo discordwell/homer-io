@@ -14,6 +14,8 @@
 .pb-headline[data-tone='bad'] { color: var(--red); }
 .pb-sum { display: flex; flex-wrap: wrap; gap: 2px 16px; min-height: 20px; margin-top: 5px !important; font-size: 14px; color: var(--t2); font-variant-numeric: tabular-nums; }
 .pb-warn { color: var(--orange); }
+.pb-lost { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin: 0 !important; padding: 9px 9px 9px 16px !important; border: 1px solid var(--orange); border-radius: 12px; font-size: 15px; font-weight: 600; }
+.pb .pb-lost button { min-height: 34px; padding: 0 13px; border: 1px solid var(--border-strong); border-radius: 17px; background: var(--bg-card); font-size: 14px; font-weight: 600; }
 .pb-actions { display: flex; align-items: center; gap: 8px; }
 .pb-main { display: inline-flex; align-items: center; justify-content: center; gap: 9px; min-height: 48px; padding: 0 24px; border: 0; border-radius: 12px; background: var(--accent); color: var(--on-accent) !important; font-weight: 700 !important; font-size: 16px !important; }
 .pb-main:hover:not(:disabled) { background: var(--accent-h); }

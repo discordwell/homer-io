@@ -1,5 +1,5 @@
-import { eq, and, sql, ilike, gte, lte, desc, asc, inArray } from 'drizzle-orm';
-import type { CreateOrderInput, UpdateOrderStatusInput, PaginationInput } from '@homer-io/shared';
+import { eq, and, sql, ilike, gte, lte, desc, asc, inArray, notInArray } from 'drizzle-orm';
+import type { CreateOrderInput, EditOrderInput, UpdateOrderStatusInput, PaginationInput } from '@homer-io/shared';
 import { resolveCsvAliases } from '@homer-io/shared';
 import { db } from '../../lib/db/index.js';
 import { tenants } from '../../lib/db/schema/tenants.js';
@@ -7,6 +7,8 @@ import { orders, orderStatusEnum } from '../../lib/db/schema/orders.js';
 import { routes } from '../../lib/db/schema/routes.js';
 import { NotFoundError, HttpError } from '../../lib/errors.js';
 import { stopSequenceOf } from '../../lib/stop-sequence.js';
+import { findPlace } from '../../lib/find-place.js';
+import { lookUpPlaces, ordersChanged } from './places.js';
 import { logActivity } from '../../lib/activity.js';
 import { hasFeature } from '@homer-io/shared';
 import { checkDeliveryZone } from '../cannabis/service.js';
@@ -16,6 +18,7 @@ export async function createOrder(tenantId: string, input: CreateOrderInput) {
   let requiresSignature = input.requiresSignature;
   let requiresPhoto = input.requiresPhoto;
   let serviceDurationMinutes = input.serviceDurationMinutes;
+  const place = input.deliveryAddress.coords ?? await findPlace(input.deliveryAddress);
 
   const [tenant] = await db.select({ industry: tenants.industry, settings: tenants.settings })
     .from(tenants).where(eq(tenants.id, tenantId)).limit(1);
@@ -36,8 +39,8 @@ export async function createOrder(tenantId: string, input: CreateOrderInput) {
 
   // Delivery zone validation (any industry with delivery_zones enabled)
   if (hasFeature(features, 'delivery_zones')) {
-    const lat = input.deliveryAddress.coords?.lat;
-    const lng = input.deliveryAddress.coords?.lng;
+    const lat = place?.lat;
+    const lng = place?.lng;
     const zip = input.deliveryAddress.zip || '';
     if (lat && lng) {
       const zoneCheck = await checkDeliveryZone(tenantId, lat, lng, zip);
@@ -63,8 +66,8 @@ export async function createOrder(tenantId: string, input: CreateOrderInput) {
         recipientEmail: input.recipientEmail,
         pickupAddress: input.pickupAddress,
         deliveryAddress: input.deliveryAddress,
-        deliveryLat: input.deliveryAddress.coords?.lat?.toString() ?? null,
-        deliveryLng: input.deliveryAddress.coords?.lng?.toString() ?? null,
+        deliveryLat: place?.lat.toString() ?? null,
+        deliveryLng: place?.lng.toString() ?? null,
         packageCount: input.packageCount,
         weight: input.weight?.toString(),
         volume: input.volume?.toString(),
@@ -109,6 +112,7 @@ export async function createOrder(tenantId: string, input: CreateOrderInput) {
     return row;
   });
   logActivity({ tenantId, action: 'order_created', entityType: 'order', entityId: order.id });
+  ordersChanged(tenantId);
   return order;
 }
 
@@ -168,6 +172,10 @@ export async function listOrders(
     recipientPhone: orders.recipientPhone,
     recipientEmail: orders.recipientEmail,
     deliveryAddress: orders.deliveryAddress,
+    deliveryLat: orders.deliveryLat,
+    deliveryLng: orders.deliveryLng,
+    timeWindowStart: orders.timeWindowStart,
+    timeWindowEnd: orders.timeWindowEnd,
     packageCount: orders.packageCount,
     weight: orders.weight,
     volume: orders.volume,
@@ -192,6 +200,28 @@ export async function getOrder(tenantId: string, id: string) {
     .where(and(eq(orders.id, id), eq(orders.tenantId, tenantId)))
     .limit(1);
   if (!order) throw new NotFoundError('Order not found');
+  return order;
+}
+
+/** Corrects an order that is not done yet. A changed address is looked up again unless a pin comes with it. */
+export async function editOrder(tenantId: string, id: string, input: EditOrderInput) {
+  const { timeWindow, place: pin, ...plain } = input;
+  const place = pin ?? (input.deliveryAddress && await findPlace(input.deliveryAddress));
+  const [order] = await db.update(orders)
+    .set({
+      ...plain,
+      ...((pin || input.deliveryAddress) && { deliveryLat: place?.lat.toString() ?? null, deliveryLng: place?.lng.toString() ?? null }),
+      ...(timeWindow !== undefined && { timeWindowStart: timeWindow ? new Date(timeWindow.start) : null, timeWindowEnd: timeWindow ? new Date(timeWindow.end) : null }),
+      updatedAt: new Date(),
+    })
+    .where(and(eq(orders.id, id), eq(orders.tenantId, tenantId), notInArray(orders.status, ['delivered', 'returned'])))
+    .returning();
+  if (!order) {
+    await getOrder(tenantId, id);
+    throw new HttpError(409, 'This order is done and stays as it is');
+  }
+  logActivity({ tenantId, action: 'order_edited', entityType: 'order', entityId: id, metadata: { fields: Object.keys(input) } });
+  ordersChanged(tenantId);
   return order;
 }
 
@@ -226,6 +256,7 @@ export async function deliverAgain(tenantId: string, id: string, userId: string)
     .returning();
   if (!order) throw new HttpError(409, 'This order is not waiting for another try');
   logActivity({ tenantId, userId, action: 'order_again', entityType: 'order', entityId: id });
+  ordersChanged(tenantId);
   return order;
 }
 
@@ -235,6 +266,7 @@ export async function deleteOrder(tenantId: string, id: string) {
     .returning({ id: orders.id });
   if (result.length === 0) throw new NotFoundError('Order not found');
   logActivity({ tenantId, action: 'order_deleted', entityType: 'order', entityId: id });
+  ordersChanged(tenantId);
 }
 
 export async function importOrdersCsv(tenantId: string, rows: Array<Record<string, string | undefined>>) {
@@ -293,6 +325,8 @@ export async function importOrdersCsv(tenantId: string, rows: Array<Record<strin
   });
 
   logActivity({ tenantId, action: 'orders_imported', entityType: 'order', metadata: { count: created.length } });
+  ordersChanged(tenantId);
+  lookUpPlaces(tenantId);
   return { imported: created.length, errors, total: rows.length };
 }
 

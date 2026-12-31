@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { addressSchema, timeWindowSchema } from './common.js';
+import { addressSchema, coordsSchema, timeWindowSchema } from './common.js';
 
 export const orderStatusEnum = z.enum([
   'received', 'assigned', 'in_transit', 'delivered', 'failed', 'returned',
@@ -63,6 +63,20 @@ export const createOrderSchema = z.object({
   paymentMethod: z.enum(['cash', 'prepaid', 'card']).optional(),
 });
 export type CreateOrderInput = z.infer<typeof createOrderSchema>;
+
+/** What the office may correct on an order that is not done yet. A field left out stays as it is. */
+export const editOrderSchema = z.object({
+  recipientName: z.string().min(1).max(255),
+  recipientPhone: z.string().max(20).nullable(),
+  recipientEmail: z.string().email().nullable(),
+  deliveryAddress: addressSchema.omit({ coords: true }),
+  /** A pin set by hand. Without it a changed address is looked up. */
+  place: coordsSchema,
+  packageCount: z.number().int().positive(),
+  notes: z.string().max(1000).nullable(),
+  timeWindow: timeWindowSchema.nullable().refine((w) => !w || w.start < w.end, { message: 'The promised time ends before it starts' }),
+}).partial();
+export type EditOrderInput = z.infer<typeof editOrderSchema>;
 
 export const updateOrderStatusSchema = z.object({
   status: orderStatusEnum,
