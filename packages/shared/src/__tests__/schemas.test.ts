@@ -5,7 +5,6 @@ import {
   createVehicleSchema, createDriverSchema,
   createOrderSchema, updateOrderStatusSchema,
   dashboardStatsSchema,
-  aiChatRequestSchema, aiChatMessageSchema,
   locationUpdateSchema, deliveryEventSchema, routeStatusTransitionSchema,
   notificationSchema, notificationPrefsSchema, notificationTypeEnum,
   orgSettingsSchema, updateOrgSettingsSchema, brandingSchema,
@@ -226,55 +225,6 @@ describe('Dashboard Schema', () => {
       deliveryRate: 0, totalVehicles: 0, recentOrders: [],
     };
     expect(dashboardStatsSchema.parse(stats)).toEqual(stats);
-  });
-});
-
-describe('AI Schemas', () => {
-  it('parses valid chat request', () => {
-    const request = {
-      message: 'How many deliveries today?',
-      history: [
-        { role: 'user', content: 'Hello' },
-        { role: 'assistant', content: 'Hi, how can I help?' },
-      ],
-    };
-    expect(aiChatRequestSchema.parse(request)).toEqual(request);
-  });
-
-  it('defaults history to empty array', () => {
-    const result = aiChatRequestSchema.parse({ message: 'Hello' });
-    expect(result.history).toEqual([]);
-  });
-
-  it('rejects empty message', () => {
-    expect(() => aiChatRequestSchema.parse({ message: '' })).toThrow();
-  });
-
-  it('rejects oversized message (>5000 chars)', () => {
-    expect(() => aiChatRequestSchema.parse({
-      message: 'x'.repeat(5001),
-    })).toThrow();
-  });
-
-  it('rejects history exceeding 50 entries', () => {
-    const history = Array.from({ length: 51 }, (_, i) => ({
-      role: i % 2 === 0 ? 'user' : 'assistant',
-      content: `message ${i}`,
-    }));
-    expect(() => aiChatRequestSchema.parse({
-      message: 'test',
-      history,
-    })).toThrow();
-  });
-
-  it('validates role enum in aiChatMessageSchema', () => {
-    expect(aiChatMessageSchema.parse({ role: 'user', content: 'hi' })).toEqual({ role: 'user', content: 'hi' });
-    expect(aiChatMessageSchema.parse({ role: 'assistant', content: 'hello' })).toEqual({ role: 'assistant', content: 'hello' });
-  });
-
-  it('rejects invalid role in aiChatMessageSchema', () => {
-    expect(() => aiChatMessageSchema.parse({ role: 'system', content: 'hi' })).toThrow();
-    expect(() => aiChatMessageSchema.parse({ role: 'admin', content: 'hi' })).toThrow();
   });
 });
 

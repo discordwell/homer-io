@@ -95,7 +95,6 @@ homer-io/
 | Planner | TypeScript, `packages/shared/src/planning` (ruin and recreate) | Plans the day: promised windows, shifts, loads |
 | ETAs | Google Routes API | Traffic-aware customer-facing ETAs (cached) |
 | AI (NLOps) | Claude Opus 4.6 / GPT-5.4 | Natural language fleet operations |
-| AI (Legacy) | Claude Sonnet 4 | Simple chat copilot (backward compat) |
 | Build | Turborepo | Monorepo task orchestration |
 | Deploy | PM2 + Caddy | Process management + reverse proxy |
 
@@ -253,7 +252,6 @@ RESTful API at `/api/*` with Swagger docs at `/api/docs`:
 ### Public (No Auth)
 - `GET /api/public/track/:orderId` — What a customer sees of one delivery (`TrackingData` in shared). No sign-in, so first names only, no card or sender of a gift before delivery, and the van only while its route runs
 - `POST /api/public/track/:orderId/wish`, `/thanks` — The customer's note, place and thanks. The note also lands in the order's notes for the driver
-- `POST /api/ai/chat` — AI chat with fleet context
 - `GET /health` — Health check
 
 ## Theming (Light / Dark / System)

@@ -1,8 +1,7 @@
 import { FastifyInstance } from 'fastify';
 import multipart from '@fastify/multipart';
-import { aiChatRequestSchema, nlopsRequestSchema, ttsRequestSchema } from '@homer-io/shared';
+import { nlopsRequestSchema, ttsRequestSchema } from '@homer-io/shared';
 import { authenticate, checkIsDemo } from '../../plugins/auth.js';
-import { handleAiChat } from './service.js';
 import { runAgentLoop } from '../../lib/ai/agent.js';
 import { recordMeteredUsage } from '../billing/service.js';
 import { cacheIncr, cacheDecr } from '../../lib/cache.js';
@@ -72,17 +71,6 @@ async function releaseTenantConcurrency(tenantId: string): Promise<void> {
 export async function aiRoutes(app: FastifyInstance) {
   await app.register(multipart, { limits: { fileSize: 10 * 1024 * 1024 } });
   app.addHook('preHandler', authenticate);
-
-  // Legacy plain-text chat (kept for backward compat)
-  app.post('/chat', async (request, reply) => {
-    if (!isAIConfigured()) {
-      reply.status(503);
-      return { error: AI_NOT_CONFIGURED_MESSAGE, code: 'AI_NOT_CONFIGURED' };
-    }
-    const { message, history } = aiChatRequestSchema.parse(request.body);
-    const result = await handleAiChat(request.user.tenantId, message, history);
-    return { reply: result };
-  });
 
   // NLOps SSE endpoint — agentic loop with tool_use
   app.post('/ops', async (request, reply) => {

@@ -5,7 +5,6 @@ export * from './schemas/fleet.js';
 export * from './schemas/orders.js';
 export * from './schemas/routes.js';
 export * from './schemas/dashboard.js';
-export * from './schemas/ai.js';
 export * from './schemas/tracking.js';
 export * from './schemas/public-tracking.js';
 export * from './schemas/driver-day.js';
