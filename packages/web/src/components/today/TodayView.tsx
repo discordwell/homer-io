@@ -1,11 +1,14 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import type { Today, TodayNeed, TodayStop, TodayVan } from '@homer-io/shared';
+import type { Today, TodayNeed, TodayVan } from '@homer-io/shared';
 import { decodePolyline } from '@homer-io/shared/planning';
 import { Icon } from '../icons.js';
 import { MapView, type HomerMapHandle, type LngLat, type MapRoute, type MapStop, type MapVan } from '../map/index.js';
 import { vanColor } from '../map/van-colors.js';
-import { ShopZone, first, headline, many, minutes, names, useClock } from './words.js';
+import { Call } from './Call.js';
+import { PHONE_ROOM, headingOf, near, splitLine } from './road.js';
+import { StopRows } from './StopRows.js';
+import { ShopZone, first, headline, many, minutes, names, stateOf, useClock } from './words.js';
 import type { Seen } from './useToday.js';
 import './today.css';
 
@@ -19,24 +22,8 @@ export interface TodayViewProps {
 /** What the map shows closely: a van, or one of its stops. */
 type Focus = { vanId: string | null; stopId?: string; at?: LngLat };
 
-const near = (a: LngLat, b: LngLat) => (a[0] - b[0]) ** 2 * 0.62 + (a[1] - b[1]) ** 2;
-
-/** Around the vans on a phone, where the list covers the map's lower edge. */
-const PHONE_ROOM = { top: 40, bottom: 62, left: 34, right: 34 };
 /** About 100 m. */
 const AT_SHOP = 1e-6;
-
-/** The streets still ahead of a van, and those behind it. */
-function splitLine(line: LngLat[], van: LngLat): [LngLat[], LngLat[]] {
-  let at = 0;
-  line.forEach((p, i) => { if (near(p, van) < near(line[at], van)) at = i; });
-  return [[...line.slice(0, at + 1), van], [van, ...line.slice(at + 1)]];
-}
-
-function headingOf([a, b]: LngLat[]): number | undefined {
-  if (!a || !b) return undefined;
-  return (Math.atan2((b[0] - a[0]) * Math.cos((a[1] * Math.PI) / 180), b[1] - a[1]) * 180) / Math.PI;
-}
 
 export function TodayView({ today, seen, onAgain }: TodayViewProps) {
   // The van is in the address, so that the phone's back button leaves it.
@@ -187,11 +174,6 @@ function Latest({ list }: { list: Today['latest'] }) {
 
 const keyOf = (need: TodayNeed) => ('stop' in need ? need.stop.id : need.kind === 'not_left' ? need.vanId : need.kind === 'no_driver' ? need.roundId : need.kind);
 
-function Call({ name, phone }: { name: string; phone: string | null }) {
-  if (!phone) return null;
-  return <a className="today-call" href={`tel:${phone.replace(/[^\d+]/g, '')}`} aria-label={`Call ${name}, ${phone}`}><Icon name="phone" /></a>;
-}
-
 function Need({ need, vans, chosen, onAgain, onShow }: { need: TodayNeed; vans: TodayVan[]; chosen: boolean; onAgain: TodayViewProps['onAgain']; onShow: (f: Focus | null) => void }) {
   const [busy, setBusy] = useState(false);
   const clock = useClock();
@@ -217,8 +199,8 @@ function Need({ need, vans, chosen, onAgain, onShow }: { need: TodayNeed; vans: 
     return (
       <li className="need">
         <Mark name="drivers" />
-        <Link className="need-text" to={`/dashboard/routes/${need.roundId}`}><strong>No driver yet</strong><span>{need.name}, {many(need.stops, 'stop')}</span></Link>
-        <Link className="today-soft" to={`/dashboard/routes/${need.roundId}`}>Choose</Link>
+        <Link className="need-text" to="/dashboard/dispatch"><strong>No driver yet</strong><span>{need.name}, {many(need.stops, 'stop')}</span></Link>
+        <Link className="today-soft" to="/dashboard/dispatch">Plan</Link>
       </li>
     );
   }
@@ -255,8 +237,6 @@ function Need({ need, vans, chosen, onAgain, onShow }: { need: TodayNeed; vans: 
 
 const Mark = ({ name }: { name: 'clock' | 'door' | 'drivers' }) => <span className="need-mark"><Icon name={name} size={18} /></span>;
 
-const stateOf = (s: TodayStop) => (s.state === 'open' || s.state === 'next' ? (s.late ? 'late' : s.state) : s.state);
-
 function Van({ van, color, onOpen }: { van: TodayVan; color: string; onOpen: () => void }) {
   const stops = van.round!.stops;
   const clock = useClock();
@@ -275,7 +255,6 @@ function Van({ van, color, onOpen }: { van: TodayVan; color: string; onOpen: () 
 
 function Round({ van, color, onBack }: { van: TodayVan; color: string; onBack: () => void }) {
   const round = van.round!;
-  const clock = useClock();
   return (
     <div className="round" style={{ '--van': color } as React.CSSProperties}>
       <header>
@@ -286,20 +265,7 @@ function Round({ van, color, onBack }: { van: TodayVan; color: string; onBack: (
         </div>
         <p>{[van.vehicle, `${round.stops.filter((s) => s.state === 'done').length} of ${round.stops.length} delivered`].filter(Boolean).join(', ')}</p>
       </header>
-      <ol className="round-stops">
-        {round.stops.map((s) => (
-          <li key={s.id} data-state={stateOf(s)}>
-            <b>{s.state === 'done' ? <Icon name="check" size={14} /> : s.state === 'failed' ? <Icon name="close" size={14} /> : s.n}</b>
-            <div>
-              <strong>{s.name}</strong>
-              <span>{s.street}</span>
-              {s.state === 'failed' && <em>Not delivered</em>}
-              {s.late > 0 && <em>{minutes(s.late)} late, promised by {clock(s.promisedUntil!)}</em>}
-            </div>
-            <time>{s.doneAt ? clock(s.doneAt) : s.arrives ? clock(s.arrives) : ''}</time>
-          </li>
-        ))}
-      </ol>
+      <StopRows stops={round.stops} />
       <Link className="round-more" to={`/dashboard/routes/${round.id}`}>Open the route</Link>
     </div>
   );

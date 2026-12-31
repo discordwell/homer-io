@@ -1,5 +1,5 @@
 import { createContext, useContext } from 'react';
-import type { Today, TodayNeed, TodayVan } from '@homer-io/shared';
+import type { Today, TodayNeed, TodayStop, TodayVan } from '@homer-io/shared';
 
 /** The shop's time zone. Every time on the screen is the time on the shop's wall, as on the planning board. */
 export const ShopZone = createContext<string | undefined>(undefined);
@@ -8,6 +8,17 @@ export function useClock(): (iso: string) => string {
   const timeZone = useContext(ShopZone);
   return (iso) => new Date(iso).toLocaleTimeString([], { timeZone, hour: 'numeric', minute: '2-digit' }).replace(' ', '\u00a0');
 }
+/** "1:00 PM – 3:00 PM"; "by 10:00 AM" when it may come any time of the day before. */
+export function usePromise(): (from: string | null, until: string | null) => string {
+  const timeZone = useContext(ShopZone);
+  const clock = useClock();
+  return (from, until) => {
+    if (!until) return from ? `from ${clock(from)}` : '';
+    const midnight = !from || new Date(from).toLocaleTimeString('en-GB', { timeZone, hour: '2-digit', minute: '2-digit' }) === '00:00';
+    return midnight ? `by ${clock(until)}` : `${clock(from)} – ${clock(until)}`;
+  };
+}
+export const stateOf = (s: TodayStop) => (s.state === 'open' || s.state === 'next' ? (s.late ? 'late' : s.state) : s.state);
 export const first = (name: string) => name.split(' ')[0];
 export const many = (n: number, one: string, more = `${one}s`) => `${n} ${n === 1 ? one : more}`;
 

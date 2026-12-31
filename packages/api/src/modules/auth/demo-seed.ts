@@ -8,6 +8,7 @@ import { routes } from '../../lib/db/schema/routes.js';
 import { orgSettings } from '../../lib/db/schema/settings.js';
 import { tenants } from '../../lib/db/schema/tenants.js';
 import { vehicles } from '../../lib/db/schema/vehicles.js';
+import { dayOrigin, localDate } from '../../lib/local-day.js';
 import type { GeneratedAddress } from '../../lib/geocoding.js';
 import { startDay } from '../demo/day.js';
 import { flowerItem, personName, phoneNumber } from '../demo/flower-orders.js';
@@ -65,7 +66,7 @@ export async function seedDemoOrg(tenantId: string, near?: { lat?: number; lng?:
 
   await Promise.all([
     db.insert(notificationTemplates).values(TEMPLATES.map((t) => ({ ...t, tenantId, isActive: true }))),
-    seedPastDays(tenantId, team.map((d) => d.id), vans.map((v) => v.id), places, shop),
+    seedPastDays(tenantId, team.map((d) => d.id), vans.map((v) => v.id), places, shop, tenant?.timezone),
     startDay(tenantId),
   ]);
 }
@@ -99,17 +100,21 @@ const PROFILES = [
   { success: 0.95, minutes: 13 },
 ];
 
+const MINUTE = 60_000;
+const HALF_HOUR = 30 * MINUTE;
+const HOUR = 60 * MINUTE;
+
 /** 90 days of about 700 orders. Volume grows, weekends are quiet, Tuesdays go wrong twice as often. */
-export async function seedPastDays(tenantId: string, driverIds: string[], vehicleIds: string[], places: GeneratedAddress[], shop: GeneratedAddress): Promise<void> {
+export async function seedPastDays(tenantId: string, driverIds: string[], vehicleIds: string[], places: GeneratedAddress[], shop: GeneratedAddress, zone = 'America/Los_Angeles'): Promise<void> {
   const rand = seededRandom(42);
   const pastRoutes: (typeof routes.$inferInsert)[] = [];
   const pastOrders: (typeof orders.$inferInsert & { round: number })[] = [];
   const depotAddress = { street: shop.name, city: shop.city, state: shop.state, zip: shop.zip };
 
   for (let daysAgo = 90; daysAgo >= 1; daysAgo--) {
-    const date = new Date();
-    date.setDate(date.getDate() - daysAgo);
-    const day = date.getDay();
+    const date = localDate(new Date(Date.now() - daysAgo * 24 * HOUR), zone);
+    const midnight = dayOrigin(date, zone).getTime();
+    const day = new Date(`${date}T12:00:00Z`).getUTCDay();
     const base = 5 + ((90 - daysAgo) / 90) * 10;
     const volume = Math.round(base * (day === 0 || day === 6 ? 0.4 : 1) + (rand() - 0.5) * 4);
     if (volume <= 0) continue;
@@ -119,18 +124,18 @@ export async function seedPastDays(tenantId: string, driverIds: string[], vehicl
       const who = (daysAgo * 3 + r) % driverIds.length;
       const profile = PROFILES[who % PROFILES.length];
       const stops = Math.min(Math.ceil(volume / rounds), 8);
-      const start = new Date(date.getFullYear(), date.getMonth(), date.getDate(), 9 + r * 2, Math.floor(rand() * 30)).getTime();
+      const start = midnight + (9 + r * 2) * HOUR + Math.floor(rand() * 30) * MINUTE;
       let clock = start;
       let delivered = 0;
 
       for (let i = 0; i < stops; i++) {
         const place = places[Math.floor(rand() * places.length)];
-        clock += profile.minutes * (0.6 + rand() * 0.8) * 60_000;
+        clock += profile.minutes * (0.6 + rand() * 0.8) * MINUTE;
         const ok = rand() > (1 - profile.success) * (day === 2 ? 2 : 1);
         const failure = ok ? null : pickFailure(rand());
         const promised = rand() < 0.7;
         // One in twelve comes after the promised time.
-        const end = rand() < 0.08 ? clock - 10 * 60_000 : clock + rand() * 100 * 60_000;
+        const end = rand() < 0.08 ? Math.floor((clock - 10 * MINUTE) / HALF_HOUR) * HALF_HOUR : Math.ceil((clock + rand() * 100 * MINUTE) / HALF_HOUR) * HALF_HOUR;
         if (ok) delivered++;
         pastOrders.push({
           round: pastRoutes.length,
@@ -142,11 +147,11 @@ export async function seedPastDays(tenantId: string, driverIds: string[], vehicl
           deliveryLng: String(place.lng),
           status: ok ? 'delivered' : 'failed',
           stopSequence: i + 1,
-          createdAt: new Date(start - (1 + rand() * 3) * 3_600_000),
+          createdAt: new Date(start - (1 + rand() * 3) * HOUR),
           completedAt: new Date(clock),
           failureCategory: failure?.[0] ?? null,
           failureReason: failure?.[1] ?? null,
-          timeWindowStart: promised ? new Date(end - 2 * 3_600_000) : null,
+          timeWindowStart: promised ? new Date(end - 2 * HOUR) : null,
           timeWindowEnd: promised ? new Date(end) : null,
           customFields: { item: flowerItem() },
         });
@@ -154,7 +159,7 @@ export async function seedPastDays(tenantId: string, driverIds: string[], vehicl
 
       pastRoutes.push({
         tenantId,
-        name: `${date.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}, round ${r + 1}`,
+        name: `${new Date(midnight).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: zone })}, round ${r + 1}`,
         status: 'completed',
         driverId: driverIds[who],
         vehicleId: vehicleIds[who % vehicleIds.length],
@@ -163,12 +168,12 @@ export async function seedPastDays(tenantId: string, driverIds: string[], vehicl
         depotLng: String(shop.lng),
         totalStops: stops,
         completedStops: delivered,
-        totalDuration: Math.round((clock - start) / 60_000),
+        totalDuration: Math.round((clock - start) / MINUTE),
         totalDistance: (stops * (2 + rand() * 3)).toFixed(1),
         plannedStartAt: new Date(start),
-        actualStartAt: new Date(start + Math.floor(rand() * 10) * 60_000),
-        actualEndAt: new Date(clock + 15 * 60_000),
-        createdAt: new Date(start - 30 * 60_000),
+        actualStartAt: new Date(start + Math.floor(rand() * 10) * MINUTE),
+        actualEndAt: new Date(clock + 15 * MINUTE),
+        createdAt: new Date(start - 30 * MINUTE),
       });
     }
   }

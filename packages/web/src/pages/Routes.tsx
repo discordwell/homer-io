@@ -1,106 +1,64 @@
-import { useEffect, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
-import { useRoutesStore } from '../stores/routes.js';
-import { DataTable, type Column } from '../components/DataTable.js';
-import { Badge } from '../components/Badge.js';
-import { Pill } from '../components/Pill.js';
-import { Bar } from '../components/Bar.js';
-import { ConfirmDialog } from '../components/ConfirmDialog.js';
-import { EmptyState } from '../components/EmptyState.js';
+import { useCallback, useEffect, useState } from 'react';
+import { Link, useSearchParams } from 'react-router-dom';
+import type { RouteDays, RouteLine } from '@homer-io/shared';
+import { api } from '../api/client.js';
+import { Icon } from '../components/icons.js';
 import { LoadingSpinner } from '../components/LoadingSpinner.js';
-import { useToast } from '../components/Toast.js';
-import { C, F, primaryBtnStyle, secondaryBtnStyle } from '../theme.js';
+import { vanColor } from '../components/map/van-colors.js';
+import { far } from '../components/plan/words.js';
+import { dayName, daySummary, stateInWords } from '../components/routes/words.js';
+import { ShopZone, many, useClock } from '../components/today/words.js';
+import '../components/today/today.css';
+import '../components/routes/routes.css';
 
-const statusColors: Record<string, string> = {
-  draft: 'dim', planned: 'blue', in_progress: 'yellow', completed: 'green', cancelled: 'red',
-};
-
+/** Every day with its routes, the newest first. A day opens. */
 export function RoutesPage() {
-  const { routes, page, totalPages, loading, statusFilter, fetchRoutes, deleteRoute, setStatusFilter } = useRoutesStore();
-  const navigate = useNavigate();
-  const { toast } = useToast();
-  const [deleteId, setDeleteId] = useState<string | null>(null);
+  const [list, setList] = useState<RouteDays | null>(null);
+  const [failed, setFailed] = useState('');
+  // The open day is in the address, so that the way back from a route finds it open.
+  const [params, setParams] = useSearchParams();
+  const open = params.get('day') ?? list?.today;
 
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  useEffect(() => { fetchRoutes(); }, [statusFilter]);
+  const load = useCallback((before?: string | null) => api.get<RouteDays>(`/routes/days${before ? `?before=${before}` : ''}`).then(
+    (next) => { setList((old) => (before && old ? { ...next, days: [...old.days, ...next.days] } : next)); setFailed(''); },
+    (err) => setFailed(err instanceof Error ? err.message : 'That did not work'),
+  ), []);
+  useEffect(() => { void load(); }, [load]);
 
-  const columns: Column<typeof routes[0]>[] = [
-    { key: 'name', header: 'Route Name' },
-    { key: 'status', header: 'Status', render: (r) => <Badge color={statusColors[r.status]}>{r.status.replace('_', ' ')}</Badge> },
-    { key: 'totalStops', header: 'Stops', width: 70 },
-    {
-      key: 'progress', header: 'Progress', width: 150,
-      render: (r) => {
-        const pct = r.totalStops > 0 ? (r.completedStops / r.totalStops) * 100 : 0;
-        return (
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-            <Bar val={pct} color={pct === 100 ? C.green : C.accent} />
-            <span style={{ fontSize: 12, color: C.dim, whiteSpace: 'nowrap' }}>{r.completedStops}/{r.totalStops}</span>
-          </div>
-        );
-      },
-    },
-    {
-      key: 'createdAt', header: 'Created', width: 100,
-      render: (r) => new Date(r.createdAt).toLocaleDateString(),
-    },
-    {
-      key: 'actions', header: '', width: 50,
-      render: (r) => (
-        <button onClick={(e) => { e.stopPropagation(); setDeleteId(r.id); }}
-          style={{ background: 'none', border: 'none', color: C.red, cursor: 'pointer', fontSize: 13, fontFamily: F.body }}>Del</button>
-      ),
-    },
-  ];
-
-  async function handleDelete() {
-    if (!deleteId) return;
-    try {
-      await deleteRoute(deleteId);
-      toast('Route deleted', 'success');
-    } catch (err) {
-      toast(err instanceof Error ? err.message : 'Failed', 'error');
-    }
-    setDeleteId(null);
-  }
-
-  if (loading && routes.length === 0) return <LoadingSpinner />;
+  if (!list) return failed ? <div className="days-none"><p>{failed}</p><button type="button" className="today-go" onClick={() => void load()}>Try again</button></div> : <LoadingSpinner />;
+  if (!list.days.length) return <div className="days-none"><p>No routes yet.</p><Link className="today-go" to="/dashboard/dispatch">Plan the day</Link></div>;
 
   return (
-    <div>
-      <div className="page-header" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 24 }}>
-        <div>
-          <h2 style={{ fontFamily: F.display, fontSize: 24, marginBottom: 4 }}>Routes</h2>
-          <p style={{ color: C.dim, fontSize: 14 }}>Plan and manage delivery routes</p>
-        </div>
-        <div className="page-header-actions" style={{ display: 'flex', gap: 8 }}>
-          <button onClick={() => navigate('/dashboard/routes/new')} style={secondaryBtnStyle}>New route</button>
-          <button onClick={() => navigate('/dashboard/dispatch')} style={primaryBtnStyle}>Plan the day</button>
-        </div>
+    <ShopZone value={list.timezone}>
+      <div className="days">
+        <h1>Routes</h1>
+        <ol>
+          {list.days.map(({ date, routes }) => (
+            <li key={date}>
+              <button type="button" className="day-head" aria-expanded={open === date} onClick={() => setParams({ day: open === date ? '' : date }, { replace: true })}>
+                <span><strong>{dayName(date, list.today)}</strong><small>{daySummary(routes)}</small></span>
+                <Icon name="forward" />
+              </button>
+              {open === date && <ul>{routes.map((r) => <li key={r.id}><DayRoute route={r} units={list.units} /></li>)}</ul>}
+            </li>
+          ))}
+        </ol>
+        {list.before && <button type="button" className="days-more" onClick={() => void load(list.before)}>Earlier days</button>}
       </div>
+    </ShopZone>
+  );
+}
 
-      <div className="filter-pills" style={{ display: 'flex', gap: 8, marginBottom: 20 }}>
-        <Pill active={!statusFilter} onClick={() => setStatusFilter('')}>All</Pill>
-        {['draft', 'planned', 'in_progress', 'completed', 'cancelled'].map(s => (
-          <Pill key={s} active={statusFilter === s} onClick={() => setStatusFilter(s === statusFilter ? '' : s)}>
-            {s.replace('_', ' ')}
-          </Pill>
-        ))}
-      </div>
-
-      {routes.length === 0 ? (
-        <EmptyState icon="🗺️" title="No routes yet" description="Plan the day and they appear here."
-          action={<button onClick={() => navigate('/dashboard/dispatch')} style={primaryBtnStyle}>Plan the day</button>} />
-      ) : (
-        <div style={{ background: C.bg2, borderRadius: 12, border: `1px solid ${C.borderStrong}`, padding: 16 }}>
-          <DataTable columns={columns} data={routes}
-            onRowClick={(r) => navigate(`/dashboard/routes/${r.id}`)}
-            pagination={{ page, totalPages, onPageChange: fetchRoutes }} />
-        </div>
-      )}
-
-      <ConfirmDialog open={!!deleteId} onClose={() => setDeleteId(null)} onConfirm={handleDelete}
-        title="Delete Route" message="Are you sure? Orders will be unassigned." />
-    </div>
+function DayRoute({ route, units }: { route: RouteLine; units: RouteDays['units'] }) {
+  const clock = useClock();
+  const { driver, from, to } = route;
+  return (
+    <Link className="day-route" to={`/dashboard/routes/${route.id}`} style={{ '--van': driver ? vanColor(driver.color).line : 'var(--border-strong)' } as React.CSSProperties}>
+      <i />
+      <b>{driver?.name ?? 'No driver'}</b>
+      <span>{stateInWords(route)}</span>
+      <span>{many(route.stops, 'stop')}, {far(route.meters, units)}</span>
+      <span>{from && clock(from)}{from && to && ' – '}{to && clock(to)}</span>
+    </Link>
   );
 }

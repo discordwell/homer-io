@@ -856,8 +856,7 @@ h1, h2, h3, h4, h5, h6 {
 
 /* Fluid page heading font sizes — overrides inline fontSize: 24 */
 .dashboard-main h2,
-.demo-main h2,
-.route-detail-header h2 {
+.demo-main h2 {
   font-size: var(--page-heading) !important;
 }
 
@@ -1010,16 +1009,6 @@ h1, h2, h3, h4, h5, h6 {
   flex-shrink: 0;
 }
 
-.auto-dispatch-stats {
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-}
-
-@media (min-width: 980px) {
-  .auto-dispatch-layout {
-    grid-template-columns: minmax(0, 1.1fr) minmax(300px, 0.9fr);
-  }
-}
-
 @media (max-width: 900px) {
   .search-row {
     flex-direction: column !important;
@@ -1037,65 +1026,6 @@ h1, h2, h3, h4, h5, h6 {
   .bulk-action-bar select,
   .bulk-action-bar button {
     min-height: 42px;
-  }
-}
-
-@media (max-width: 720px) {
-  .auto-dispatch-stats {
-    grid-template-columns: 1fr;
-  }
-}
-
-/* ---- Fluid Route Builder two-column layout ---- */
-
-.route-builder-grid {
-  grid-template-columns: 1fr !important;
-}
-
-.route-builder-grid > div:first-child {
-  min-height: 300px;
-}
-
-@media (min-width: 900px) {
-  .route-builder-grid {
-    grid-template-columns: 1fr clamp(300px, 35vw, 400px) !important;
-  }
-
-  .route-builder-grid > div:first-child {
-    min-height: 0;
-  }
-}
-
-/* ---- Fluid Route Detail ---- */
-
-@media (max-width: 700px) {
-  .route-detail-header {
-    flex-direction: column !important;
-    align-items: flex-start !important;
-    gap: 12px !important;
-  }
-
-  .route-detail-header > div:last-child {
-    width: 100%;
-    display: flex;
-    gap: 8px;
-  }
-
-  .route-detail-header > div:last-child button {
-    flex: 1;
-    min-height: 44px;
-    justify-content: center;
-  }
-}
-
-@media (max-width: 640px) {
-  .route-detail-stop {
-    flex-wrap: wrap;
-    gap: 8px !important;
-  }
-
-  .route-detail-stop > div:first-child {
-    flex: 1 1 100%;
   }
 }
 

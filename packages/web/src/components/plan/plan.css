@@ -142,7 +142,7 @@ body.pb-holding, body.pb-holding * { cursor: grabbing !important; }
 .pb-panel h3 { padding-right: 34px; font: 700 19px/1.25 var(--fd); }
 .pb-street { margin-top: 2px !important; font-size: 14px; color: var(--t2); }
 .pb-facts { display: grid; gap: 4px; margin-top: 12px !important; font-size: 14px; }
-.pb-facts div { display: flex; gap: 10px; }
+.pb-facts > div { display: flex; align-items: center; gap: 10px; }
 .pb-facts dt { width: 68px; color: var(--t2); }
 .pb-facts .pb-plain { margin: -4px 0 -4px auto; }
 .pb-plain { min-height: 30px; padding: 0 8px; border: 0; border-radius: 8px; background: none; color: var(--accent-text) !important; font-size: 13.5px !important; font-weight: 600 !important; }
@@ -187,6 +187,7 @@ body.pb-holding, body.pb-holding * { cursor: grabbing !important; }
 .pb[data-narrow] .pb-find input { font-size: 16px; }
 .pb[data-narrow] .pb-times input { height: 48px; font-size: 16px; }
 .pb[data-narrow] .pb-save, .pb[data-narrow] .pb-plain { min-height: 46px; font-size: 15px !important; }
+.pb[data-narrow] .pb-facts > div > .pb-plain { margin: -11px -8px -11px auto; }
 .pb[data-narrow] .pb-tray { display: block; }
 .pb[data-narrow] .pb-tray h3 { width: auto; padding: 0 0 8px; }
 .pb[data-narrow] .pb-chips { max-height: 132px; }

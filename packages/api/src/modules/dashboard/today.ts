@@ -1,5 +1,5 @@
 import { and, asc, count, desc, eq, gte, inArray, isNull, lt, min, or } from 'drizzle-orm';
-import type { Today, TodayNeed, TodayStop, TodayVan } from '@homer-io/shared';
+import type { Today, TodayNeed, TodayVan } from '@homer-io/shared';
 import { db } from '../../lib/db/index.js';
 import { drivers } from '../../lib/db/schema/drivers.js';
 import { orders } from '../../lib/db/schema/orders.js';
@@ -9,44 +9,15 @@ import { tenants } from '../../lib/db/schema/tenants.js';
 import { vehicles } from '../../lib/db/schema/vehicles.js';
 import { dayOrigin, localDate } from '../../lib/local-day.js';
 import type { DaySettings } from '../dispatch/day.js';
-import { getOsrmETAs } from '../../lib/routing/index.js';
+import { arrivals, isOpen, lineOf, placeOf, stopOf, streetOf } from '../routes/stops.js';
 
 const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
-/** Less than this is not worth a call. */
-const LATE_MIN = 5;
 const NOT_LEFT_MIN = 10;
 /** Orders promised for later than this are not today's work. */
 const AHEAD = 12 * HOUR;
 /** A day ends at four in the morning. */
 const NIGHT = 4 * HOUR;
-
-type Order = typeof orders.$inferSelect;
-
-const place = (lat: string | null, lng: string | null): [number, number] | null => (lat && lng ? [Number(lng), Number(lat)] : null);
-const streetOf = (o: Order) => (o.deliveryAddress as { street?: string } | null)?.street ?? '';
-
-function stopOf(o: Order, arrives: Date | null, now: number, next = false): TodayStop {
-  const done = o.status === 'delivered';
-  const failed = o.status === 'failed' || o.status === 'returned';
-  const due = o.timeWindowEnd?.getTime();
-  const late = done || failed || !due ? 0 : Math.round((Math.max(arrives?.getTime() ?? 0, now) - due) / MINUTE);
-  return {
-    id: o.id,
-    n: o.stopSequence ?? 0,
-    name: o.recipientName,
-    street: streetOf(o),
-    phone: o.recipientPhone,
-    note: o.notes,
-    at: place(o.deliveryLat, o.deliveryLng),
-    state: done ? 'done' : failed ? 'failed' : next ? 'next' : 'open',
-    promisedFrom: o.timeWindowStart?.toISOString() ?? null,
-    promisedUntil: o.timeWindowEnd?.toISOString() ?? null,
-    arrives: arrives?.toISOString() ?? null,
-    doneAt: o.completedAt?.toISOString() ?? null,
-    late: late > LATE_MIN ? late : 0,
-  };
-}
 
 /** Everything the first screen shows, in one answer. */
 export async function getToday(tenantId: string, now = Date.now()): Promise<Today> {
@@ -82,20 +53,12 @@ export async function getToday(tenantId: string, now = Date.now()): Promise<Toda
   const vans = await Promise.all(team.map(async ({ driver, vehicle }): Promise<TodayVan> => {
     const mine = rounds.filter((r) => r.driverId === driver.id && r.status !== 'draft');
     const round = mine.find((r) => r.status === 'in_progress') ?? mine[0];
-    const at = place(driver.currentLat, driver.currentLng);
+    const at = placeOf(driver.currentLat, driver.currentLng);
     const running = round?.status === 'in_progress';
     const list = round ? onRounds.filter((o) => o.routeId === round.id) : [];
-    const ahead = list.filter((o) => !['delivered', 'failed', 'returned'].includes(o.status));
+    const ahead = list.filter(isOpen);
 
-    // The estimate counts the time at the door; a customer waits for the van to arrive.
-    const arrives = new Map<string, Date>();
-    if (running && at && ahead.length) {
-      const placed = ahead.filter((o) => o.deliveryLat && o.deliveryLng);
-      const { stops } = await getOsrmETAs(round.id, [at[1], at[0]], placed.map((o) => ({
-        orderId: o.id, sequence: o.stopSequence ?? 0, lat: Number(o.deliveryLat), lng: Number(o.deliveryLng), serviceDurationMinutes: o.serviceDurationMinutes ?? 4,
-      })), vehicle?.type ?? 'van');
-      stops.forEach((s, i) => { if (s.etaMinutes !== null) arrives.set(s.orderId, new Date(now + (s.etaMinutes - (placed[i].serviceDurationMinutes ?? 4)) * MINUTE)); });
-    }
+    const arrives = running && at ? await arrivals(round.id, at, ahead, vehicle?.type ?? 'van', now) : new Map<string, Date>();
     const stops = list.map((o) => stopOf(o, arrives.get(o.id) ?? null, now, running && o.id === ahead[0]?.id));
     for (const stop of stops) if (stop.late) needs.push({ kind: 'late', vanId: driver.id, stop });
     const waited = round && !running && round.plannedStartAt ? Math.round((now - round.plannedStartAt.getTime()) / MINUTE) : 0;
@@ -136,9 +99,4 @@ export async function getToday(tenantId: string, now = Date.now()): Promise<Toda
       id: order.id, name: order.recipientName, street: streetOf(order), at: (order.completedAt ?? order.updatedAt).toISOString(), ok: order.status === 'delivered', vanId: driverId,
     })),
   };
-}
-
-function lineOf(waypoints: unknown): string | null {
-  const line = Array.isArray(waypoints) ? waypoints[0] : null;
-  return typeof line === 'string' && line ? line : null;
 }

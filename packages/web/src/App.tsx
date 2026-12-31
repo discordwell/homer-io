@@ -20,7 +20,6 @@ const VehiclesPage = lazy(() => import('./pages/Vehicles.js').then((module) => (
 const DriversPage = lazy(() => import('./pages/Drivers.js').then((module) => ({ default: module.DriversPage })));
 const OrdersPage = lazy(() => import('./pages/Orders.js').then((module) => ({ default: module.OrdersPage })));
 const RoutesPage = lazy(() => import('./pages/Routes.js').then((module) => ({ default: module.RoutesPage })));
-const RouteBuilderPage = lazy(() => import('./pages/RouteBuilder.js').then((module) => ({ default: module.RouteBuilderPage })));
 const RouteDetailPage = lazy(() => import('./pages/RouteDetail.js').then((module) => ({ default: module.RouteDetailPage })));
 const AnalyticsPage = lazy(() => import('./pages/Analytics.js').then((module) => ({ default: module.AnalyticsPage })));
 const SettingsPage = lazy(() => import('./pages/Settings.js').then((module) => ({ default: module.SettingsPage })));
@@ -106,7 +105,7 @@ export function App() {
           <Route path="fleet/drivers" element={<DriversPage />} />
           <Route path="orders" element={<OrdersPage />} />
           <Route path="routes" element={<RoutesPage />} />
-          <Route path="routes/new" element={<RouteBuilderPage />} />
+          <Route path="routes/new" element={<Navigate to="/dashboard/dispatch" replace />} />
           <Route path="routes/:id" element={<RouteDetailPage />} />
           <Route path="dispatch" element={<DispatchPage />} />
           <Route path="messages" element={<MessagesPage />} />

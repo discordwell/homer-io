@@ -140,20 +140,9 @@ describe('Mobile Responsive: Page class bindings', () => {
     expect(vehicles).toContain('page-header');
   });
 
-  it('Routes page has page-header and filter-pills classes', () => {
-    const routes = readSrc('../pages/Routes.tsx');
-    expect(routes).toContain('page-header');
-    expect(routes).toContain('filter-pills');
-  });
-
   it('Analytics page has kpi-grid class', () => {
     const analytics = readSrc('../pages/Analytics.tsx');
     expect(analytics).toContain('kpi-grid');
-  });
-
-  it('RouteDetail page has kpi-grid class', () => {
-    const routeDetail = readSrc('../pages/RouteDetail.tsx');
-    expect(routeDetail).toContain('kpi-grid');
   });
 
   it('Settings page has settings-tabs class', () => {

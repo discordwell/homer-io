@@ -1,0 +1,42 @@
+/* The days with their routes */
+.days { max-width: 860px; margin: 0 auto; font-family: var(--fb); color: var(--t1); }
+.days h1 { margin: 0 0 18px; font: 700 24px/1.2 var(--fd); }
+.days ol, .days ul { list-style: none; margin: 0; padding: 0; }
+.days > ol { display: grid; gap: 8px; }
+.days > ol > li { border: 1px solid var(--border); border-radius: 14px; background: var(--bg2); overflow: hidden; }
+.day-head { display: flex; align-items: center; gap: 14px; width: 100%; min-height: 64px; padding: 8px 18px; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.day-head:hover, .day-route:hover { background: var(--bg-card); }
+.day-head span { flex: 1; min-width: 0; }
+.day-head strong { display: block; font-size: 17px; font-weight: 650; }
+.day-head small { display: block; margin-top: 1px; font-size: 14px; color: var(--t2); font-variant-numeric: tabular-nums; }
+.day-head svg { flex: none; color: var(--t2); transform: rotate(90deg); transition: transform .15s; }
+.day-head[aria-expanded='true'] svg { transform: rotate(-90deg); }
+.day-route { display: grid; grid-template-columns: 5px minmax(0, 1fr) minmax(0, 1.7fr) 120px 160px; align-items: center; gap: 14px; min-height: 54px; padding: 8px 18px; border-top: 1px solid var(--border2); color: var(--t1); text-decoration: none; font-size: 14.5px; font-variant-numeric: tabular-nums; }
+.day-route i { width: 5px; height: 28px; border-radius: 3px; background: var(--van); }
+.day-route b { font-weight: 650; }
+.day-route :is(b, span) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.day-route span { color: var(--t2); }
+.day-route span:last-child { text-align: right; }
+.days :is(button, a):focus-visible { outline: 2px solid var(--accent-text); outline-offset: -2px; }
+.days-more { display: block; min-height: 48px; margin: 14px auto 0; padding: 0 22px; border: 1px solid var(--border-strong); border-radius: 12px; background: none; color: var(--t1); font: 600 14.5px var(--fb); cursor: pointer; }
+.days-none { display: grid; justify-items: center; gap: 16px; padding: 80px 20px; color: var(--t2); font: 16px var(--fb); text-align: center; }
+
+@media (max-width: 768px) {
+  .day-head { padding: 8px 16px; }
+  .day-route { grid-template-columns: 5px minmax(0, 1fr) auto; gap: 1px 12px; padding: 9px 16px; }
+  .day-route i { grid-row: 1 / 3; height: 36px; }
+  .day-route b { font-size: 15.5px; }
+  .day-route span:nth-of-type(1) { grid-area: 2 / 2 / 3 / 4; }
+  .day-route span:nth-of-type(2) { display: none; }
+  .day-route span:last-child { grid-area: 1 / 3; font-size: 14px; }
+}
+
+/* One route, beside its map: the frame and the stops are those of Today */
+.sheet-state { margin: 10px 0 0 !important; font-size: 16px !important; font-weight: 600; color: var(--t1) !important; }
+.sheet-facts { display: flex; flex-wrap: wrap; gap: 2px 16px; margin: 3px 0 0; font-size: 14px; color: var(--t2); font-variant-numeric: tabular-nums; }
+.sheet-do { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
+.sheet-end { display: flex; justify-content: space-between; gap: 12px; margin: 0; padding-left: 40px; font-size: 13.5px; color: var(--t2); }
+.sheet-end + .round-stops { margin-top: 14px !important; }
+.sheet-first { margin-top: 22px; }
+.round-who .sheet-swatch { flex: none; width: 6px; height: 28px; margin-right: 11px; border-radius: 3px; background: var(--van); }
+.round-who .sheet-swatch + h1 { flex: 1; }
