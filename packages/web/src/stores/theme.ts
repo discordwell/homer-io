@@ -34,8 +34,12 @@ function isThemeMode(value: unknown): value is ThemeMode {
   return value === 'light' || value === 'dark' || value === 'system';
 }
 
-/** Read the persisted mode. Storage can throw (Safari private mode). */
+/**
+ * Read the persisted mode. Storage can throw (Safari private mode).
+ * A customer on the tracking page never chose a theme: that page follows the phone.
+ */
 export function readStoredMode(): ThemeMode {
+  if (globalThis.location?.pathname.startsWith('/track/')) return 'system';
   try {
     const raw = globalThis.localStorage?.getItem(THEME_STORAGE_KEY);
     return isThemeMode(raw) ? raw : DEFAULT_MODE;

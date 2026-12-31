@@ -58,7 +58,7 @@ export function buildTracking(facts: TrackingFacts, now: Date): TrackingData {
       from: (over || order.showSender) && order.senderName ? firstName(order.senderName) : null,
       message: over ? order.giftMessage : null,
     } : null,
-    todo: over || state.is === 'cancelled' ? [] : todos(order, industry),
+    todo: over || state.is === 'missed' || state.is === 'cancelled' ? [] : todos(order, industry),
     wish: {
       place: order.customerPlace === 'again' && state.is !== 'missed' ? null : order.customerPlace as DeliveryPlace | null,
       note: order.customerNote,
