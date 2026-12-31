@@ -221,8 +221,11 @@ export async function enqueueCustomerNotification(
         .from(proofOfDelivery)
         .where(eq(proofOfDelivery.orderId, orderId))
         .limit(1);
-      const urls = (pod?.photoUrls ?? []) as string[];
-      deliveryPhotoUrl = urls[0] || '';
+      const [photo] = (pod?.photoUrls ?? []) as string[];
+      if (photo) {
+        const { podLink } = await import('../pod/service.js');
+        deliveryPhotoUrl = new URL(podLink(tenantId, photo, 30), config.app.apiUrl).href;
+      }
     } catch { /* no POD yet */ }
   }
 

@@ -1,3 +1,5 @@
+import { fileURLToPath } from 'url';
+
 const isProduction = process.env.NODE_ENV === 'production';
 
 // eslint-disable-next-line @typescript-eslint/no-unused-vars -- kept alongside requireEnvAlways for future use
@@ -113,12 +115,15 @@ export const config = {
       : (isProduction ? [frontendUrl] : ['http://localhost:3001']),
   },
 
-  minio: {
-    endpoint: process.env.MINIO_ENDPOINT || 'localhost',
-    port: Number(process.env.MINIO_PORT) || 9000,
-    accessKey: process.env.MINIO_ACCESS_KEY || 'homer',
-    secretKey: process.env.MINIO_SECRET_KEY || 'homerdev123',
-    bucket: process.env.MINIO_BUCKET || 'homer',
+  /** Photos, signatures, manifests: MinIO when MINIO_ENDPOINT is set, a plain folder otherwise. */
+  files: {
+    minio: process.env.MINIO_ENDPOINT ? {
+      endpoint: process.env.MINIO_ENDPOINT,
+      port: Number(process.env.MINIO_PORT) || 9000,
+      accessKey: process.env.MINIO_ACCESS_KEY || 'homer',
+      secretKey: process.env.MINIO_SECRET_KEY || 'homerdev123',
+    } : null,
+    dir: process.env.FILES_DIR || fileURLToPath(new URL('../data/files', import.meta.url)),
   },
 
   anthropic: {
