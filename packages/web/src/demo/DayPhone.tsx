@@ -4,9 +4,7 @@ import '../components/driver/driver.css';
 import { TrackingView } from '../components/tracking/TrackingView.js';
 import type { Day, HomeChoice } from './day.js';
 import type { Now } from './now.js';
-import { customerInFocus, driverOf, msOf, trackingOf } from './phones.js';
-
-export type PhoneSide = 'customer' | 'driver';
+import { customerInFocus, driverOf, msOf, trackingOf, type PhoneSide } from './phones.js';
 
 const nothing = () => {};
 
@@ -31,11 +29,4 @@ export function DayPhone({ day, now, side, picked, onHome }: { day: Day; now: No
       onWish={async (wish) => { if (now.decision?.id === 'home' && (wish.place === 'again' || wish.place === 'neighbor')) onHome(wish.place); }}
       onThanks={async () => {}} />
   );
-}
-
-/** Says whose phone it is. */
-export function phoneOwner(day: Day, now: Now, side: PhoneSide, picked: string | null): string {
-  const customer = customerInFocus(day, now, picked);
-  if (side === 'customer') return day.data.orders.find((o) => o.id === customer)?.name ?? '';
-  return (now.vans.find((v) => v.id === (picked ?? now.decision?.van ?? now.orders.get(customer ?? '')?.van)) ?? now.vans[0]).name;
 }

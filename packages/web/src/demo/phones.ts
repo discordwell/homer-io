@@ -104,3 +104,11 @@ export function driverOf(day: Day, now: Now, van: VanNow): { route: DriverRoute;
   };
 }
 
+export type PhoneSide = 'customer' | 'driver';
+
+/** Says whose phone it is. */
+export function phoneOwner(day: Day, now: Now, side: PhoneSide, picked: string | null): string {
+  const customer = customerInFocus(day, now, picked);
+  if (side === 'customer') return day.data.orders.find((o) => o.id === customer)?.name ?? '';
+  return (now.vans.find((v) => v.id === (picked ?? now.decision?.van ?? now.orders.get(customer ?? '')?.van)) ?? now.vans[0]).name;
+}

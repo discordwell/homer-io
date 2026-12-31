@@ -10,7 +10,8 @@ import { usePlayback } from './usePlayback.js';
 import { AskHomer } from './AskHomer.js';
 import { DayEnd } from './DayEnd.js';
 import { DecisionCard, EventList, ShopTabs, Timeline, VanList } from './parts.js';
-import { DayPhone, phoneOwner, type PhoneSide } from './Phones.js';
+import { DayPhone } from './DayPhone.js';
+import { phoneOwner, type PhoneSide } from './phones.js';
 import { SandboxDialog } from './SandboxForm.js';
 import './demo.css';
 
