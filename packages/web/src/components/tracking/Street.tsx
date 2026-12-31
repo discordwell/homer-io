@@ -15,6 +15,7 @@ const HOUSES = 5;
 const FREE = 76;
 const VAN_LENGTH = 90;
 const SHOP = -716;
+const HOME_HEIGHT = 171;
 
 /** Where the picture is taken: what of the street has to be seen. */
 interface Scene {
@@ -83,12 +84,12 @@ export function EmptyLot() {
 /** Sky, road and the quiet part of the street, seen through a window as wide as the page. */
 function Stage({ see: [from, to], height, children }: { see: [number, number]; height: number; children: React.ReactNode }) {
   const [box, width] = useWidth();
-  const zoom = Math.min(width / (to - from), height > 240 ? 1.45 : 1.2);
   const ground = height - 26;
+  const zoom = Math.min(width / (to - from), ground / HOME_HEIGHT);
   return (
     <svg ref={box} className="tk-street" height={height} aria-hidden="true">
       <rect y={ground} width="100%" height={26} fill="var(--tk-road)" />
-      <g className="tk-eye" style={{ transform: `translate(${width / 2}px, ${ground}px) scale(${zoom}) translate(${-(from + to) / 2}px, 0)` }}>
+      {width > 0 && <g className="tk-eye" style={{ transform: `translate(${width / 2}px, ${ground}px) scale(${zoom}) translate(${-(from + to) / 2}px, 0)` }}>
         <Skyline />
         <path d="M-2400 12 H2400" stroke="#FFFFFF" strokeOpacity=".32" strokeWidth="2" strokeDasharray="15 13" />
         {Array.from({ length: HOUSES }, (_, i) => <House key={i} x={-FREE - (i + 1) * PLOT} look={i} />)}
@@ -97,14 +98,15 @@ function Stage({ see: [from, to], height, children }: { see: [number, number]; h
         <Tree x={256} size={0.9} /><Tree x={458} size={1} />
         {[-782, -844, -906, -990, -1052, -1114].map((x, i) => <House key={x} x={x} look={i + 2} />)}
         {children}
-      </g>
+      </g>}
     </svg>
   );
 }
 
+/** Zero until measured, so that the street does not slide into place when the page opens. */
 function useWidth() {
   const box = useRef<SVGSVGElement>(null);
-  const [width, setWidth] = useState(390);
+  const [width, setWidth] = useState(0);
   useLayoutEffect(() => {
     const el = box.current;
     if (!el) return;

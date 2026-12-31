@@ -17,6 +17,7 @@ export function shopStyle(color: string | null, theme: 'light' | 'dark'): ShopSt
 
   const sky = dark ? tint(0.225, 0.22) : tint(0.95, 0.17);
   const panel = dark ? tint(0.175, 0.11) : '#FFFFFF';
+  const soft = dark ? tint(0.25, 0.25) : tint(0.965, 0.13);
   // Doors, van and buttons: the color itself, unless it would drown in the sky.
   const paint = dark ? toHex([clamp(l, 0.56, 0.85), c, h]) : toHex([clamp(l, 0.25, 0.8), c, h]);
 
@@ -26,7 +27,7 @@ export function shopStyle(color: string | null, theme: 'light' | 'dark'): ShopSt
     '--tk-ink': dark ? tint(0.96, 0.06) : tint(0.25, 0.4),
     '--tk-ink2': dark ? tint(0.79, 0.18) : tint(0.46, 0.4),
     '--tk-line': dark ? tint(0.32, 0.22) : tint(0.89, 0.14),
-    '--tk-soft': dark ? tint(0.25, 0.25) : tint(0.965, 0.13),
+    '--tk-soft': soft,
     '--tk-far': dark ? tint(0.255, 0.32) : tint(0.915, 0.26),
     '--tk-wall1': dark ? tint(0.36, 0.42) : tint(0.86, 0.4),
     '--tk-wall2': dark ? tint(0.32, 0.4) : tint(0.905, 0.3),
@@ -38,8 +39,8 @@ export function shopStyle(color: string | null, theme: 'light' | 'dark'): ShopSt
     '--tk-pane': dark ? tint(0.24, 0.3) : tint(0.97, 0.1),
     '--tk-leaf': dark ? '#2F5B47' : '#7FB08F',
     '--tk-shop': paint,
-    '--tk-on-shop': contrast(paint, '#FFFFFF') >= 4 ? '#FFFFFF' : '#14110F',
-    '--tk-link': readable([l, c, h], [sky, panel], dark),
+    '--tk-on-shop': contrast(paint, '#FFFFFF') >= 4.5 ? '#FFFFFF' : '#14110F',
+    '--tk-link': readable([l, c, h], [sky, panel, soft], dark),
   };
 }
 
@@ -47,7 +48,7 @@ export function shopStyle(color: string | null, theme: 'light' | 'dark'): ShopSt
 function readable([l, c, h]: Lch, grounds: string[], dark: boolean): string {
   let lightness = l;
   let hex = toHex([lightness, c, h]);
-  while (grounds.some((g) => contrast(hex, g) < 4.6) && lightness > 0.05 && lightness < 0.98) {
+  while (grounds.some((g) => contrast(hex, g) < 4.6) && (dark ? lightness < 0.98 : lightness > 0.05)) {
     lightness += dark ? 0.02 : -0.02;
     hex = toHex([lightness, c, h]);
   }

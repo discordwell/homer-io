@@ -22,9 +22,11 @@ export async function getOrgSettings(tenantId: string) {
   const tenantSettingsObj = (tenant?.tenantSettings ?? {}) as Record<string, unknown>;
   const enabledFeatures = Array.isArray(tenantSettingsObj.enabledFeatures) ? tenantSettingsObj.enabledFeatures as string[] : [];
 
+  // Two tabs opening the settings for the first time both insert; the update that changes nothing gives each the row.
   const settings = existing ?? (await db
     .insert(orgSettings)
     .values({ tenantId })
+    .onConflictDoUpdate({ target: orgSettings.tenantId, set: { tenantId } })
     .returning()
   )[0];
 
