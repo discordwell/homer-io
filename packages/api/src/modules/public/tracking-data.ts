@@ -18,7 +18,7 @@ export interface TrackingFacts {
   others: { at: LngLat | null; before: boolean; open: boolean }[];
   arrival: Date | null;
   way: LngLat[] | null;
-  proof: { takenBy: string | null; photos: string[] } | null;
+  proof: { takenBy: string | null; notes: string | null; photos: string[] } | null;
 }
 
 const MINUTE = 60_000;
@@ -81,13 +81,16 @@ function isOnRoad(state: TrackingState): boolean {
 function stateOf(facts: TrackingFacts, now: Date): TrackingState {
   const { order, route } = facts;
   switch (order.status) {
-    case 'delivered':
+    case 'delivered': {
+      const left = whereLeft(facts.proof?.notes ?? '');
       return {
         is: 'delivered',
         at: order.completedAt?.toISOString() ?? null,
-        takenBy: facts.proof?.takenBy ? firstName(facts.proof.takenBy) : null,
+        takenBy: !left && facts.proof?.takenBy ? firstName(facts.proof.takenBy) : null,
+        left,
         photos: PRIVATE.has(facts.industry ?? '') ? [] : facts.proof?.photos ?? [],
       };
+    }
     case 'failed':
       return { is: 'missed', at: order.completedAt?.toISOString() ?? null, why: whyMissed(order) };
     case 'returned':
@@ -101,6 +104,12 @@ function stateOf(facts: TrackingFacts, now: Date): TrackingState {
     return { is: 'planned', day: route.plannedStartAt.toISOString(), window: null };
   }
   return { is: 'received' };
+}
+
+/** The driver's app notes "At the door" or "With a neighbor, 1286". The words themselves stay inside. */
+function whereLeft(notes: string): 'door' | 'neighbor' | null {
+  if (/neighbou?r/i.test(notes)) return 'neighbor';
+  return /\bdoor\b|porch/i.test(notes) ? 'door' : null;
 }
 
 function roadState(facts: TrackingFacts, now: Date): TrackingState {

@@ -22,6 +22,8 @@ export const trackingStateSchema = z.discriminatedUnion('is', [
     at: time.nullable(),
     /** First name of the person who took it. */
     takenBy: z.string().nullable(),
+    /** Where the driver left it when nobody took it. */
+    left: z.enum(['door', 'neighbor']).nullable(),
     photos: z.array(z.string()),
   }),
   z.object({ is: z.literal('missed'), at: time.nullable(), why: z.enum(['not_home', 'no_access', 'wrong_address', 'other']) }),

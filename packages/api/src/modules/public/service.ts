@@ -14,6 +14,7 @@ import { cacheGet, cacheSet } from '../../lib/cache.js';
 import { getWay } from '../../lib/routing/osrm.js';
 import { broadcastToTenant } from '../../lib/ws/index.js';
 import { calculateRouteETAs } from '../eta/service.js';
+import { podLink } from '../pod/service.js';
 import { buildTracking, firstName, isUnderWay, notesWithWish, type TrackingFacts } from './tracking-data.js';
 
 /** Many phones watch one van: the arrival times of a route are worked out once per this many seconds. */
@@ -53,7 +54,7 @@ async function loadFacts(orderId: string): Promise<TrackingFacts> {
   const [others, arrival, proof] = await Promise.all([
     underWay ? loadOthers(order) : [],
     underWay ? arrivalAt(order) : null,
-    order.status === 'delivered' ? loadProof(orderId) : null,
+    order.status === 'delivered' ? loadProof(order) : null,
   ]);
   const isNext = underWay && !others.some((o) => o.before && o.open);
 
@@ -109,13 +110,13 @@ async function wayHome(order: Order, from: [number, number]): Promise<[number, n
   return Promise.race([getWay(from, home).catch(() => null), wait]);
 }
 
-async function loadProof(orderId: string): Promise<TrackingFacts['proof']> {
+async function loadProof(order: Order): Promise<TrackingFacts['proof']> {
   const [pod] = await db
-    .select({ takenBy: proofOfDelivery.recipientNameSigned, photos: proofOfDelivery.photoUrls })
+    .select({ takenBy: proofOfDelivery.recipientNameSigned, notes: proofOfDelivery.notes, photos: proofOfDelivery.photoUrls })
     .from(proofOfDelivery)
-    .where(eq(proofOfDelivery.orderId, orderId))
+    .where(eq(proofOfDelivery.orderId, order.id))
     .limit(1);
-  return pod ? { takenBy: pod.takenBy, photos: pod.photos as string[] } : null;
+  return pod ? { takenBy: pod.takenBy, notes: pod.notes, photos: (pod.photos as string[]).map((path) => podLink(order.tenantId, path)) } : null;
 }
 
 function lngLat(lng: string | null, lat: string | null): [number, number] | null {
