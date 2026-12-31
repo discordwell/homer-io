@@ -51,7 +51,7 @@ export async function createRoute(tenantId: string, input: CreateRouteInput) {
       }
 
       const cases = input.orderIds.map(
-        (id, i) => sql`WHEN ${id} THEN ${i + 1}`,
+        (id, i) => sql`WHEN ${id} THEN ${i + 1}::int`,
       );
       const stopSequenceExpr = sql`CASE ${orders.id} ${sql.join(cases, sql` `)} END`;
 
