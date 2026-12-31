@@ -161,7 +161,9 @@ export async function loadDay(tenantId: string, wanted?: string, now = new Date(
   const workday = workdayOf(settings.workday, mine.flatMap(({ order }) => { const w = promised.get(order.id); return w ? [w] : []; }));
   if (!wanted && clock(now) > workday[1]) return loadDay(tenantId, nextDate(today), now);
 
-  const placed = mine.filter(({ order }) => placeOf(order)).slice(0, MOST);
+  const shown = mine.filter(({ order }) => placeOf(order)).slice(0, MOST);
+  // Always in the same order, whatever the plan is, so that the travel times are found again.
+  const placed = [...shown].sort((a, b) => (a.order.id < b.order.id ? -1 : 1));
   const start = await findStart(tenantId, settings.depot, crew, placed.map(({ order }) => placeOf(order)!));
   const home: LatLng = [start.at[1], start.at[0]];
 
@@ -200,7 +202,7 @@ export async function loadDay(tenantId: string, wanted?: string, now = new Date(
     left: [],
   };
   const onVan = new Set(Object.values(plan.routes).flat());
-  plan.left = jobs.map((j) => j.id).filter((id) => !onVan.has(id));
+  plan.left = shown.map(({ order }) => order.id).filter((id) => !onVan.has(id));
 
   const pins = (await cacheGet<string[]>(pinsKey(tenantId, date))) ?? [];
   const stops = Object.fromEntries(placed.map(({ order }): [string, StopCard] => {
