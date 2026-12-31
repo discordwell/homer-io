@@ -36,6 +36,10 @@ export default defineConfig([
       // payloads is too widespread to type properly in one pass. Downgrade to a
       // warning so it's still surfaced without blocking CI. Track-and-fix later.
       '@typescript-eslint/no-explicit-any': 'warn',
+      'no-restricted-syntax': ['error', {
+        selector: "TaggedTemplateExpression[tag.name='sql'] TemplateElement[value.raw=/ANY\\($/]",
+        message: 'Drizzle spreads a list into ($1, $2), which Postgres refuses after ANY. Use inArray(column, list).',
+      }],
     },
   },
 ])

@@ -2,8 +2,9 @@
 // fields we care about and pass everything else through as `rawData`. `any` is
 // the intent here, not a lapse.
 /* eslint-disable @typescript-eslint/no-explicit-any */
-import type { Job } from 'bullmq';
-import { eq, and, sql } from 'drizzle-orm';
+import { Queue, type Job } from 'bullmq';
+import { eq, and, inArray, sql } from 'drizzle-orm';
+import { config } from '../lib/config.js';
 import { createHash, createDecipheriv } from 'crypto';
 import { db } from '../lib/db.js';
 import { logger } from '../lib/logger.js';
@@ -194,9 +195,26 @@ export interface IntegrationSyncJobData {
 }
 
 const log = logger.child({ worker: 'integration-sync' });
+const queue = new Queue('integration-sync', { connection: { url: config.redis.url } });
 
-export async function processIntegrationSync(job: Job<IntegrationSyncJobData>) {
+/** The shop systems this worker can ask for orders. The others send theirs by webhook. */
+const ASKED = ['shopify', 'woocommerce'] as const;
+
+/** Every quarter of an hour: one job for each connected shop that wants its orders by itself. */
+async function askEveryShop() {
+  const shops = await db.select({ connectionId: integrationConnections.id, tenantId: integrationConnections.tenantId })
+    .from(integrationConnections)
+    .where(and(eq(integrationConnections.autoImport, true), inArray(integrationConnections.platform, [...ASKED])));
+  await queue.addBulk(shops.map((shop) => ({
+    name: 'integration-sync-periodic', data: { ...shop, type: 'periodic' as const },
+    // A shop that is still being asked is not asked again.
+    opts: { jobId: `periodic-${shop.connectionId}`, removeOnComplete: true, removeOnFail: true },
+  })));
+}
+
+export async function processIntegrationSync(job: Job<Partial<IntegrationSyncJobData>>) {
   const { connectionId, tenantId, type } = job.data;
+  if (!connectionId || !tenantId) return askEveryShop();
 
   log.info('Starting sync', { connectionId, type, tenantId });
 
@@ -227,8 +245,10 @@ export async function processIntegrationSync(job: Job<IntegrationSyncJobData>) {
     let externalOrders: ExternalOrder[];
     if (conn.platform === 'shopify') {
       externalOrders = await fetchShopifyOrders(conn.storeUrl, credentials, since);
-    } else {
+    } else if (conn.platform === 'woocommerce') {
       externalOrders = await fetchWooOrders(conn.storeUrl, credentials, since);
+    } else {
+      throw new Error(`Orders of ${conn.platform} cannot be fetched here`);
     }
 
     let imported = 0;
@@ -246,7 +266,7 @@ export async function processIntegrationSync(job: Job<IntegrationSyncJobData>) {
         .from(integrationOrders)
         .where(and(
           eq(integrationOrders.connectionId, connectionId),
-          sql`${integrationOrders.externalOrderId} = ANY(${extIds})`,
+          inArray(integrationOrders.externalOrderId, extIds),
         ));
       existingIds = collectImportedExternalIds(existing);
     }

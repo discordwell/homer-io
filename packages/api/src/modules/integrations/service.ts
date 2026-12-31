@@ -1,4 +1,4 @@
-import { eq, and, desc, sql } from 'drizzle-orm';
+import { eq, and, desc, sql, inArray } from 'drizzle-orm';
 import { createHmac, randomBytes } from 'crypto';
 import { db } from '../../lib/db/index.js';
 import { integrationConnections } from '../../lib/db/schema/integration-connections.js';
@@ -281,7 +281,7 @@ export async function syncOrders(tenantId: string, connectionId: string, since?:
         .from(integrationOrders)
         .where(and(
           eq(integrationOrders.connectionId, connectionId),
-          sql`${integrationOrders.externalOrderId} = ANY(${extIds})`,
+          inArray(integrationOrders.externalOrderId, extIds),
         ));
       existingIds = collectImportedExternalIds(existing);
     }

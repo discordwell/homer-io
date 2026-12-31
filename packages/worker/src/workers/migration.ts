@@ -2,7 +2,7 @@
 // on the way in, but the intermediate shape is legitimately `any`.
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import type { Job } from 'bullmq';
-import { eq, and, sql } from 'drizzle-orm';
+import { eq, and, inArray } from 'drizzle-orm';
 import { createHash, createDecipheriv } from 'crypto';
 import { db } from '../lib/db.js';
 import { logger } from '../lib/logger.js';
@@ -398,7 +398,7 @@ async function processApiOrders(
     const existing = await db
       .select({ externalId: orders.externalId })
       .from(orders)
-      .where(and(eq(orders.tenantId, tenantId), sql`${orders.externalId} = ANY(${prefixedIds})`));
+      .where(and(eq(orders.tenantId, tenantId), inArray(orders.externalId, prefixedIds)));
     for (const e of existing) { if (e.externalId) existingExtIds.add(e.externalId); }
   }
 
@@ -448,7 +448,7 @@ async function processApiDrivers(
     const existing = await db
       .select({ externalId: drivers.externalId })
       .from(drivers)
-      .where(and(eq(drivers.tenantId, tenantId), sql`${drivers.externalId} = ANY(${prefixedIds})`));
+      .where(and(eq(drivers.tenantId, tenantId), inArray(drivers.externalId, prefixedIds)));
     for (const e of existing) { if (e.externalId) existingExtIds.add(e.externalId); }
   }
 
@@ -489,7 +489,7 @@ async function processApiVehicles(
     const existing = await db
       .select({ externalId: vehicles.externalId })
       .from(vehicles)
-      .where(and(eq(vehicles.tenantId, tenantId), sql`${vehicles.externalId} = ANY(${prefixedIds})`));
+      .where(and(eq(vehicles.tenantId, tenantId), inArray(vehicles.externalId, prefixedIds)));
     for (const e of existing) { if (e.externalId) existingExtIds.add(e.externalId); }
   }
 
