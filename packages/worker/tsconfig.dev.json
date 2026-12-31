@@ -1,0 +1,7 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "rootDir": "..",
+    "paths": { "@homer-io/api/db/schema": ["../api/src/lib/db/schema/index.ts"] }
+  }
+}

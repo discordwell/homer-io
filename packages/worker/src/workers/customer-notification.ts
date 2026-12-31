@@ -1,7 +1,7 @@
 import type { Job } from 'bullmq';
 import { eq, and } from 'drizzle-orm';
 import { db } from '../lib/db.js';
-import { customerNotificationsLog } from '../lib/schema.js';
+import { customerNotificationsLog, tenants } from '../lib/schema.js';
 import { config } from '../lib/config.js';
 import { sendSms } from './providers/sms.js';
 import { sendEmail } from './providers/email.js';
@@ -33,9 +33,14 @@ export async function processCustomerNotification(job: Job<CustomerNotificationJ
     return;
   }
 
+  const [tenant] = await db.select({ isDemo: tenants.isDemo }).from(tenants).where(eq(tenants.id, tenantId)).limit(1);
+
   // Send based on channel
-  let result;
-  if (logEntry.channel === 'sms') {
+  let result: Awaited<ReturnType<typeof sendSms>>;
+  if (tenant?.isDemo) {
+    // Invented people. The log shows what they would have got; nothing is sent.
+    result = { success: true };
+  } else if (logEntry.channel === 'sms') {
     result = await sendSms(logEntry.recipient, logEntry.body, config.twilio);
   } else {
     result = await sendEmail(
