@@ -210,6 +210,7 @@ export function RouteDetailPage() {
                   <div style={{ flex: 1 }}>
                     <div style={{ fontWeight: 500, fontSize: 14 }}>{order.recipientName}</div>
                     <div style={{ color: C.dim, fontSize: 12 }}>{order.deliveryAddress.street}, {order.deliveryAddress.city}</div>
+                    {order.status === 'failed' && order.failureReason && <div style={{ color: C.red, fontSize: 13, fontWeight: 600 }}>{order.failureReason}</div>}
                   </div>
                   {risk && <RiskBadge score={risk.score} factors={risk.factors} />}
                   <Badge color={order.status === 'delivered' ? 'green' : order.status === 'failed' ? 'red' : 'blue'}>

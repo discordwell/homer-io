@@ -4,7 +4,8 @@ import type { StopEnd, Work } from '../components/driver/work.js';
 /** Something the driver did that the office does not know yet. */
 export type Deed = { /** Grows, so the order of ids is the order of work. */ id: number; at: string; /** Not sent before this moment, so that it can be undone. */ notBefore: number; sent: boolean } & (
   | { kind: 'start'; routeId: string }
-  | { kind: 'stop'; routeId: string; stopId: string; street: string; signer: string; end: StopEnd; where: LngLatPair | null });
+  | { kind: 'stop'; routeId: string; stopId: string; street: string; signer: string; end: StopEnd; where: LngLatPair | null }
+  | { kind: 'say'; routeId: string; body: string });
 
 export interface Kept {
   day: DriverDay | null;

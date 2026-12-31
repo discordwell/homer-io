@@ -22,7 +22,7 @@ export function ProofViewer({ orderId, onClose }: { orderId: string; onClose: ()
         <div className="proof">
           <p>{new Date(proof.capturedAt).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })}{proof.notes && <strong>{proof.notes}</strong>}</p>
           {proof.photoUrls.map((url) => <a key={url} href={url} target="_blank" rel="noreferrer"><img src={url} alt="At the door" /></a>)}
-          {proof.signatureUrl && <figure><img src={proof.signatureUrl} alt="Signature" /><figcaption>Signed by {proof.recipientNameSigned}</figcaption></figure>}
+          {proof.signatureUrl && <figure><img src={proof.signatureUrl} alt="Signature" /><figcaption>Signature for {proof.recipientNameSigned}</figcaption></figure>}
           {at && <div className="proof-map"><MapView places={[{ id: 'door', at, kind: 'home' }]} controls={false} /></div>}
         </div>
       )}

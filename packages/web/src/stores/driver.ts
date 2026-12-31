@@ -5,7 +5,7 @@ import { endStop, isToday, NEW_WORK, pickRoute, startRoute, type StopEnd, type W
 import { NO_DISK, openDisk, type Deed, type Disk, type Kept } from './driver-disk.js';
 
 /** How long a finished stop waits before it is sent, so that a slip of the thumb can be undone. */
-const UNDO_MS = 4_000;
+const UNDO_MS = 30_000;
 const POLL_MS = 60_000;
 
 export interface Fix { at: LngLatPair; time: number }
@@ -28,6 +28,8 @@ interface DriverState extends Omit<Kept, 'work'> {
   start: (routeId: string) => void;
   end: (route: DriverRoute, stop: DriverStop, end: StopEnd) => void;
   undo: () => void;
+  /** A message to the office, for when there is a net again. */
+  say: (routeId: string, body: string) => void;
   goTo: (routeId: string) => void;
   /** Before signing out: addresses leave the phone, what is not sent yet stays. */
   forgetDay: () => void;
@@ -67,7 +69,11 @@ export const useDriverStore = create<DriverState>()((set, get) => {
     undo: () => {
       const last = get().deeds.at(-1);
       if (last?.kind !== 'stop' || last.sent || last.notBefore < Date.now()) return;
-      void keep({ work: before ?? NEW_WORK }, { drop: [last.id] });
+      void keep({ work: before ?? { ...NEW_WORK, stopId: last.stopId } }, { drop: [last.id] });
+    },
+    say: (routeId, body) => {
+      void keep({}, { put: [{ id: nextId(), at: new Date().toISOString(), notBefore: 0, sent: false, kind: 'say', routeId, body }] });
+      schedule();
     },
     goTo: (routeId) => void keep({ routeId, work: NEW_WORK }),
     forgetDay: () => void keep({ day: null, dayAt: 0, routeId: null, work: NEW_WORK }),
@@ -90,7 +96,7 @@ async function keep(what: Partial<Kept>, { put = [], drop = [] }: { put?: Deed[]
 export function shownDay(day: DriverDay, deeds: Deed[]): DriverDay {
   return {
     routes: day.routes.map((route) => deeds.filter((d) => d.routeId === route.id).reduce(
-      (r, d) => d.kind === 'start' ? startRoute(r, d.at) : endStop(r, d.stopId, d.end, d.at), route)),
+      (r, d) => d.kind === 'start' ? startRoute(r, d.at) : d.kind === 'stop' ? endStop(r, d.stopId, d.end, d.at) : r, route)),
   };
 }
 
@@ -101,12 +107,18 @@ export function shownRoute(s: Pick<DriverState, 'day' | 'deeds' | 'routeId'>, no
   return { route, next: day.routes.find((r) => r.state === 'planned' && r.id !== route?.id) ?? null };
 }
 
+/** The stop that can still be taken back: the last thing done, for half a minute. */
+export function undoable(deeds: Deed[], now: number): Extract<Deed, { kind: 'stop' }> | null {
+  const last = deeds.at(-1);
+  return last?.kind === 'stop' && !last.sent && last.notBefore > now ? last : null;
+}
+
 /** The one quiet line about the net. Nothing when all is well. */
 export function netLine(s: Pick<DriverState, 'net' | 'deeds' | 'day' | 'dayAt'>, now: number): string | null {
   const saved = s.deeds.filter((d) => !d.sent).length;
   switch (s.net) {
     case 'gone': {
-      if (saved) return `No net. ${saved} saved.`;
+      if (saved) return `No net. ${saved} saved, carry on.`;
       const old = s.day && !isToday(new Date(s.dayAt).toISOString(), now);
       return old ? `No net. Route from ${new Date(s.dayAt).toLocaleDateString([], { weekday: 'long' })}.` : 'No net.';
     }
@@ -152,7 +164,7 @@ async function round() {
         await send(deed);
       } catch (err) {
         if (!isRefusal(err)) throw err;
-        refused = [...refused, deed.kind === 'stop' ? deed.street : 'Start'];
+        refused = [...refused, deed.kind === 'stop' ? deed.street : deed.kind === 'say' ? `“${deed.body}”` : 'Start'];
       }
       if (mine !== disk) return;
       await keep({ refused }, { put: [{ ...deed, sent: true }] });
@@ -191,6 +203,10 @@ function isRefusal(err: unknown): boolean {
 async function send(deed: Deed): Promise<void> {
   if (deed.kind === 'start') {
     await api.post(`/driver/routes/${deed.routeId}/start`, { startedAt: deed.at }, within(20));
+    return;
+  }
+  if (deed.kind === 'say') {
+    await api.post('/messages', { routeId: deed.routeId, body: deed.body }, within(20));
     return;
   }
   const { end, stopId } = deed;

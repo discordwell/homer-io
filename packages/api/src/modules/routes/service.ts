@@ -16,6 +16,7 @@ import { tenants } from '../../lib/db/schema/tenants.js';
 import { checkDeliveryLimits } from '../cannabis/service.js';
 import { logger } from '../../lib/logger.js';
 import { tapTime } from '../../lib/tap-time.js';
+import { stopSequenceOf } from '../../lib/stop-sequence.js';
 
 export async function createRoute(tenantId: string, input: CreateRouteInput) {
   const [route] = await db.transaction(async (tx) => {
@@ -35,8 +36,6 @@ export async function createRoute(tenantId: string, input: CreateRouteInput) {
       })
       .returning();
 
-    // Assign orders to route — single bulk UPDATE with a CASE WHEN expression
-    // so we set each order's stopSequence in one round-trip instead of N.
     if (input.orderIds?.length) {
       // Pre-check: verify every orderId exists for this tenant. Preserves the
       // prior implicit semantics where a caller-supplied bogus id would simply
@@ -50,15 +49,10 @@ export async function createRoute(tenantId: string, input: CreateRouteInput) {
         throw new NotFoundError('One or more orders not found for this tenant');
       }
 
-      const cases = input.orderIds.map(
-        (id, i) => sql`WHEN ${id} THEN ${i + 1}`,
-      );
-      const stopSequenceExpr = sql`CASE ${orders.id} ${sql.join(cases, sql` `)} END`;
-
       await tx.update(orders)
         .set({
           routeId: newRoute.id,
-          stopSequence: stopSequenceExpr,
+          stopSequence: stopSequenceOf(input.orderIds),
           status: 'assigned',
           updatedAt: new Date(),
         })
