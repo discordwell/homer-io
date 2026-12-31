@@ -116,11 +116,17 @@ async function step(label, work) {
   const live = process.stdout.isTTY;
   const line = (mark) => `  ${mark} ${label.padEnd(22)}${((Date.now() - start) / 1000).toFixed(0).padStart(4)} s`;
   const timer = live && setInterval(() => process.stdout.write(`\r${line('·')}`), 200);
-  try {
-    return await work();
-  } finally {
+  const finish = (mark) => {
     clearInterval(timer);
-    if (!stopping) process.stdout.write(`${live ? '\r' : ''}${line('✓')}\n`);
+    if (!stopping) process.stdout.write(`${live ? '\r' : ''}${line(mark)}\n`);
+  };
+  try {
+    const result = await work();
+    finish('✓');
+    return result;
+  } catch (err) {
+    finish('✗');
+    throw err;
   }
 }
 
@@ -237,7 +243,7 @@ async function main() {
     const envFile = '--env-file-if-exists=../../.env';
 
     await Promise.all([install().then(buildShared), step('Postgres and Redis', () => startDatabase(ports))]);
-    await step('Tables', () => node([bin('tsx'), 'src/lib/db/migrate.ts'], 'packages/api', env));
+    await step('Tables', () => node([bin('tsx'), envFile, 'src/lib/db/migrate.ts'], 'packages/api', env));
     await step('API, worker and web', async () => {
       keep('API', [bin('tsx'), 'watch', envFile, 'src/server.ts'], 'packages/api', env);
       const words = keep('worker', [bin('tsx'), 'watch', '--tsconfig', 'tsconfig.dev.json', envFile, 'src/index.ts'], 'packages/worker', env);
