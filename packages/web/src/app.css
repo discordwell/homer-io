@@ -947,42 +947,15 @@ h1, h2, h3, h4, h5, h6 {
   }
 }
 
-/* ---- Fluid Live Map ---- */
+/* ---- Live Map ---- */
 
-.live-map-header {
-  padding: clamp(12px, 2vw, 16px) clamp(16px, 3vw, 24px) !important;
-}
-
-.live-map-content {
-  padding: 0 clamp(12px, 2vw, 24px) clamp(12px, 2vw, 24px) !important;
-}
+.live-map { display: flex; flex-direction: column; height: calc(100dvh - var(--topnav-h) - 20px - var(--page-pad)); }
+.live-map-content { flex: 1; display: grid; grid-template-columns: minmax(0, 7fr) minmax(260px, 3fr); gap: 16px; min-height: 0; }
 
 @media (max-width: 768px) {
-  .live-map-header {
-    flex-wrap: wrap;
-    gap: 8px;
-  }
-
-  .live-map-header h1 {
-    font-size: 18px !important;
-  }
-
-  .live-map-content {
-    flex-direction: column !important;
-  }
-
-  .live-map-pane {
-    flex: none !important;
-    height: 50vh !important;
-    min-height: 300px;
-  }
-
-  .live-map-feed {
-    flex: none !important;
-    min-width: 0 !important;
-    max-height: 30vh;
-    overflow-y: auto;
-  }
+  .live-map { height: auto; }
+  .live-map-content { grid-template-columns: 1fr; }
+  .live-map-pane { height: 60dvh; }
 }
 
 /* ---- Mobile Responsive: Modal ---- */

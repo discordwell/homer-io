@@ -118,7 +118,7 @@ function Hero() {
 
   return (
     <section className="hero">
-      <div className="hero-map-wrap"><HeroMap geo={geo} /></div>
+      <div className="hero-map-wrap"><HeroMap /></div>
       <div className="hero-overlay" />
       <div className="hero-content">
         <div className="hero-text">

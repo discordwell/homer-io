@@ -1,0 +1,34 @@
+.hm { position: relative; width: 100%; height: 100%; min-height: 160px; overflow: hidden; border-radius: inherit; background: var(--bg2); }
+.hm-canvas { position: absolute; inset: 0; }
+.hm-failed { position: absolute; inset: 0; display: grid; place-items: center; color: var(--t2); font-size: 14px; }
+
+.hm-van { all: unset; position: relative; width: 26px; height: 46px; cursor: pointer; z-index: 3; }
+.hm-van-body { display: block; color: var(--van); transform-origin: 50% 50%; transition: transform .25s linear; filter: drop-shadow(0 2px 3px rgb(0 0 0 / .45)); }
+.hm-van-body svg { display: block; }
+.hm-van-tag { position: absolute; left: 50%; top: calc(100% + 1px); transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; padding: 2px 7px 3px; border-radius: 7px; background: var(--van); color: var(--van-ink); font: 700 11.5px/1.25 var(--fb); white-space: nowrap; box-shadow: 0 1px 4px rgb(0 0 0 / .35); }
+.hm-van-tag[hidden] { display: none; }
+.hm-van-tag i { font-style: normal; font-weight: 600; font-size: 10.5px; }
+.hm-van-tag i:empty { display: none; }
+.hm-van-ring { position: absolute; left: 50%; top: 50%; width: 58px; height: 58px; margin: -29px; border-radius: 50%; display: none; }
+.hm-van.alert .hm-van-ring { display: block; border: 3px solid #EF4444; animation: hm-ring 1.4s ease-out infinite; }
+.hm-van.alert .hm-van-tag { background: #EF4444; color: #fff; }
+.hm-van.dim { opacity: .3; }
+.hm-van:focus-visible .hm-van-tag { outline: 2px solid #fff; outline-offset: 1px; }
+@keyframes hm-ring { from { transform: scale(.6); opacity: 1; } to { transform: scale(1.35); opacity: 0; } }
+
+.hm-place { display: flex; flex-direction: column; align-items: center; gap: 3px; pointer-events: none; }
+.hm-place-dot { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 9px; background: #fff; color: #0B101A; border: 2px solid #0B101A; box-shadow: 0 2px 8px rgb(0 0 0 / .35); }
+.hm-place.home .hm-place-dot { width: 38px; height: 38px; border-radius: 50% 50% 50% 4px; rotate: -45deg; border-color: #fff; background: #0B101A; color: #fff; }
+.hm-place.home .hm-place-dot svg { rotate: 45deg; }
+.hm-place.home { padding-bottom: 8px; }
+.hm-place-name { padding: 2px 7px; border-radius: 6px; background: #fff; color: #0B101A; font: 700 11.5px/1.3 var(--fb); white-space: nowrap; box-shadow: 0 1px 4px rgb(0 0 0 / .3); }
+.hm-place-name[hidden] { display: none; }
+
+.hm .maplibregl-ctrl-group { background: var(--bg2); border: 1px solid var(--border-strong, var(--border)); box-shadow: none; }
+.hm .maplibregl-ctrl-group button { width: 36px; height: 36px; }
+.hm .maplibregl-ctrl-group button + button { border-top-color: var(--border); }
+.hm .maplibregl-ctrl-attrib { font-size: 10.5px; background: rgba(var(--bg-rgb), .55); color: var(--t2); border-radius: 6px 0 0 0; }
+.hm .maplibregl-ctrl-attrib a { color: var(--t2); }
+.hm .maplibregl-ctrl-attrib.maplibregl-compact { border-radius: 12px; background: var(--bg2); }
+:root:not([data-theme='light']) .hm .maplibregl-ctrl-icon { filter: invert(1); }
+@media (prefers-reduced-motion: reduce) { .hm-van.alert .hm-van-ring { animation: none; } .hm-van-body { transition: none; } }

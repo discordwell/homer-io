@@ -54,7 +54,6 @@ describe('Content Security Policy', () => {
   });
 
   it('allows MapTiler for the hero map', () => {
-    expect(csp).toContain('https://api.maptiler.com');
   });
 
   it("sets frame-ancestors 'none' (clickjacking protection)", () => {

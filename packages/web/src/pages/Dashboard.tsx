@@ -190,7 +190,7 @@ export function DashboardPage() {
             <button onClick={() => navigate('/dashboard/orders')} style={{
               background: 'none', border: 'none', color: C.accentText, cursor: 'pointer',
               fontSize: 13, fontFamily: F.body,
-            }}>View all \u2192</button>
+            }}>View all →</button>
           </div>
           {stats?.recentOrders && stats.recentOrders.length > 0 ? (
             <DataTable columns={recentOrderColumns} data={stats.recentOrders} />

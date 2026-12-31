@@ -33,13 +33,7 @@ const DriverStopDetailPage = lazy(() => import('./pages/driver/DriverStopDetail.
 const DriverMapPage = lazy(() => import('./pages/driver/DriverMap.js').then((module) => ({ default: module.DriverMapPage })));
 const DriverProfilePage = lazy(() => import('./pages/driver/DriverProfile.js').then((module) => ({ default: module.DriverProfilePage })));
 const MigrationPage = lazy(() => import('./pages/Migration.js').then((module) => ({ default: module.MigrationPage })));
-const DemoDashboardLayout = lazy(() => import('./components/DemoDashboardLayout.js').then((module) => ({ default: module.DemoDashboardLayout })));
-const DemoDashboardPage = lazy(() => import('./pages/DemoDashboard.js').then((module) => ({ default: module.DemoDashboardPage })));
-const DemoOrdersPage = lazy(() => import('./pages/DemoOrders.js').then((module) => ({ default: module.DemoOrdersPage })));
-const DemoRoutesPage = lazy(() => import('./pages/DemoRoutes.js').then((module) => ({ default: module.DemoRoutesPage })));
-const DemoVehiclesPage = lazy(() => import('./pages/DemoFleet.js').then((module) => ({ default: module.DemoVehiclesPage })));
-const DemoDriversPage = lazy(() => import('./pages/DemoFleet.js').then((module) => ({ default: module.DemoDriversPage })));
-const DemoAnalyticsPage = lazy(() => import('./pages/DemoAnalytics.js').then((module) => ({ default: module.DemoAnalyticsPage })));
+const DemoPage = lazy(() => import('./demo/DemoPage.js'));
 const VerticalLanding = lazy(() => import('./components/landing-v2/VerticalLanding.js').then((module) => ({ default: module.VerticalLanding })));
 const PricingPage = lazy(() => import('./pages/Pricing.js').then((module) => ({ default: module.PricingPage })));
 const MessagesPage = lazy(() => import('./pages/Messages.js').then((module) => ({ default: module.MessagesPage })));
@@ -127,16 +121,7 @@ export function App() {
           <Route path="map" element={<DriverMapPage />} />
           <Route path="profile" element={<DriverProfilePage />} />
         </Route>
-        {/* Public demo routes — no auth required */}
-        <Route path="/demo" element={<DemoDashboardLayout />}>
-          <Route index element={<DemoDashboardPage />} />
-          <Route path="orders" element={<DemoOrdersPage />} />
-          <Route path="routes" element={<DemoRoutesPage />} />
-          <Route path="fleet/vehicles" element={<DemoVehiclesPage />} />
-          <Route path="fleet/drivers" element={<DemoDriversPage />} />
-          <Route path="analytics" element={<DemoAnalyticsPage />} />
-          <Route path="live" element={<LiveMapPage />} />
-        </Route>
+        <Route path="/demo" element={<DemoPage />} />
         {/* Vertical landing pages */}
         <Route path="/cannabis" element={<VerticalLanding content={VERTICAL_CONTENT.cannabis} />} />
         <Route path="/florist" element={<VerticalLanding content={VERTICAL_CONTENT.florist} />} />
