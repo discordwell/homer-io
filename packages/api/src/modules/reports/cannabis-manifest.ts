@@ -1,5 +1,5 @@
 import PDFDocument from 'pdfkit';
-import { uploadFile } from '../../lib/storage/minio.js';
+import { uploadFile } from '../../lib/storage/files.js';
 
 // ---------------------------------------------------------------------------
 // Helpers (same pattern as generator.ts)

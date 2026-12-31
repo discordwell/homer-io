@@ -1,6 +1,8 @@
 import { useState, useEffect, type ReactNode, type CSSProperties } from 'react';
 import { Link } from 'react-router-dom';
+import type { ShopKind } from '../../demo/day-data.js';
 import type { VerticalContent } from './vertical-content.js';
+import { LiveHero } from './LiveHero.js';
 import './home.css';
 import { ThemeToggle } from '../ThemeToggle.js';
 
@@ -43,142 +45,8 @@ function VerticalNav({ industry }: { industry: string }) {
   );
 }
 
-/* ---- Hero ---- */
-
-function VerticalHero({ content }: { content: VerticalContent }) {
-  const featurePreview = content.features.slice(0, 4);
-
-  return (
-    <section className="hero" style={{ minHeight: '92vh' }}>
-      {/* Background: dark gradient instead of map */}
-      <div style={{
-        position: 'absolute',
-        inset: 0,
-        zIndex: 0,
-        background: `
-          radial-gradient(ellipse 80% 60% at 70% 40%, rgba(var(--accent-rgb),0.05) 0%, transparent 60%),
-          radial-gradient(ellipse 60% 80% at 20% 80%, rgba(var(--green-rgb),0.04) 0%, transparent 60%),
-          var(--section-fade)
-        `,
-      }} />
-
-      {/* Subtle grid pattern overlay */}
-      <div style={{
-        position: 'absolute',
-        inset: 0,
-        zIndex: 0,
-        opacity: 0.03,
-        backgroundImage: `
-          linear-gradient(rgba(var(--t1-rgb),1) 1px, transparent 1px),
-          linear-gradient(90deg, rgba(var(--t1-rgb),1) 1px, transparent 1px)
-        `,
-        backgroundSize: '64px 64px',
-      }} />
-
-      <div className="hero-content" style={{
-        position: 'relative',
-        zIndex: 2,
-        width: '100%',
-        maxWidth: 1320,
-        margin: '0 auto',
-        padding: '140px 48px 80px',
-        display: 'flex',
-        alignItems: 'center',
-        gap: 64,
-      }}>
-        {/* Left: text */}
-        <div style={{ flex: 1, maxWidth: 620 }}>
-          <span className="hero-eyebrow">{content.industry} Delivery</span>
-          <h1 className="hero-h1" style={{ fontSize: 'clamp(40px, 5vw, 68px)' }}>
-            {content.hero.headline}
-          </h1>
-          <p className="hero-sub" style={{ maxWidth: 540 }}>
-            {content.hero.subheadline}
-          </p>
-          <div className="hero-buttons">
-            <Link to={`/register?industry=${content.slug}`} className="btn-primary">
-              {content.hero.ctaText} &rarr;
-            </Link>
-            <Link to="/demo" className="btn-outline">See how it works</Link>
-          </div>
-        </div>
-
-        {/* Right: feature preview card */}
-        <div style={{
-          width: 440,
-          maxWidth: '100%',
-          flexShrink: 0,
-          background: 'var(--panel-glass)',
-          backdropFilter: 'blur(24px)',
-          border: '1px solid var(--border2)',
-          borderRadius: 16,
-          overflow: 'hidden',
-          boxShadow: 'var(--shadow-lg)',
-        }}>
-          <div style={{
-            display: 'flex',
-            alignItems: 'center',
-            gap: 10,
-            padding: '16px 24px',
-            borderBottom: '1px solid var(--border2)',
-            fontFamily: 'var(--fm)',
-            fontSize: 13,
-            color: 'var(--t3)',
-            letterSpacing: '0.5px',
-          }}>
-            <span style={{
-              width: 8,
-              height: 8,
-              borderRadius: '50%',
-              background: 'var(--green)',
-              animation: 'dot-pulse 2s ease-in-out infinite',
-            }} />
-            <span>Built for {content.industry.toLowerCase()} delivery</span>
-          </div>
-          <div style={{ padding: '24px 24px 28px', display: 'flex', flexDirection: 'column', gap: 20 }}>
-            {featurePreview.map((f) => (
-              <div key={f.title} style={{ display: 'flex', alignItems: 'flex-start', gap: 16 }}>
-                <span style={{
-                  fontSize: 22,
-                  width: 42,
-                  height: 42,
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  background: 'var(--accent-bg)',
-                  borderRadius: 10,
-                  flexShrink: 0,
-                }}>
-                  {f.icon}
-                </span>
-                <div>
-                  <div style={{
-                    fontFamily: 'var(--fd)',
-                    fontWeight: 700,
-                    fontSize: 15,
-                    color: 'var(--t1)',
-                    marginBottom: 4,
-                  }}>
-                    {f.title}
-                  </div>
-                  <div style={{ fontSize: 13.5, color: 'var(--t3)', lineHeight: 1.55 }}>
-                    {f.description.slice(0, 120)}{f.description.length > 120 ? '\u2026' : ''}
-                  </div>
-                </div>
-              </div>
-            ))}
-          </div>
-        </div>
-      </div>
-
-      <div className="hero-scroll">
-        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-          <polyline points="6 9 12 15 18 9" />
-        </svg>
-      </div>
-    </section>
-  );
-}
+/** Industries that have a morning of their own in the demo. */
+const SHOP: Record<string, ShopKind | undefined> = { florist: 'flowers', furniture: 'furniture', pharmacy: 'pharmacy' };
 
 /* ---- Pain Points ---- */
 
@@ -561,7 +429,8 @@ export function VerticalLanding({ content }: { content: VerticalContent }) {
   return (
     <div className="hp">
       <VerticalNav industry={content.slug} />
-      <VerticalHero content={content} />
+      <LiveHero shop={SHOP[content.slug]} title={content.hero.headline} text={content.hero.subheadline}
+        start={`/register?industry=${content.slug}`} startLabel={content.hero.ctaText} />
       <PainPointsSection content={content} />
       <FeaturesSection content={content} />
       <CompetitorSection content={content} />

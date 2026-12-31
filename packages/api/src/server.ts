@@ -20,8 +20,10 @@ import { apiKeyRoutes } from './modules/api-keys/routes.js';
 import { notificationRoutes } from './modules/notifications/routes.js';
 import { customerNotificationTemplateRoutes, customerNotificationLogRoutes } from './modules/customer-notifications/routes.js';
 import { driverRoutes, driverInvitePublicRoutes } from './modules/driver/routes.js';
+import { phoneLinkRoutes } from './modules/driver/phone-link.js';
 import { deviceRoutes } from './modules/devices/routes.js';
 import { podRoutes } from './modules/pod/routes.js';
+import { fileRoutes } from './modules/files/routes.js';
 import { dispatchRoutes } from './modules/dispatch/routes.js';
 import { initSocketIO } from './lib/ws/index.js';
 import { registerSwagger } from './plugins/swagger.js';
@@ -119,6 +121,7 @@ await app.register(async (api) => {
   // Public routes — no auth required, rate limited within the plugin
   await api.register(publicRoutes, { prefix: '/public' });
   await api.register(driverInvitePublicRoutes, { prefix: '/driver/invite' });
+  await api.register(phoneLinkRoutes, { prefix: '/driver/phone' });
   await api.register(analyticsRoutes, { prefix: '/analytics' });
   await api.register(settingsRoutes, { prefix: '/settings' });
   await api.register(teamRoutes, { prefix: '/team' });
@@ -129,6 +132,7 @@ await app.register(async (api) => {
   await api.register(driverRoutes, { prefix: '/driver' });
   await api.register(deviceRoutes, { prefix: '/devices' });
   await api.register(podRoutes, { prefix: '/pod' });
+  await api.register(fileRoutes, { prefix: '/files' });
   // Every stop moved on the board is saved, so this one allows more than the rest.
   await api.register(async (dispatchScope) => {
     await dispatchScope.register(rateLimit, { max: 240, timeWindow: '1 minute' });

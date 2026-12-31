@@ -1,7 +1,9 @@
 import { FastifyInstance } from 'fastify';
 import { z } from 'zod';
+import { routeStartSchema } from '@homer-io/shared';
 import { authenticate, requireRole } from '../../plugins/auth.js';
-import { getCurrentRoute, getUpcomingRoutes, updateDriverStatus, getDriverProfile } from './service.js';
+import { getDay, startRoute, getCurrentRoute, getUpcomingRoutes, updateDriverStatus, getDriverProfile } from './service.js';
+import { createPhoneLink } from './phone-link.js';
 import { createDriverInvite, redeemDriverInvite, listDriverInvites, validateInviteToken } from './invite-service.js';
 
 const updateStatusSchema = z.object({
@@ -10,6 +12,18 @@ const updateStatusSchema = z.object({
 
 export async function driverRoutes(app: FastifyInstance) {
   app.addHook('preHandler', authenticate);
+
+  // GET /api/driver/today — running, planned and just finished routes with their stops
+  app.get('/today', { preHandler: [requireRole('driver')] }, async (request) => {
+    return getDay(request.user.tenantId, request.user.id);
+  });
+
+  // POST /api/driver/routes/:id/start — the driver sets off on their own planned route
+  app.post('/routes/:id/start', { preHandler: [requireRole('driver')] }, async (request) => {
+    const { id } = request.params as { id: string };
+    const { startedAt } = routeStartSchema.parse(request.body ?? {});
+    return startRoute(request.user.tenantId, request.user.id, id, startedAt);
+  });
 
   // GET /api/driver/current-route — get the driver's active in-progress route with stops
   app.get('/current-route', { preHandler: [requireRole('driver')] }, async (request) => {
@@ -34,6 +48,12 @@ export async function driverRoutes(app: FastifyInstance) {
   app.get('/profile', { preHandler: [requireRole('driver')] }, async (request) => {
     const { tenantId, id: userId } = request.user;
     return getDriverProfile(tenantId, userId);
+  });
+
+  // POST /api/driver/:driverId/phone-link — a link that signs this driver in on their phone (dispatcher+)
+  app.post('/:driverId/phone-link', { preHandler: [requireRole('dispatcher')] }, async (request) => {
+    const { driverId } = request.params as { driverId: string };
+    return createPhoneLink(request.user.tenantId, request.user.id, driverId);
   });
 
   // ── Quick-Invite (temp driver onboarding) ──────────────────────────

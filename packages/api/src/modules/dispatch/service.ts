@@ -153,9 +153,10 @@ async function write(tenantId: string, day: Day, plan: Plan, pinned: string[]): 
   // Few and large statements: a plan of 300 stops would otherwise take longer to save than to find.
   await db.transaction(async (tx) => {
     // Two dispatchers at one time: the second waits here, and then sees that the plan is another.
+    // The routes are held too, so that no driver starts one while its stops change.
     await tx.select({ id: tenants.id }).from(tenants).where(eq(tenants.id, tenantId)).for('update');
     const ids = day.routes.map((r) => r.id);
-    const live = ids.length ? await tx.select({ id: routes.id, status: routes.status }).from(routes).where(inArray(routes.id, ids)) : [];
+    const live = ids.length ? await tx.select({ id: routes.id, status: routes.status }).from(routes).where(inArray(routes.id, ids)).for('update') : [];
     const members = ids.length
       ? await tx.select({ id: orders.id, routeId: orders.routeId, status: orders.status }).from(orders).where(inArray(orders.routeId, ids))
         .orderBy(orders.stopSequence, orders.timeWindowStart, orders.createdAt, orders.id)

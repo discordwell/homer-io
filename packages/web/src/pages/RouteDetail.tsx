@@ -7,6 +7,7 @@ import { Badge } from '../components/Badge.js';
 import { Bar } from '../components/Bar.js';
 import { KPICard } from '../components/KPICard.js';
 import { LoadingSpinner } from '../components/LoadingSpinner.js';
+import { ProofViewer } from '../components/driver/ProofViewer.js';
 import { MessagePanel } from '../components/MessagePanel.js';
 import { useToast } from '../components/Toast.js';
 import { DegradedRoutingBanner } from '../components/DegradedRoutingBanner.js';
@@ -33,6 +34,7 @@ export function RouteDetailPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [showMessages, setShowMessages] = useState(false);
+  const [proofOf, setProofOf] = useState<string | null>(null);
   const [riskScores, setRiskScores] = useState<RiskScore[]>([]);
 
   // Reset loading/error on id change — adjust state during render.
@@ -217,6 +219,10 @@ export function RouteDetailPage() {
                   <Badge color={order.status === 'delivered' ? 'green' : order.status === 'failed' ? 'red' : 'blue'}>
                     {order.status.replace('_', ' ')}
                   </Badge>
+                  {(order.status === 'delivered' || order.status === 'failed') && (
+                    <button type="button" onClick={() => setProofOf(order.id)}
+                      style={{ background: 'none', border: 'none', color: C.accentText, cursor: 'pointer', fontSize: 13, fontFamily: F.body, minHeight: 32 }}>Proof</button>
+                  )}
                   <span style={{ color: C.dim, fontSize: 12 }}>{order.packageCount} pkg</span>
                 </div>
               );
@@ -224,6 +230,7 @@ export function RouteDetailPage() {
           </div>
         )}
       </div>
+      {proofOf && <ProofViewer orderId={proofOf} onClose={() => setProofOf(null)} />}
     </div>
   );
 }

@@ -25,7 +25,7 @@ Node.js 22 · Fastify 5 · PostgreSQL 16 + PostGIS · Drizzle ORM · Redis 7 (ca
 
 ## Getting Started
 
-Prerequisites: Node.js 22.9+ (dev scripts use `--env-file-if-exists`), PostgreSQL 16 with PostGIS, Redis 7. MinIO is optional (needed for proof-of-delivery file storage), as is a self-hosted OSRM instance (route optimization falls back to haversine distances without it).
+Prerequisites: Node.js 22.9+ (dev scripts use `--env-file-if-exists`), PostgreSQL 16 with PostGIS, Redis 7. MinIO is optional (without it delivery photos go into a folder on disk), as is a self-hosted OSRM instance (route optimization falls back to haversine distances without it).
 
 ```bash
 npm install

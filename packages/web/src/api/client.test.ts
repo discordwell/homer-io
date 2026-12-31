@@ -182,4 +182,17 @@ describe('api client — 401 refresh flow (Finding H12)', () => {
     // Only the initial request should have fired; no refresh attempt
     expect(fetchMock).toHaveBeenCalledTimes(1);
   });
+
+  // A driver in a cellar with an expired token was thrown out of the app.
+  it.each([
+    ['there is no net', async () => { throw new TypeError('Failed to fetch'); }],
+    ['the server is in trouble', async () => makeResponse(503, {})],
+    ['too many people ask at once', async () => makeResponse(429, {})],
+  ])('stays signed in when the refresh fails because %s', async (_, refresh) => {
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) =>
+      String(input).includes('/auth/refresh') ? refresh() : makeResponse(401, { error: 'expired' }));
+
+    await expect(api.get('/orders')).rejects.toThrow();
+    expect(useAuthStore.getState()).toMatchObject({ isAuthenticated: true, refreshToken: 'valid-refresh' });
+  });
 });
