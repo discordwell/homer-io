@@ -8,11 +8,12 @@ import { FormField } from '../components/FormField.js';
 import { SelectField } from '../components/SelectField.js';
 import { KPICard } from '../components/KPICard.js';
 import { useToast } from '../components/Toast.js';
-import { C, F, primaryBtnStyle, secondaryBtnStyle } from '../theme.js';
+import { C, F, primaryBtnStyle } from '../theme.js';
 
 interface Stop {
-  lat: number;
-  lng: number;
+  /** Missing when the order has no position; such a stop is in the list and not on the map. */
+  lat?: number;
+  lng?: number;
   label: string;
   orderId?: string;
 }
@@ -30,7 +31,6 @@ export function RouteBuilderPage() {
   const [stops, setStops] = useState<Stop[]>([]);
   const [selectedOrders, setSelectedOrders] = useState<string[]>([]);
   const [saving, setSaving] = useState(false);
-  const [optimizing, setOptimizing] = useState(false);
 
   useEffect(() => {
     fetchVehicles(1);
@@ -39,6 +39,8 @@ export function RouteBuilderPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  const onMap = stops.flatMap((s) => (s.lat !== undefined && s.lng !== undefined ? [{ lat: s.lat, lng: s.lng, label: s.label }] : []));
+
   // Available orders (not already assigned to a route)
   const availableOrders = orders.filter(o => !o.routeId && o.status === 'received');
 
@@ -46,12 +48,8 @@ export function RouteBuilderPage() {
     const order = orders.find(o => o.id === orderId);
     if (!order || selectedOrders.includes(orderId)) return;
 
-    // Use real coordinates if available, otherwise generate approximate ones
-    const orderRec = order as unknown as Record<string, unknown>;
-    /* eslint-disable react-hooks/purity -- Math.random fallback runs in a click handler, not during render */
-    const lat = orderRec.deliveryLat ? Number(orderRec.deliveryLat) : 40.7128 + (Math.random() - 0.5) * 0.1;
-    const lng = orderRec.deliveryLng ? Number(orderRec.deliveryLng) : -74.006 + (Math.random() - 0.5) * 0.1;
-    /* eslint-enable react-hooks/purity */
+    const { deliveryLat, deliveryLng } = order as unknown as { deliveryLat?: string | null; deliveryLng?: string | null };
+    const [lat, lng] = deliveryLat && deliveryLng ? [Number(deliveryLat), Number(deliveryLng)] : [];
 
     setStops(prev => [...prev, {
       lat, lng,
@@ -105,13 +103,6 @@ export function RouteBuilderPage() {
     }
   }
 
-  async function handleOptimize() {
-    if (stops.length < 2) { toast('Need at least 2 stops to optimize', 'error'); return; }
-    setOptimizing(true);
-    toast('AI optimization requires a saved route. Save first, then optimize from the route detail page.', 'info');
-    setOptimizing(false);
-  }
-
   return (
     <div>
       <div className="page-header" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 24 }}>
@@ -130,7 +121,7 @@ export function RouteBuilderPage() {
       <div className="route-builder-grid" style={{ display: 'grid', gap: 24 }}>
         {/* Left: Map */}
         <div>
-          <RouteMap stops={stops} onClick={addMapStop} height="500px" />
+          <RouteMap stops={onMap} onClick={addMapStop} height="500px" />
         </div>
 
         {/* Right: Controls */}
@@ -151,13 +142,7 @@ export function RouteBuilderPage() {
 
           {/* Stop list */}
           <div style={{ background: C.bg2, borderRadius: 12, border: `1px solid ${C.borderStrong}`, padding: 16, flex: 1, overflow: 'auto' }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
-              <span style={{ fontWeight: 600, fontSize: 14 }}>Stops</span>
-              <button onClick={handleOptimize} disabled={optimizing || stops.length < 2}
-                style={{ ...secondaryBtnStyle, fontSize: 12, padding: '6px 12px' }}>
-                🤖 AI Optimize
-              </button>
-            </div>
+            <div style={{ fontWeight: 600, fontSize: 14, marginBottom: 12 }}>Stops</div>
 
             {stops.length === 0 ? (
               <p style={{ color: C.dim, fontSize: 13, textAlign: 'center', padding: 16 }}>

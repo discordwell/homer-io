@@ -5,6 +5,7 @@ import { drivers } from '../../lib/db/schema/drivers.js';
 import { notificationTemplates } from '../../lib/db/schema/notification-templates.js';
 import { orders } from '../../lib/db/schema/orders.js';
 import { routes } from '../../lib/db/schema/routes.js';
+import { orgSettings } from '../../lib/db/schema/settings.js';
 import { tenants } from '../../lib/db/schema/tenants.js';
 import { vehicles } from '../../lib/db/schema/vehicles.js';
 import type { GeneratedAddress } from '../../lib/geocoding.js';
@@ -40,6 +41,8 @@ export async function seedDemoOrg(tenantId: string, near?: { lat?: number; lng?:
     },
     updatedAt: new Date(),
   }).where(eq(tenants.id, tenantId));
+
+  await db.insert(orgSettings).values({ tenantId, branding: { phone: '(415) 555-0100', primaryColor: '#D2453A' } }).onConflictDoNothing();
 
   const vans = await db.insert(vehicles).values(DRIVERS.map((_, i) => ({
     tenantId, name: `Van ${i + 1}`, type: 'van' as const, capacityCount: 30, capacityWeight: '900',

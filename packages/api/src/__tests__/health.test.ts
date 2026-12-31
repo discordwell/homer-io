@@ -69,7 +69,7 @@ describe('Health service', () => {
     const { getHealthStatus } = await import('../modules/health/service.js');
     const status = await getHealthStatus();
 
-    expect(status.queues).toHaveProperty('route-optimization');
+    expect(status.queues).toHaveProperty('notifications');
     expect(status.queues).toHaveProperty('data-export');
     expect(status.queues).toHaveProperty('data-retention');
   });

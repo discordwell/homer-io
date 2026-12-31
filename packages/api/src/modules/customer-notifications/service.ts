@@ -165,6 +165,12 @@ export async function listNotificationLog(
   };
 }
 
+export function etaWords(minutes: number | null): string {
+  if (minutes === null) return 'soon';
+  const whole = Math.max(1, Math.round(minutes));
+  return whole === 1 ? '1 minute' : `${whole} minutes`;
+}
+
 export async function enqueueCustomerNotification(
   tenantId: string,
   orderId: string,
@@ -207,7 +213,7 @@ export async function enqueueCustomerNotification(
       const etas = await calculateRouteETAs(order.routeId, tenantId);
       const stopEta = etas.stops.find(s => s.orderId === orderId);
       if (stopEta) {
-        etaText = `${stopEta.etaMinutes} minutes`;
+        etaText = etaWords(stopEta.etaMinutes);
       }
     } catch { /* fallback to 'soon' */ }
   }

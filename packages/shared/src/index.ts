@@ -7,6 +7,7 @@ export * from './schemas/routes.js';
 export * from './schemas/dashboard.js';
 export * from './schemas/ai.js';
 export * from './schemas/tracking.js';
+export * from './schemas/public-tracking.js';
 export * from './schemas/driver-day.js';
 export * from './schemas/notifications.js';
 export * from './schemas/settings.js';

@@ -51,6 +51,11 @@ export const orders = pgTable('orders', {
   senderPhone: varchar('sender_phone', { length: 20 }),
   giftMessage: text('gift_message'),
   isGift: boolean('is_gift').default(false).notNull(),
+  showSender: boolean('show_sender').default(false).notNull(),
+  // The customer's own words from the tracking page. The driver reads them in `notes`.
+  customerPlace: varchar('customer_place', { length: 20 }),
+  customerNote: text('customer_note'),
+  customerThanks: text('customer_thanks'),
   // Pharmacy compliance
   isControlledSubstance: boolean('is_controlled_substance').default(false).notNull(),
   controlledSchedule: varchar('controlled_schedule', { length: 10 }),

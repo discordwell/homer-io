@@ -1,11 +1,12 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
+import { NoNetError } from '../../api/client.js';
 import { DriverScreen, type DriverView } from '../../components/driver/DriverScreen.js';
 import { OfficeChat } from '../../components/driver/OfficeChat.js';
 import { LoadingSpinner } from '../../components/LoadingSpinner.js';
 import { useDriverPosition } from '../../hooks/useDriverPosition.js';
 import { useAuthStore } from '../../stores/auth.js';
-import { netLine, openDriver, shownRoute, sync, useDriverStore } from '../../stores/driver.js';
+import { netLine, openDriver, shownRoute, sync, undoable, useDriverStore } from '../../stores/driver.js';
 import { useMessagesStore } from '../../stores/messages.js';
 import { DriverMe } from './DriverMe.js';
 
@@ -27,8 +28,11 @@ export function DriverPage() {
   useDriverPosition(driving);
   const chat = useChat(route?.id ?? null, view === 'office', userId);
 
+  const slip = undoable(s.deeds, now);
+
   const line = s.refused.length > 0
     ? <button type="button" className="drv-refused" onClick={s.forgetRefused}>Not saved: {s.refused.join(', ')}. Tell the office. <b>OK</b></button>
+    : slip && !s.work.ended ? <button type="button" className="drv-slip" onClick={() => { s.undo(); navigate('/driver'); }}>{slip.end.as === 'delivered' ? 'Delivered' : slip.end.reason}: {slip.street} <b>Undo</b></button>
     : netLine(s, now);
 
   return (
@@ -39,7 +43,8 @@ export function DriverPage() {
         onUndo={s.undo} onNext={() => next && s.goTo(next.id)}
         onView={(to) => navigate(to === 'now' ? '/driver' : `/driver/${to}`, { replace: view !== 'now' })}
         empty={<Empty />}
-        office={route && <OfficeChat messages={chat.messages} onSend={chat.send} />}
+        office={route && <OfficeChat messages={chat.messages} waiting={s.deeds.flatMap((d) => d.kind === 'say' && !d.sent ? [d.body] : [])}
+          onSend={(body) => chat.send(body).catch((err) => { if (err instanceof NoNetError) s.say(route.id, body); else throw err; })} />}
         me={<DriverMe driving={driving} onSignOut={() => { s.forgetDay(); logout(); }} />}
       />
     </div>
@@ -63,7 +68,7 @@ function Empty() {
 function useNow() {
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
-    const timer = setInterval(() => setNow(Date.now()), 20_000);
+    const timer = setInterval(() => setNow(Date.now()), 5_000);
     return () => clearInterval(timer);
   }, []);
   return now;

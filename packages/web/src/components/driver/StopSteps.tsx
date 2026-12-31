@@ -1,4 +1,4 @@
-import { useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import type { DriverStop } from '@homer-io/shared';
 import { Icon, type IconName } from './icons.js';
 import { shrinkPhoto } from './photo.js';
@@ -21,8 +21,8 @@ export function StopSteps(props: StepProps & { place: string; now: number; back?
     case 'photo': return <PhotoStep {...props} />;
     case 'sign': return <SignStep {...props} />;
     case 'trouble': return <TroubleStep {...props} />;
-    case 'neighbor': return <TextStep key="neighbor" {...props} title="Which neighbor?" hint="House number or name" button="Next"
-      onText={(who) => props.onWork({ ...props.work, step: 'here', left: who ? `With a neighbor, ${who}` : 'With a neighbor' })} />;
+    case 'neighbor': return <TextStep key="neighbor" {...props} title="Which neighbor?" hint="House number or name" button="Next" needed
+      onText={(who) => props.onWork({ ...props.work, step: 'here', left: `With a neighbor, ${who}` })} />;
     case 'other': return <TextStep key="other" {...props} title="What happened?" hint="A few words for the office" button="Save" needed
       onText={(reason) => props.onEnd(props.stop, { as: 'failed', reason, photo: props.work.photo })} />;
   }
@@ -90,13 +90,21 @@ function Promised({ stop, now }: { stop: DriverStop; now: number }) {
   );
 }
 
+/** A green button takes the place of "I'm here", so the second tap of a double tap must not count for it. */
+const ARM_MS = 500;
+
 /** The green button: the next proof the order asks for, or the end. */
 function Finish({ stop, work, onWork, onEnd, takePhoto }: StepProps) {
+  const armed = useRef(false);
+  useEffect(() => {
+    const timer = setTimeout(() => { armed.current = true; }, ARM_MS);
+    return () => clearTimeout(timer);
+  }, []);
   switch (missingProof(stop, work)) {
     case 'photo': return <PhotoButton className="drv-go done" takePhoto={takePhoto} onPhoto={(photo) => onWork({ ...work, photo, step: 'photo' })}>Take a photo</PhotoButton>;
     case 'sign': return <button type="button" className="drv-go done" onClick={() => onWork({ ...work, step: 'sign' })}><Icon name="pen" />Signature</button>;
     case null: return (
-      <button type="button" className="drv-go done" onClick={() => onEnd(stop, { as: 'delivered', left: work.left, photo: work.photo, signature: work.signature })}>
+      <button type="button" className="drv-go done" onClick={() => { if (armed.current) onEnd(stop, { as: 'delivered', left: work.left, photo: work.photo, signature: work.signature }); }}>
         <Icon name="check" />Delivered
       </button>
     );

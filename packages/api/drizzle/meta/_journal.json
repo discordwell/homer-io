@@ -85,6 +85,13 @@
       "when": 1711756800000,
       "tag": "0011_add_telematics",
       "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1798753641830,
+      "tag": "0012_tracking_page",
+      "breakpoints": true
     }
   ]
 }

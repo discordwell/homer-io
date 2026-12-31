@@ -9,8 +9,7 @@ import { ConfirmDialog } from '../components/ConfirmDialog.js';
 import { EmptyState } from '../components/EmptyState.js';
 import { LoadingSpinner } from '../components/LoadingSpinner.js';
 import { useToast } from '../components/Toast.js';
-import { AutoDispatchPanel } from '../components/dispatch/AutoDispatchPanel.js';
-import { C, F, primaryBtnStyle } from '../theme.js';
+import { C, F, primaryBtnStyle, secondaryBtnStyle } from '../theme.js';
 
 const statusColors: Record<string, string> = {
   draft: 'dim', planned: 'blue', in_progress: 'yellow', completed: 'green', cancelled: 'red',
@@ -74,8 +73,9 @@ export function RoutesPage() {
           <h2 style={{ fontFamily: F.display, fontSize: 24, marginBottom: 4 }}>Routes</h2>
           <p style={{ color: C.dim, fontSize: 14 }}>Plan and manage delivery routes</p>
         </div>
-        <div className="page-header-actions">
-          <button onClick={() => navigate('/dashboard/routes/new')} style={primaryBtnStyle}>+ Create Route</button>
+        <div className="page-header-actions" style={{ display: 'flex', gap: 8 }}>
+          <button onClick={() => navigate('/dashboard/routes/new')} style={secondaryBtnStyle}>New route</button>
+          <button onClick={() => navigate('/dashboard/dispatch')} style={primaryBtnStyle}>Plan the day</button>
         </div>
       </div>
 
@@ -88,14 +88,9 @@ export function RoutesPage() {
         ))}
       </div>
 
-      {/* AI Auto-Dispatch Panel */}
-      <div style={{ marginBottom: 20 }}>
-        <AutoDispatchPanel />
-      </div>
-
       {routes.length === 0 ? (
-        <EmptyState icon="🗺️" title="No routes yet" description="Create your first delivery route."
-          action={<button onClick={() => navigate('/dashboard/routes/new')} style={primaryBtnStyle}>+ Create Route</button>} />
+        <EmptyState icon="🗺️" title="No routes yet" description="Plan the day and they appear here."
+          action={<button onClick={() => navigate('/dashboard/dispatch')} style={primaryBtnStyle}>Plan the day</button>} />
       ) : (
         <div style={{ background: C.bg2, borderRadius: 12, border: `1px solid ${C.borderStrong}`, padding: 16 }}>
           <DataTable columns={columns} data={routes}

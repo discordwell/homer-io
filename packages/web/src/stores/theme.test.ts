@@ -236,7 +236,7 @@ describe('theme-init.js parity', () => {
   const initSrc = readFileSync(resolve(here, '../../public/theme-init.js'), 'utf8');
 
   /** Run the pre-paint IIFE against a fake window/document, return data-theme. */
-  function runInitScript(stored: string | null, osIsDark: boolean, withMatchMedia = true) {
+  function runInitScript(stored: string | null, osIsDark: boolean, withMatchMedia = true, pathname = '/') {
     const attrs = new Map<string, string>();
     const meta = { content: '', setAttribute(_n: string, v: string) { this.content = v; } };
     const doc = {
@@ -249,6 +249,7 @@ describe('theme-init.js parity', () => {
     const win: Record<string, unknown> = {
       localStorage: { getItem: (_k: string) => stored },
       document: doc,
+      location: { pathname },
     };
     if (withMatchMedia) {
       win.matchMedia = (q: string) => ({ matches: q.includes('dark') ? osIsDark : !osIsDark });
@@ -291,6 +292,20 @@ describe('theme-init.js parity', () => {
 
     expect(resolveTheme(readStoredMode())).toBe('dark');
     expect(runInitScript('system', false, false).theme).toBe('dark');
+  });
+
+  it.each([true, false])('follows the phone on a customer\'s tracking page, whatever is stored (osDark=%s)', async (osIsDark) => {
+    installLocalStorage({ [STORAGE_KEY]: osIsDark ? 'light' : 'dark' });
+    installDocument();
+    installMatchMedia(osIsDark);
+    vi.stubGlobal('location', { pathname: '/track/abc' });
+    const { readStoredMode, resolveTheme } = await loadStore();
+    const mode = readStoredMode();
+    vi.unstubAllGlobals();
+
+    const phone = osIsDark ? 'dark' : 'light';
+    expect(resolveTheme(mode)).toBe(phone);
+    expect(runInitScript(osIsDark ? 'light' : 'dark', osIsDark, true, '/track/abc').theme).toBe(phone);
   });
 
   it('sets the same meta theme-color as the store', async () => {

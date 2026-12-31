@@ -6,6 +6,7 @@ import { tenants } from '../../lib/db/schema/tenants.js';
 import { orders, orderStatusEnum } from '../../lib/db/schema/orders.js';
 import { routes } from '../../lib/db/schema/routes.js';
 import { NotFoundError, HttpError } from '../../lib/errors.js';
+import { stopSequenceOf } from '../../lib/stop-sequence.js';
 import { logActivity } from '../../lib/activity.js';
 import { hasFeature } from '@homer-io/shared';
 import { checkDeliveryZone } from '../cannabis/service.js';
@@ -83,6 +84,7 @@ export async function createOrder(tenantId: string, input: CreateOrderInput) {
         senderPhone: input.senderPhone,
         giftMessage: input.giftMessage,
         isGift: input.isGift || !!input.giftMessage,
+        showSender: input.showSender ?? false,
         // Pharmacy compliance
         isControlledSubstance: input.isControlledSubstance || false,
         controlledSchedule: input.controlledSchedule,
@@ -337,16 +339,9 @@ export async function batchAssignToRoute(tenantId: string, orderIds: string[], r
       .from(orders).where(and(eq(orders.routeId, routeId), eq(orders.tenantId, tenantId)));
     const baseSeq = Number(maxSeq?.max ?? 0);
 
-    // Single bulk UPDATE with a CASE WHEN expression so each order gets its
-    // per-input-index sequence number in one round-trip instead of N.
-    const cases = orderIds.map(
-      (id, i) => sql`WHEN ${id} THEN ${baseSeq + i + 1}::int`,
-    );
-    const stopSequenceExpr = sql`CASE ${orders.id} ${sql.join(cases, sql` `)} END`;
-
     await tx.update(orders).set({
       routeId,
-      stopSequence: stopSequenceExpr,
+      stopSequence: stopSequenceOf(orderIds, baseSeq),
       status: 'assigned' as any,
       updatedAt: new Date(),
     }).where(and(inArray(orders.id, orderIds), eq(orders.tenantId, tenantId)));

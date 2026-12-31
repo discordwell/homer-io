@@ -3,9 +3,8 @@ import cors from '@fastify/cors';
 import jwt from '@fastify/jwt';
 import sensible from '@fastify/sensible';
 import rateLimit from '@fastify/rate-limit';
-import { ZodError } from 'zod';
 import { config } from './config.js';
-import { HttpError } from './lib/errors.js';
+import { answerError } from './plugins/errors.js';
 import { logger } from './lib/logger.js';
 import { authRoutes } from './modules/auth/routes.js';
 import { fleetRoutes } from './modules/fleet/routes.js';
@@ -64,39 +63,7 @@ const app = Fastify({
   loggerInstance: logger,
 });
 
-// Global error handler — catch Zod and HttpError, clean up responses
-app.setErrorHandler((error, request, reply) => {
-  if (error instanceof ZodError) {
-    return reply.status(400).send({
-      statusCode: 400,
-      error: 'Validation Error',
-      message: error.errors.map(e => `${e.path.join('.')}: ${e.message}`).join('; '),
-    });
-  }
-  if (error instanceof HttpError) {
-    return reply.status(error.statusCode).send({
-      statusCode: error.statusCode,
-      error: error.constructor.name,
-      message: error.message,
-    });
-  }
-  // @fastify/sensible and Fastify-native 4xx errors — pass through with sanitized shape
-  const err = error as { statusCode?: unknown; name?: string; message?: string };
-  if (typeof err.statusCode === 'number' && err.statusCode < 500) {
-    return reply.status(err.statusCode).send({
-      statusCode: err.statusCode,
-      error: err.name === 'FastifyError' ? 'Bad Request' : (err.name || 'Error'),
-      message: err.message,
-    });
-  }
-  // Everything else (DB errors, unexpected throws) — log and return generic 500
-  app.log.error(error);
-  return reply.status(500).send({
-    statusCode: 500,
-    error: 'Internal Server Error',
-    message: 'An internal error occurred. Please try again later.',
-  });
-});
+app.setErrorHandler(answerError);
 
 // Plugins
 await app.register(cors, { origin: config.cors.origin, credentials: true });
@@ -167,9 +134,9 @@ await app.register(async (api) => {
   await api.register(deviceRoutes, { prefix: '/devices' });
   await api.register(podRoutes, { prefix: '/pod' });
   await api.register(fileRoutes, { prefix: '/files' });
-  // AI-powered auto-dispatch — tighter rate limit (5/min)
+  // Every stop moved on the board is saved, so this one allows more than the rest.
   await api.register(async (dispatchScope) => {
-    await dispatchScope.register(rateLimit, { max: 5, timeWindow: '1 minute' });
+    await dispatchScope.register(rateLimit, { max: 240, timeWindow: '1 minute' });
     await dispatchScope.register(dispatchRoutes);
   }, { prefix: '/dispatch' });
   await api.register(webhookRoutes, { prefix: '/webhooks' });

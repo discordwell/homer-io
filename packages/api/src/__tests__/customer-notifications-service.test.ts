@@ -27,7 +27,7 @@ vi.mock('../lib/db/index.js', () => ({
   },
 }));
 
-const { createTemplate } = await import('../modules/customer-notifications/service.js');
+const { createTemplate, etaWords } = await import('../modules/customer-notifications/service.js');
 
 function input(overrides: Partial<CreateNotificationTemplateInput> = {}): CreateNotificationTemplateInput {
   return {
@@ -62,5 +62,16 @@ describe('createTemplate persists recipientType', () => {
     const partial = { trigger: 'delivered', channel: 'sms', bodyTemplate: 'Delivered!', isActive: true } as unknown as CreateNotificationTemplateInput;
     await createTemplate('tenant-1', partial);
     expect(captured.values?.recipientType).toBe('recipient');
+  });
+});
+
+describe('the {{eta}} a customer reads in a message', () => {
+  it('says "soon" when no arrival is known, never "null minutes"', () => {
+    expect(etaWords(null)).toBe('soon');
+  });
+
+  it('speaks in whole minutes', () => {
+    expect(etaWords(12.3)).toBe('12 minutes');
+    expect(etaWords(0.2)).toBe('1 minute');
   });
 });

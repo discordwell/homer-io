@@ -6,11 +6,11 @@ export interface ChatMessage { id: string; mine: boolean; body: string; at: stri
 const QUICK = ['Running late', 'Please call me', 'I cannot find it'];
 
 /** Talk to the office. The common sentences are one tap. */
-export function OfficeChat({ messages, onSend }: { messages: ChatMessage[]; onSend: (body: string) => Promise<void> }) {
+export function OfficeChat({ messages, waiting, onSend }: { messages: ChatMessage[]; waiting: string[]; onSend: (body: string) => Promise<void> }) {
   const [text, setText] = useState('');
   const [state, setState] = useState<'idle' | 'sending' | 'failed'>('idle');
   const end = useRef<HTMLDivElement>(null);
-  useEffect(() => { end.current?.scrollIntoView({ block: 'end' }); }, [messages.length]);
+  useEffect(() => { end.current?.scrollIntoView({ block: 'end' }); }, [messages.length, waiting.length]);
 
   async function send(body: string) {
     if (!body || state === 'sending') return;
@@ -28,13 +28,14 @@ export function OfficeChat({ messages, onSend }: { messages: ChatMessage[]; onSe
   return (
     <>
       <div className="drv-chat">
-        {messages.length === 0 && <p className="drv-chat-none">The office reads what you write here.</p>}
+        {messages.length + waiting.length === 0 && <p className="drv-chat-none">The office reads what you write here.</p>}
         {messages.map((m) => (
           <p key={m.id} className={m.mine ? 'mine' : ''}>{m.body}<time>{clock(m.at)}</time></p>
         ))}
+        {waiting.map((body, i) => <p key={i} className="mine waits">{body}<time>Goes out with the next net</time></p>)}
         <div ref={end} />
       </div>
-      {state === 'failed' && <p className="drv-chat-failed" role="alert">Not sent. Try again when there is a net.</p>}
+      {state === 'failed' && <p className="drv-chat-failed" role="alert">Not sent. Please try again.</p>}
       <div className="drv-quick">
         {QUICK.map((words) => <button key={words} type="button" disabled={state === 'sending'} onClick={() => void send(words)}>{words}</button>)}
       </div>

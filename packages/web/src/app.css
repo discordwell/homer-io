@@ -1137,13 +1137,6 @@ h1, h2, h3, h4, h5, h6 {
   grid-template-columns: repeat(auto-fit, minmax(min(200px, 100%), 1fr)) !important;
 }
 
-/* ---- Fluid Dispatch Board ---- */
-
-.dispatch-board-columns > div {
-  width: clamp(220px, 25vw, 280px) !important;
-  min-width: clamp(220px, 25vw, 280px) !important;
-}
-
 /* ---- Fluid KPI grid (6-column variant) — smaller min for more cards ---- */
 
 .kpi-grid-6 {
@@ -1201,13 +1194,5 @@ h1, h2, h3, h4, h5, h6 {
   .driver-leaderboard-row > span:nth-child(n+3) {
     grid-column: 2;
     font-size: 12px !important;
-  }
-}
-
-/* ---- Mobile Responsive: Public tracking ---- */
-
-@media (max-width: 480px) {
-  .tracking-main {
-    padding: 16px 12px !important;
   }
 }

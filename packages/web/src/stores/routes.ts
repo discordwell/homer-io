@@ -9,6 +9,7 @@ interface RouteOrder {
   deliveryLat: string | null;
   deliveryLng: string | null;
   status: string;
+  failureReason?: string | null;
   packageCount: number;
   stopSequence: number | null;
 }

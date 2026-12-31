@@ -92,7 +92,7 @@ homer-io/
 | State | Zustand | Lightweight client state management |
 | Validation | Zod | Shared schemas (API + client) |
 | Routing | OSRM (self-hosted) | Distance matrices + road-network routing |
-| VRP Solver | TypeScript (NN + 2-opt) | Route optimization + multi-vehicle dispatch |
+| Planner | TypeScript, `packages/shared/src/planning` (ruin and recreate) | Plans the day: promised windows, shifts, loads |
 | ETAs | Google Routes API | Traffic-aware customer-facing ETAs (cached) |
 | AI (NLOps) | Claude Opus 4.6 / GPT-5.4 | Natural language fleet operations |
 | AI (Legacy) | Claude Sonnet 4 | Simple chat copilot (backward compat) |
@@ -160,7 +160,7 @@ RESTful API at `/api/*` with Swagger docs at `/api/docs`:
 
 ### Routes & Tracking
 - `CRUD /api/routes` — Route management
-- `POST /api/routes/:id/optimize` — Route optimization (OSRM distance matrix + VRP solver)
+- `POST /api/routes/:id/optimize` — Best order for the stops of one route
 - `POST /api/routes/:id/transition` — Route status state machine (draft→planned→in_progress→completed)
 - `POST /api/routes/:id/stops/:orderId/complete` — Mark delivery delivered/failed
 - `POST /api/tracking/location` — Driver GPS update (driver role)
@@ -211,8 +211,12 @@ RESTful API at `/api/*` with Swagger docs at `/api/docs`:
 - `GET /api/notifications/customer-log` — Sent notification log (dispatcher+)
 
 ### AI Auto-Dispatch (Phase 3)
-- `POST /api/dispatch/auto-dispatch` — Claude-powered route assignment (dispatcher+)
-- `POST /api/dispatch/auto-dispatch/confirm` — Confirm draft routes to planned
+- `GET /api/dispatch/day?date=` — The day to plan: orders, vans, travel times, current plan (`DayBoard`)
+- `POST /api/dispatch/plan` — Plan the day and save it as draft routes
+- `PUT /api/dispatch/plan` — Save a plan changed by hand; answers 409 when somebody else changed it meanwhile
+- `POST /api/dispatch/send` — Draft routes become planned, drivers see them
+- `PUT /api/dispatch/vans/:id` — Take a van out of the planning, or back in
+- `PUT /api/dispatch/setup` — Where vans start and the working hours
 
 ### Webhooks (Phase 3)
 - `CRUD /api/webhooks` — Webhook endpoint management (admin+)
@@ -247,7 +251,8 @@ RESTful API at `/api/*` with Swagger docs at `/api/docs`:
 - `GET /api/reports/route-efficiency` — Download route efficiency PDF
 
 ### Public (No Auth)
-- `GET /api/public/track/:orderId` — Public shipment tracking
+- `GET /api/public/track/:orderId` — What a customer sees of one delivery (`TrackingData` in shared). No sign-in, so first names only, no card or sender of a gift before delivery, and the van only while its route runs
+- `POST /api/public/track/:orderId/wish`, `/thanks` — The customer's note, place and thanks. The note also lands in the order's notes for the driver
 - `POST /api/ai/chat` — AI chat with fleet context
 - `GET /health` — Health check
 
@@ -349,7 +354,7 @@ Nested under `DashboardLayout` with sidebar navigation:
 ```
 /login                    → LoginPage
 /register                 → RegisterPage
-/track/:orderId           → PublicTrackingPage (standalone, no auth)
+/track/:orderId           → TrackingPage, from its own small entry track.html (no auth, no app around it)
 /dashboard                → DashboardPage (KPIs + recent orders)
 /dashboard/live           → LiveMapPage (real-time fleet tracking)
 /dashboard/fleet/vehicles → VehiclesPage (CRUD table)
@@ -378,7 +383,7 @@ One page with a tab bar at the bottom:
 **Maps:** RouteMap, AddressSearch, LiveFleetMap, DriverMarker, DeliveryEventFeed
 **Analytics:** TrendChart, DriverLeaderboard, RouteEfficiencyCard, CarbonDashboard, ReportDownload
 **Settings:** OrganizationTab, TeamTab, BillingTab, PlanSelector, IntegrationsTab, IntegrationConnectForm, IntegrationDetailPanel, ApiKeysTab, NotificationsTab, NotificationTemplateEditor, CustomerNotificationLog, WebhooksTab, WebhookEndpointForm, WebhookDeliveryLog
-**Public Tracking:** StatusTimeline, TrackingMap
+**Public Tracking:** TrackingView (the whole page, all data by props), Street (the picture), TrackingMap
 **Import:** CsvImportWizard
 **Driver PWA:** DriverLayout, BottomTabBar, StopCard, NavigateButton, SignaturePad, PhotoCapture, PODFlow, DeliveryFailureFlow, PODViewer
 **Dispatch:** AutoDispatchPanel, DispatchPreview
@@ -408,11 +413,10 @@ One page with a tab bar at the bottom:
 
 ## Background Workers (BullMQ)
 
-8 job queues processed by `packages/worker/`:
+Job queues processed by `packages/worker/`:
 
 | Queue | Concurrency | Purpose |
 |-------|-------------|---------|
-| `route-optimization` | 2 | OSRM + VRP route optimization |
 | `notifications` | 5 | In-app notification persistence |
 | `analytics` | 1 | Aggregate analytics computation |
 | `customer-notifications` | 5 | SMS (Twilio) + email (SendGrid) delivery |
@@ -566,7 +570,7 @@ Each tenant gets a free monthly quota. Beyond that, enable "Pay-as-you-go" toggl
 
 ### New Frontend Routes (Phase 5)
 - `/verify-email`, `/forgot-password`, `/reset-password`
-- `/dashboard/dispatch` (Manual kanban + AI auto-dispatch tabs)
+- `/dashboard/dispatch` (the plan board: map and one lane per van)
 - Settings tabs: Privacy (9th), Health (10th) — now 9 total tabs
 
 ### Worker Queues (Phase 5)

@@ -9,9 +9,18 @@
 # Public site and same-origin application API. Keep the /api prefix when
 # proxying: Fastify mounts its application routes beneath /api.
 homer.discordwell.com {
+	encode zstd gzip
+
 	@backend path /api /api/* /health /stripe/webhook /socket.io /socket.io/*
 	handle @backend {
 		reverse_proxy 127.0.0.1:3000
+	}
+
+	# What a customer opens from a text message: its own small page.
+	handle /track/* {
+		root * /opt/homer-io/site
+		try_files /track.html /index.html
+		file_server
 	}
 
 	handle {

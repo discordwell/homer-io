@@ -38,7 +38,9 @@ html[data-theme='light'] .drv { --done: #047857; --on-done: #FFFFFF; }
 .drv-bar .delivered { background: var(--done); }
 .drv-bar .failed { background: var(--red); }
 .drv-bar .now { background: var(--accent); }
-.drv-line { min-height: 24px; padding-top: 6px; font-size: 14px; font-weight: 500; color: var(--t2); }
+.drv-line { min-height: 26px; padding-top: 6px; font-size: 16px; font-weight: 600; color: var(--t1); }
+.drv .drv-slip { display: block; width: 100%; min-height: 48px; text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; color: var(--t2); }
+.drv-slip b { margin-left: 6px; padding: 8px 0; color: var(--accent-text); }
 .drv-main { flex: 1; min-height: 0; display: flex; flex-direction: column; }
 
 .drv-tabs { display: flex; border-top: 1px solid var(--border); background: var(--bg2); padding-bottom: env(safe-area-inset-bottom, 0px); }
@@ -86,7 +88,7 @@ html[data-theme='light'] .drv { --done: #047857; --on-done: #FFFFFF; }
 .drv .drv-go.quiet { background: var(--bg-card); color: var(--t1); box-shadow: inset 0 0 0 1px var(--border-strong); }
 .drv .drv-go:active { transform: scale(.975); }
 .drv .drv-go:disabled { opacity: .35; }
-.drv .drv-second { min-height: 60px; display: flex; align-items: center; justify-content: center; gap: 10px; font-size: 18px; font-weight: 500; color: var(--t2); cursor: pointer; }
+.drv .drv-second { min-height: 58px; margin-top: 8px; border-radius: 18px; box-shadow: inset 0 0 0 1px var(--border-strong); display: flex; align-items: center; justify-content: center; gap: 10px; font-size: 18px; font-weight: 600; color: var(--t1); cursor: pointer; }
 .drv .drv-second:disabled { opacity: .4; }
 .drv .drv-small { min-height: 48px; font-size: 16px; font-weight: 500; color: var(--accent-text); }
 .drv label input[type='file'] { position: absolute; width: 1px; height: 1px; opacity: 0; }
@@ -157,11 +159,33 @@ html[data-theme='light'] .drv { --done: #047857; --on-done: #FFFFFF; }
 .drv .drv-map-card { position: absolute; left: 12px; right: 12px; bottom: 34px; width: auto; padding: 8px 18px 8px 10px; background: var(--bg2); box-shadow: var(--shadow-lg), inset 0 0 0 1px var(--border); }
 .drv-map-card .drv-row-time { color: var(--accent-text); font-size: 18px; font-weight: 600; }
 
+/* ---- Small phones, or large text ---- */
+
+@container (max-height: 600px) {
+  .drv .drv-go { min-height: 62px; font-size: 22px; }
+  .drv .drv-second { min-height: 48px; margin-top: 6px; }
+  .drv .drv-tabs button { height: 52px; }
+  .drv-no { font-size: min(52px, calc(150cqw / var(--chars, 1))); }
+  .drv-where { margin-top: 4px !important; }
+  .drv-street, .drv-street.long { margin-top: 4px; font-size: 24px; }
+  .drv-town { margin-top: 4px !important; font-size: 15px; }
+  .drv-note { margin-top: 10px !important; padding: 9px 14px !important; font-size: 18px; }
+  .drv-who { margin-top: 12px; }
+  .drv-who strong { font-size: 19px; }
+  .drv .drv-round { width: 48px; height: 48px; }
+}
+@container (max-width: 300px) {
+  .drv .drv-row { flex-wrap: wrap; row-gap: 0; }
+  .drv-row-text { flex-basis: calc(100% - 60px); }
+  .drv-row-time { margin-left: 50px; }
+}
+
 /* ---- Nothing to drive ---- */
 
 .drv-empty { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; padding: 24px; text-align: center; font-size: 18px; color: var(--t2); }
 .drv-empty strong { font-size: 26px; font-weight: 600; color: var(--t1); }
 .drv-empty .drv-go { width: 100%; margin-top: 20px; }
+.drv-empty .drv-second { width: 100%; }
 
 @media (prefers-reduced-motion: reduce) {
   .drv *, .drv { animation-duration: .01s !important; animation-delay: 0s !important; transition: none !important; }
@@ -176,6 +200,7 @@ html[data-theme='light'] .drv { --done: #047857; --on-done: #FFFFFF; }
 .drv-chat { flex: 1; min-height: 0; overflow-y: auto; padding: 4px 16px 12px; display: flex; flex-direction: column; gap: 8px; user-select: text; }
 .drv-chat > p { max-width: 82%; align-self: flex-start; padding: 12px 16px; border-radius: 20px 20px 20px 6px; background: var(--bg-card); box-shadow: inset 0 0 0 1px var(--border); font-size: 18px; line-height: 1.35; overflow-wrap: anywhere; }
 .drv-chat > p:first-of-type { margin-top: auto; }
+.drv-chat > .waits { opacity: .6; }
 .drv-chat > .mine { align-self: flex-end; border-radius: 20px 20px 6px 20px; background: var(--accent); color: var(--on-accent); box-shadow: none; }
 .drv-chat time { margin-left: 10px; font-size: 13px; opacity: .7; white-space: nowrap; }
 .drv-chat > .drv-chat-none { margin: auto; background: none; box-shadow: none; color: var(--t2); text-align: center; }

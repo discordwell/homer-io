@@ -1,4 +1,4 @@
-import { eq, and, sql, inArray, notInArray } from 'drizzle-orm';
+import { desc, eq, and, sql, inArray, notInArray } from 'drizzle-orm';
 import type { PaginationInput, CreateRouteInput, StopResult } from '@homer-io/shared';
 import { db } from '../../lib/db/index.js';
 import { routes, routeStatusEnum } from '../../lib/db/schema/routes.js';
@@ -16,6 +16,7 @@ import { tenants } from '../../lib/db/schema/tenants.js';
 import { checkDeliveryLimits } from '../cannabis/service.js';
 import { logger } from '../../lib/logger.js';
 import { tapTime } from '../../lib/tap-time.js';
+import { stopSequenceOf } from '../../lib/stop-sequence.js';
 
 export async function createRoute(tenantId: string, input: CreateRouteInput) {
   const [route] = await db.transaction(async (tx) => {
@@ -35,8 +36,6 @@ export async function createRoute(tenantId: string, input: CreateRouteInput) {
       })
       .returning();
 
-    // Assign orders to route — single bulk UPDATE with a CASE WHEN expression
-    // so we set each order's stopSequence in one round-trip instead of N.
     if (input.orderIds?.length) {
       // Pre-check: verify every orderId exists for this tenant. Preserves the
       // prior implicit semantics where a caller-supplied bogus id would simply
@@ -50,15 +49,10 @@ export async function createRoute(tenantId: string, input: CreateRouteInput) {
         throw new NotFoundError('One or more orders not found for this tenant');
       }
 
-      const cases = input.orderIds.map(
-        (id, i) => sql`WHEN ${id} THEN ${i + 1}::int`,
-      );
-      const stopSequenceExpr = sql`CASE ${orders.id} ${sql.join(cases, sql` `)} END`;
-
       await tx.update(orders)
         .set({
           routeId: newRoute.id,
-          stopSequence: stopSequenceExpr,
+          stopSequence: stopSequenceOf(input.orderIds),
           status: 'assigned',
           updatedAt: new Date(),
         })
@@ -124,7 +118,7 @@ export async function listRoutes(tenantId: string, pagination: PaginationInput, 
   const [items, countResult] = await Promise.all([
     db.select().from(routes).where(where)
       .limit(limit).offset(offset)
-      .orderBy(routes.createdAt),
+      .orderBy(desc(routes.createdAt)),
     db.select({ count: sql<number>`count(*)` }).from(routes).where(where),
   ]);
 
@@ -174,77 +168,19 @@ export async function deleteRoute(tenantId: string, id: string) {
   });
 }
 
+/** Puts the stops of one route in the best order. The dispatch board does this for the whole day. */
 export async function optimizeRoute(tenantId: string, routeId: string) {
-  // Metered billing — feature key is 'aiOptimizations' for legacy reasons (now OSRM+VRP powered)
   const { recordMeteredUsage } = await import('../billing/service.js');
   const meter = await recordMeteredUsage(tenantId, 'aiOptimizations');
-  if (!meter.allowed) {
-    throw new Error(meter.reason || 'Route optimization quota exceeded. Enable Pay-as-you-go in Settings > Billing.');
-  }
+  if (!meter.allowed) throw new HttpError(402, meter.reason ?? 'No more this month');
 
-  const routeData = await getRoute(tenantId, routeId);
-
-  if (routeData.orders.length === 0) {
-    return { message: 'No orders to optimize', route: routeData, optimized: false };
-  }
-
-  // Build stop data from orders with valid coordinates
-  const { optimizeRouteStops } = await import('../../lib/routing/index.js');
-
-  const stops = routeData.orders
-    .map((order, idx) => ({
-      id: order.id,
-      lat: order.deliveryLat ? Number(order.deliveryLat) : NaN,
-      lng: order.deliveryLng ? Number(order.deliveryLng) : NaN,
-      originalIndex: idx,
-    }))
-    .filter(s => !isNaN(s.lat) && !isNaN(s.lng));
-
-  if (stops.length < 2) {
-    return { message: 'Not enough geocoded orders to optimize', route: routeData, optimized: false };
-  }
-
-  const depot = routeData.depotLat && routeData.depotLng
-    ? { lat: Number(routeData.depotLat), lng: Number(routeData.depotLng) }
-    : undefined;
-
-  try {
-    const result = await optimizeRouteStops(stops, depot);
-
-    // Update stopSequence on orders in a transaction
-    await db.transaction(async (tx) => {
-      for (let newSeq = 0; newSeq < result.orderedStopIds.length; newSeq++) {
-        const orderId = result.orderedStopIds[newSeq];
-        await tx.update(orders)
-          .set({ stopSequence: newSeq + 1, updatedAt: new Date() })
-          .where(and(eq(orders.id, orderId), eq(orders.tenantId, tenantId)));
-      }
-
-      const method = result.usedOsrm ? 'OSRM+VRP' : 'VRP (approximate distances)';
-      await tx.update(routes)
-        .set({
-          optimizationNotes: `${method} optimized on ${new Date().toISOString()}. Sequence: ${result.orderedIndices.join(' → ')}`,
-          totalDistance: String(Math.round(result.totalDistance / 1000 * 100) / 100), // meters → km
-          totalDuration: Math.round(result.totalDuration / 60), // seconds → minutes
-          waypoints: result.geometry ? [result.geometry] : [],
-          updatedAt: new Date(),
-        })
-        .where(and(eq(routes.id, routeId), eq(routes.tenantId, tenantId)));
-    });
-
-    const updatedRoute = await getRoute(tenantId, routeId);
-    return {
-      message: 'Route optimized successfully',
-      route: updatedRoute,
-      optimized: true,
-    };
-  } catch (error) {
-    return {
-      message: 'Route optimization failed: ' + (error instanceof Error ? error.message : 'Unknown error'),
-      route: routeData,
-      optimized: false,
-    };
-  }
+  const { orderRoute } = await import('../dispatch/one-route.js');
+  const { ordered } = await orderRoute(tenantId, routeId);
+  return {
+    message: ordered ? 'Stops are in the best order' : 'There is nothing to reorder',
+    route: await getRoute(tenantId, routeId),
+    optimized: ordered,
+  };
 }
 
 // ---- Route Status Transitions ----
