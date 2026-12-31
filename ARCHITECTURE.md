@@ -363,7 +363,7 @@ Nested under `DashboardLayout` with sidebar navigation:
 ```
 
 ### Driver PWA Routes (Phase 3)
-Nested under `DriverLayout` with bottom tab bar (mobile-optimized):
+One page with a tab bar at the bottom:
 ```
 /driver/:view?            → DriverPage (now, list, map, office, me; works without a net, see stores/driver.ts)
 /join/:code               → JoinPage (a driver's link from the office)
