@@ -1,5 +1,5 @@
 import { FastifyInstance } from 'fastify';
-import { eq, and, isNull, sql } from 'drizzle-orm';
+import { eq, and, gt, isNull, lt, sql } from 'drizzle-orm';
 import * as argon2 from 'argon2';
 import { randomBytes, createHash } from 'crypto';
 import type { RegisterInput, LoginInput, AuthResponse, UserResponse } from '@homer-io/shared';
@@ -145,15 +145,21 @@ export async function refreshToken(
 ): Promise<AuthResponse> {
   const tokenHash = hashToken(token);
 
-  // Atomic delete-and-return to prevent race conditions with concurrent refresh
+  // A used token stays good for two more minutes. A phone that loses its net
+  // between sending this and hearing the answer asks once more with the old
+  // one; so does a second tab. Deleting it at once signed both of them out.
   const [stored] = await db
-    .delete(refreshTokens)
-    .where(eq(refreshTokens.tokenHash, tokenHash))
+    .update(refreshTokens)
+    .set({ expiresAt: sql`least(${refreshTokens.expiresAt}, now() + interval '2 minutes')` })
+    .where(and(eq(refreshTokens.tokenHash, tokenHash), gt(refreshTokens.expiresAt, new Date())))
     .returning();
 
-  if (!stored || stored.expiresAt < new Date()) {
+  if (!stored) {
     throw app.httpErrors.unauthorized('Invalid or expired refresh token');
   }
+
+  await db.delete(refreshTokens)
+    .where(and(eq(refreshTokens.userId, stored.userId), lt(refreshTokens.expiresAt, new Date())));
 
   const [user] = await db
     .select()

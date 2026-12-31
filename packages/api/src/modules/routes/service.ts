@@ -1,5 +1,5 @@
-import { eq, and, sql, inArray } from 'drizzle-orm';
-import type { PaginationInput, CreateRouteInput } from '@homer-io/shared';
+import { eq, and, sql, inArray, notInArray } from 'drizzle-orm';
+import type { PaginationInput, CreateRouteInput, StopResult } from '@homer-io/shared';
 import { db } from '../../lib/db/index.js';
 import { routes, routeStatusEnum } from '../../lib/db/schema/routes.js';
 import { orders } from '../../lib/db/schema/orders.js';
@@ -15,6 +15,7 @@ import { enqueueDeliveryLearning } from '../../lib/delivery-learning.js';
 import { tenants } from '../../lib/db/schema/tenants.js';
 import { checkDeliveryLimits } from '../cannabis/service.js';
 import { logger } from '../../lib/logger.js';
+import { tapTime } from '../../lib/tap-time.js';
 
 export async function createRoute(tenantId: string, input: CreateRouteInput) {
   const [route] = await db.transaction(async (tx) => {
@@ -261,6 +262,7 @@ export async function transitionRouteStatus(
   routeId: string,
   newStatus: 'planned' | 'in_progress' | 'completed' | 'cancelled',
   userId?: string,
+  now = new Date(),
 ) {
   const [route] = await db
     .select()
@@ -276,7 +278,6 @@ export async function transitionRouteStatus(
     throw new HttpError(422, `Cannot transition from '${route.status}' to '${newStatus}'`);
   }
 
-  const now = new Date();
   const routeUpdates: Record<string, unknown> = {
     status: newStatus,
     updatedAt: now,
@@ -289,12 +290,14 @@ export async function transitionRouteStatus(
     routeUpdates.actualEndAt = now;
   }
 
-  await db.transaction(async (tx) => {
-    // Update route status
-    await tx
+  const moved = await db.transaction(async (tx) => {
+    // Only from the status read above: of two requests at once, one moves the route and tells the customers.
+    const [updated] = await tx
       .update(routes)
       .set(routeUpdates)
-      .where(and(eq(routes.id, routeId), eq(routes.tenantId, tenantId)));
+      .where(and(eq(routes.id, routeId), eq(routes.tenantId, tenantId), eq(routes.status, route.status)))
+      .returning({ id: routes.id });
+    if (!updated) return false;
 
     // Update driver status based on route transition
     if (route.driverId) {
@@ -316,9 +319,11 @@ export async function transitionRouteStatus(
       await tx
         .update(orders)
         .set({ status: 'in_transit', updatedAt: now })
-        .where(and(eq(orders.routeId, routeId), eq(orders.tenantId, tenantId)));
+        .where(and(eq(orders.routeId, routeId), eq(orders.tenantId, tenantId), notInArray(orders.status, ENDED)));
     }
+    return true;
   });
+  if (!moved) return getRoute(tenantId, routeId);
 
   // Broadcast via Socket.IO
   broadcastToTenant(tenantId, 'route:status', {
@@ -356,7 +361,7 @@ export async function transitionRouteStatus(
   // Customer notifications: driver_en_route for all orders when route starts
   if (newStatus === 'in_progress') {
     const routeOrders = await db.select().from(orders)
-      .where(and(eq(orders.routeId, routeId), eq(orders.tenantId, tenantId)));
+      .where(and(eq(orders.routeId, routeId), eq(orders.tenantId, tenantId), notInArray(orders.status, ENDED)));
     for (const order of routeOrders) {
       enqueueCustomerNotification(tenantId, order.id, 'driver_en_route').catch(err =>
         logger.error({ err, tenantId, orderId: order.id }, '[routes] Failed to enqueue driver_en_route customer notification'),
@@ -370,11 +375,18 @@ export async function transitionRouteStatus(
 
 // ---- Delivery Stop Completion ----
 
+const ENDED: Array<'delivered' | 'failed' | 'returned'> = ['delivered', 'failed', 'returned'];
+
+/**
+ * Ends a stop at the moment the driver tapped. The phone sends again when it
+ * lost the answer, so the same result once more is fine and changes nothing.
+ * Another result for an ended stop is refused.
+ */
 export async function completeStop(
   tenantId: string,
   routeId: string,
   orderId: string,
-  result: { status: 'delivered' | 'failed'; failureReason?: string },
+  result: StopResult,
   userId?: string,
 ) {
   const [route] = await db
@@ -393,34 +405,37 @@ export async function completeStop(
 
   if (!order) throw new NotFoundError('Order not found on this route');
 
-  // Idempotency guard — don't double-complete
-  if (order.status === 'delivered' || order.status === 'failed') {
-    throw new HttpError(422, `Order is already ${order.status}`);
-  }
+  const now = tapTime(result.completedAt, route.actualStartAt);
 
-  const now = new Date();
-
-  await db.transaction(async (tx) => {
-    // Mark order as delivered or failed
-    await tx
+  const ended = await db.transaction(async (tx) => {
+    // Of two requests at once, only one ends the stop and counts it.
+    const [updated] = await tx
       .update(orders)
       .set({
         status: result.status,
         failureReason: result.failureReason ?? null,
         completedAt: now,
-        updatedAt: now,
+        updatedAt: new Date(),
       })
-      .where(and(eq(orders.id, orderId), eq(orders.tenantId, tenantId)));
+      .where(and(eq(orders.id, orderId), eq(orders.tenantId, tenantId), notInArray(orders.status, ENDED)))
+      .returning({ id: orders.id });
+    if (!updated) return false;
 
-    // Increment completed stops on the route
     await tx
       .update(routes)
       .set({
         completedStops: sql`${routes.completedStops} + 1`,
-        updatedAt: now,
+        updatedAt: new Date(),
       })
       .where(and(eq(routes.id, routeId), eq(routes.tenantId, tenantId)));
+    return true;
   });
+
+  if (!ended) {
+    const [{ status }] = await db.select({ status: orders.status }).from(orders).where(eq(orders.id, orderId)).limit(1);
+    if (status !== result.status) throw new HttpError(422, `Order is already ${status}`);
+    return finishRouteWhenDone(tenantId, routeId, userId, now);
+  }
 
   // Find a dispatcher/admin to notify
   const [dispatcher] = await db
@@ -502,18 +517,19 @@ export async function completeStop(
     logger.error({ err, tenantId, orderId, routeId }, '[routes] Failed to enqueue delivery learning'),
   );
 
-  // Re-read route to get the actual completedStops after the atomic increment
-  const [updatedRoute] = await db
+  return finishRouteWhenDone(tenantId, routeId, userId, now);
+}
+
+/** Closes the route once its last stop has ended, and tells how far it is. */
+async function finishRouteWhenDone(tenantId: string, routeId: string, userId: string | undefined, now: Date) {
+  const [route] = await db
     .select({ completedStops: routes.completedStops, totalStops: routes.totalStops, status: routes.status })
     .from(routes)
     .where(and(eq(routes.id, routeId), eq(routes.tenantId, tenantId)))
     .limit(1);
 
-  // Check if all stops are completed — auto-complete route if so
-  if (updatedRoute && updatedRoute.completedStops >= updatedRoute.totalStops
-      && updatedRoute.totalStops > 0 && updatedRoute.status === 'in_progress') {
-    await transitionRouteStatus(tenantId, routeId, 'completed', userId);
+  if (route && route.completedStops >= route.totalStops && route.totalStops > 0 && route.status === 'in_progress') {
+    await transitionRouteStatus(tenantId, routeId, 'completed', userId, now);
   }
-
-  return { success: true, completedStops: updatedRoute?.completedStops ?? 0, totalStops: updatedRoute?.totalStops ?? 0 };
+  return { success: true, completedStops: route?.completedStops ?? 0, totalStops: route?.totalStops ?? 0 };
 }

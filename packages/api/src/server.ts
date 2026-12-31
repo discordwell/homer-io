@@ -23,6 +23,7 @@ import { customerNotificationTemplateRoutes, customerNotificationLogRoutes } fro
 import { driverRoutes, driverInvitePublicRoutes } from './modules/driver/routes.js';
 import { deviceRoutes } from './modules/devices/routes.js';
 import { podRoutes } from './modules/pod/routes.js';
+import { fileRoutes } from './modules/files/routes.js';
 import { dispatchRoutes } from './modules/dispatch/routes.js';
 import { initSocketIO } from './lib/ws/index.js';
 import { registerSwagger } from './plugins/swagger.js';
@@ -162,6 +163,7 @@ await app.register(async (api) => {
   await api.register(driverRoutes, { prefix: '/driver' });
   await api.register(deviceRoutes, { prefix: '/devices' });
   await api.register(podRoutes, { prefix: '/pod' });
+  await api.register(fileRoutes, { prefix: '/files' });
   // AI-powered auto-dispatch — tighter rate limit (5/min)
   await api.register(async (dispatchScope) => {
     await dispatchScope.register(rateLimit, { max: 5, timeWindow: '1 minute' });

@@ -15,6 +15,7 @@ export const createPodSchema = z.object({
   idNameOnId: z.string().max(255).optional(),
   idVerifiedAt: z.string().datetime().optional(),
   ageVerified: z.boolean().optional(),
+  capturedAt: z.string().datetime().optional(),
 });
 export type CreatePodInput = z.infer<typeof createPodSchema>;
 

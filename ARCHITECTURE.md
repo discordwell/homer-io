@@ -62,7 +62,7 @@ homer-io/
 │   │           ├── db/      # Drizzle ORM schema + connection
 │   │           ├── queue/   # BullMQ job definitions
 │   │           ├── ws/      # Socket.IO setup
-│   │           ├── storage/ # MinIO client
+│   │           ├── storage/ # Stored files: a folder, or MinIO
 │   │           └── ai/      # Claude API wrapper
 │   ├── web/                 # Product frontend (React + Vite + Zustand)
 │   │   └── src/
@@ -87,7 +87,7 @@ homer-io/
 | ORM | Drizzle | Type-safe SQL with raw fallback |
 | Cache/Queue | Redis 7 | Sessions, cache, BullMQ job queue |
 | Real-time | Socket.IO | WebSocket for live tracking |
-| File Storage | MinIO | S3-compatible object storage |
+| File Storage | Folder on disk, or MinIO | Photos, signatures, manifests; opened by signed links |
 | Frontend | React 19 + Vite 8 | SPA with HMR |
 | State | Zustand | Lightweight client state management |
 | Validation | Zod | Shared schemas (API + client) |
@@ -197,7 +197,7 @@ RESTful API at `/api/*` with Swagger docs at `/api/docs`:
 - `PATCH /api/driver/status` — Toggle online/offline/on_break
 
 ### Proof of Delivery (Phase 3)
-- `POST /api/pod/upload` — Upload POD files (base64) to MinIO
+- `POST /api/pod/upload` — Upload POD files (base64)
 - `POST /api/pod/:orderId` — Create POD record (signature, photos, GPS, notes)
 - `GET /api/pod/:orderId` — Retrieve POD data
 
