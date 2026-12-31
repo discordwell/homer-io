@@ -28,6 +28,7 @@ const SettingsPage = lazy(() => import('./pages/Settings.js').then((module) => (
 const DispatchPage = lazy(() => import('./pages/Dispatch.js').then((module) => ({ default: module.DispatchPage })));
 const PublicTrackingPage = lazy(() => import('./pages/PublicTracking.js').then((module) => ({ default: module.PublicTrackingPage })));
 const DriverPage = lazy(() => import('./pages/driver/DriverPage.js').then((module) => ({ default: module.DriverPage })));
+const JoinPage = lazy(() => import('./pages/driver/JoinPage.js').then((module) => ({ default: module.JoinPage })));
 const MigrationPage = lazy(() => import('./pages/Migration.js').then((module) => ({ default: module.MigrationPage })));
 const DemoPage = lazy(() => import('./demo/DemoPage.js'));
 const VerticalLanding = lazy(() => import('./components/landing-v2/VerticalLanding.js').then((module) => ({ default: module.VerticalLanding })));
@@ -114,6 +115,7 @@ export function App() {
           <Route path="migrate" element={<MigrationPage />} />
           <Route path="settings" element={<SettingsPage />} />
         </Route>
+        <Route path="/join/:code" element={<JoinPage />} />
         <Route path="/driver/:view?" element={
           <ProtectedRoute exactRole="driver"><DriverPage /></ProtectedRoute>
         } />
