@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { addressSchema } from './common.js';
+import type { TodayStop } from './dashboard.js';
 
 export const routeStatusEnum = z.enum([
   'draft', 'planned', 'in_progress', 'completed', 'cancelled',
@@ -18,6 +19,65 @@ export const createRouteSchema = z.object({
   orderIds: z.array(z.string().uuid()).max(200).optional(),
 });
 export type CreateRouteInput = z.infer<typeof createRouteSchema>;
+
+// ---- The pages about routes: days, and one route ----
+
+export const routeDaysQuerySchema = z.object({ before: z.string().date().optional() });
+
+/** `draft`: nobody sees it yet. `sent`: its driver does. `off`: called off. */
+export type RouteState = 'draft' | 'sent' | 'out' | 'done' | 'off';
+
+export interface RouteLine {
+  id: string;
+  state: RouteState;
+  /** `color` is one of the van colors. */
+  driver: { id: string; name: string; phone: string | null; color: number } | null;
+  vehicle: string | null;
+  stops: number;
+  delivered: number;
+  cameBack: number;
+  meters: number;
+  /** Leaves the shop and is back there: as planned, or as it was. */
+  from: string | null;
+  to: string | null;
+}
+
+interface RoutePlace {
+  /** The shop's: every time is the time on its wall. */
+  timezone: string;
+  units: 'imperial' | 'metric';
+  /** "2026-12-31" at the shop. */
+  today: string;
+}
+
+export interface RouteDays extends RoutePlace {
+  /** The newest first, only days with routes. */
+  days: { date: string; routes: RouteLine[] }[];
+  /** Ask for the days before this one to see more. */
+  before: string | null;
+}
+
+export interface RouteStop extends TodayStop {
+  parcels: number;
+  /** Why it was not delivered. */
+  reason: string | null;
+  /** There is a photo or a signature. */
+  proof: boolean;
+  /** It came back and is with the orders to plan again, or on another route. */
+  again: boolean;
+}
+
+export interface RouteSheet extends RoutePlace {
+  route: RouteLine;
+  date: string;
+  /** The shop. */
+  start: [lng: number, lat: number] | null;
+  /** Encoded polyline of the streets, when known. */
+  line: string | null;
+  /** Where the van is, while it is out. */
+  van: [lng: number, lat: number] | null;
+  stops: RouteStop[];
+}
 
 export const csvImportRowSchema = z.object({
   // Recipient
@@ -43,6 +103,8 @@ export const csvImportRowSchema = z.object({
   packages: z.string().optional(),
   notes: z.string().max(1000).optional(),
   priority: z.string().optional(),
+  gift_message: z.string().max(2000).optional(),
+  sender_name: z.string().max(255).optional(),
   // Service duration aliases
   service_duration: z.string().optional(),
   duration: z.string().optional(),

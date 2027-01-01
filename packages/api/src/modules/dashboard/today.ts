@@ -1,5 +1,5 @@
 import { and, asc, count, desc, eq, gte, inArray, isNull, lt, min, or } from 'drizzle-orm';
-import type { Today, TodayNeed, TodayStop, TodayVan } from '@homer-io/shared';
+import type { Today, TodayNeed, TodayVan } from '@homer-io/shared';
 import { db } from '../../lib/db/index.js';
 import { drivers } from '../../lib/db/schema/drivers.js';
 import { orders } from '../../lib/db/schema/orders.js';
@@ -8,54 +8,24 @@ import { orgSettings } from '../../lib/db/schema/settings.js';
 import { tenants } from '../../lib/db/schema/tenants.js';
 import { vehicles } from '../../lib/db/schema/vehicles.js';
 import { dayOrigin, localDate } from '../../lib/local-day.js';
-import { getOsrmETAs } from '../../lib/routing/index.js';
 import type { DaySettings } from '../dispatch/day.js';
+import { arrivals, isOpen, lineOf, placeOf, stopOf, streetOf } from '../routes/stops.js';
 
 const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
-/** Less than this is not worth a call. */
-const LATE_MIN = 5;
 const NOT_LEFT_MIN = 10;
 /** Orders promised for later than this are not today's work. */
 const AHEAD = 12 * HOUR;
 /** A day ends at four in the morning. */
 const NIGHT = 4 * HOUR;
 
-type Order = typeof orders.$inferSelect;
-
-const place = (lat: string | null, lng: string | null): [number, number] | null => (lat && lng ? [Number(lng), Number(lat)] : null);
-const streetOf = (o: Order) => (o.deliveryAddress as { street?: string } | null)?.street ?? '';
-
-function stopOf(o: Order, arrives: Date | null, now: number, next = false): TodayStop {
-  const done = o.status === 'delivered';
-  const failed = o.status === 'failed' || o.status === 'returned';
-  const due = o.timeWindowEnd?.getTime();
-  const late = done || failed || !due ? 0 : Math.round((Math.max(arrives?.getTime() ?? 0, now) - due) / MINUTE);
-  return {
-    id: o.id,
-    n: o.stopSequence ?? 0,
-    name: o.recipientName,
-    street: streetOf(o),
-    phone: o.recipientPhone,
-    note: o.notes,
-    at: place(o.deliveryLat, o.deliveryLng),
-    state: done ? 'done' : failed ? 'failed' : next ? 'next' : 'open',
-    promisedFrom: o.timeWindowStart?.toISOString() ?? null,
-    promisedUntil: o.timeWindowEnd?.toISOString() ?? null,
-    arrives: arrives?.toISOString() ?? null,
-    doneAt: o.completedAt?.toISOString() ?? null,
-    late: late > LATE_MIN ? late : 0,
-  };
-}
-
 /** Everything the first screen shows, in one answer. */
 export async function getToday(tenantId: string, now = Date.now()): Promise<Today> {
   const [[tenant], team, rounds, [toPlan]] = await Promise.all([
-    db.select({ name: tenants.name, settings: tenants.settings, timezone: tenants.timezone, set: orgSettings.timezone }).from(tenants)
+    db.select({ name: tenants.name, settings: tenants.settings, timezone: tenants.timezone, set: orgSettings.timezone, branding: orgSettings.branding }).from(tenants)
       .leftJoin(orgSettings, eq(orgSettings.tenantId, tenants.id)).where(eq(tenants.id, tenantId)).limit(1),
     db.select({ driver: drivers, vehicle: { name: vehicles.name, type: vehicles.type } }).from(drivers)
       .leftJoin(vehicles, eq(drivers.currentVehicleId, vehicles.id))
-      // The order the planning board uses, so that a van has one color everywhere.
       .where(eq(drivers.tenantId, tenantId)).orderBy(asc(drivers.name), asc(drivers.id)),
     db.select().from(routes)
       .where(and(eq(routes.tenantId, tenantId), inArray(routes.status, ['draft', 'planned', 'in_progress']),
@@ -67,8 +37,7 @@ export async function getToday(tenantId: string, now = Date.now()): Promise<Toda
   ]);
 
   const timezone = tenant.set ?? tenant.timezone;
-  const settings = tenant.settings as DaySettings | null;
-  const offToday = (driverId: string) => !!settings?.off?.includes(`${localDate(new Date(now), timezone)} ${driverId}`);
+  const daysOff = (tenant.settings as DaySettings | null)?.vanDays ?? {};
   const dayStart = new Date(dayOrigin(localDate(new Date(now - NIGHT), timezone), timezone).getTime() + NIGHT);
   const open = rounds.map((r) => r.id);
   const out = rounds.filter((r) => r.status === 'in_progress').map((r) => r.id);
@@ -84,19 +53,12 @@ export async function getToday(tenantId: string, now = Date.now()): Promise<Toda
   const vans = await Promise.all(team.map(async ({ driver, vehicle }): Promise<TodayVan> => {
     const mine = rounds.filter((r) => r.driverId === driver.id && r.status !== 'draft');
     const round = mine.find((r) => r.status === 'in_progress') ?? mine[0];
-    const at = place(driver.currentLat, driver.currentLng);
+    const at = placeOf(driver.currentLat, driver.currentLng);
     const running = round?.status === 'in_progress';
     const list = round ? onRounds.filter((o) => o.routeId === round.id) : [];
-    const ahead = list.filter((o) => !['delivered', 'failed', 'returned'].includes(o.status));
+    const ahead = list.filter(isOpen);
 
-    const arrives = new Map<string, Date>();
-    if (running && at && ahead.length) {
-      const placed = ahead.filter((o) => o.deliveryLat && o.deliveryLng);
-      const { stops } = await getOsrmETAs(round.id, [at[1], at[0]], placed.map((o) => ({
-        orderId: o.id, sequence: o.stopSequence ?? 0, lat: Number(o.deliveryLat), lng: Number(o.deliveryLng), serviceDurationMinutes: o.serviceDurationMinutes ?? 4,
-      })), vehicle?.type ?? 'van');
-      for (const s of stops) if (s.etaMinutes !== null) arrives.set(s.orderId, new Date(now + s.etaMinutes * MINUTE));
-    }
+    const arrives = running && at ? await arrivals(round.id, at, ahead, vehicle?.type ?? 'van', now) : new Map<string, Date>();
     const stops = list.map((o) => stopOf(o, arrives.get(o.id) ?? null, now, running && o.id === ahead[0]?.id));
     for (const stop of stops) if (stop.late) needs.push({ kind: 'late', vanId: driver.id, stop });
     const waited = round && !running && round.plannedStartAt ? Math.round((now - round.plannedStartAt.getTime()) / MINUTE) : 0;
@@ -105,9 +67,10 @@ export async function getToday(tenantId: string, now = Date.now()): Promise<Toda
     return {
       id: driver.id,
       name: driver.name,
+      color: driver.color,
       vehicle: vehicle?.name ?? null,
       phone: driver.phone,
-      state: running ? 'out' : round ? 'sent' : driver.status === 'offline' || offToday(driver.id) ? 'off' : 'in',
+      state: running ? 'out' : round ? 'sent' : driver.status === 'offline' || daysOff[`${localDate(new Date(now), timezone)} ${driver.id}`] === 'off' ? 'off' : 'in',
       at,
       round: round ? { id: round.id, name: round.name, line: lineOf(round.waypoints), stops } : null,
     };
@@ -125,9 +88,9 @@ export async function getToday(tenantId: string, now = Date.now()): Promise<Toda
   const drafts = rounds.filter((r) => r.status === 'draft' && r.driverId && sizeOf(r.id));
   if (drafts.length) needs.push({ kind: 'to_send', rounds: drafts.length, stops: drafts.reduce((s, r) => s + sizeOf(r.id), 0) });
 
-  const depot = settings?.depot;
+  const depot = (tenant.settings as DaySettings | null)?.depot;
   return {
-    shop: { name: tenant.name, at: depot ? [depot.lng, depot.lat] : null, timezone },
+    shop: { name: (tenant.branding as { companyName?: string } | null)?.companyName || tenant.name, at: depot ? [depot.lng, depot.lat] : null, timezone },
     vans,
     needs,
     delivered: ended.filter((e) => e.order.status === 'delivered').length,
@@ -136,9 +99,4 @@ export async function getToday(tenantId: string, now = Date.now()): Promise<Toda
       id: order.id, name: order.recipientName, street: streetOf(order), at: (order.completedAt ?? order.updatedAt).toISOString(), ok: order.status === 'delivered', vanId: driverId,
     })),
   };
-}
-
-function lineOf(waypoints: unknown): string | null {
-  const line = Array.isArray(waypoints) ? waypoints[0] : null;
-  return typeof line === 'string' && line ? line : null;
 }

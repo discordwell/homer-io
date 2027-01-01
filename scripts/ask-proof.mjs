@@ -125,7 +125,8 @@ try {
   await yes();
   const drafts = await sql`select count(*)::int as n from routes where tenant_id = ${tenant} and status = 'draft'`;
   check('no draft is left', drafts[0].n === 0, drafts);
-  await pageSays('Jonas is on the road on the page', () => [...document.querySelectorAll('.today-vans strong')].some((e) => e.textContent === 'Jonas'));
+  const leaving = (await sql`select d.name from routes r join drivers d on d.id = r.driver_id where r.tenant_id = ${tenant} and r.status in ('planned', 'in_progress')`).map((d) => first(d.name));
+  await pageSays(`${[...new Set(leaving)].join(', ')} are on the road on the page`, (names) => names.every((n) => [...document.querySelectorAll('.today-vans strong')].some((e) => e.textContent === n)), leaving);
 
   const lost = await ask('What is the meaning of life?');
   check('offers three things it can do', (lost.match(/“/g) ?? []).length === 3, lost);

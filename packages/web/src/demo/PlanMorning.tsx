@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
-import { solvePlan, type Plan } from '@homer-io/shared/planning';
-import { withPlan, type BoardDay } from '../components/plan/board.js';
+import { planAgain, solvePlan, type Plan } from '@homer-io/shared/planning';
+import { fullDay, withPlan, type BoardDay } from '../components/plan/board.js';
 import { PlanBoard } from '../components/plan/PlanBoard.js';
 import { MINUTE, OPENS, problemOf, type DayData } from './day-data.js';
 import { pathOf } from './geometry.js';
@@ -19,7 +19,7 @@ export default function PlanMorning({ data, plan, onSend, onClose }: { data: Day
   const [day, setDay] = useState<BoardDay>(() => ({
     date: new Date().toISOString().slice(0, 10), units: 'imperial', plan, problem: problemOf(data),
     stops: Object.fromEntries(data.orders.map((o) => [o.id, { name: o.name, street: `${o.street}, ${o.area}`, at: o.at, parcels: o.size ?? 1, note: o.note }])),
-    vans: Object.fromEntries(data.vans.map((v) => [v.id, { name: v.name, vehicle: v.vehicle }])),
+    vans: Object.fromEntries(data.vans.map((v, i) => [v.id, { name: v.name, color: i, vehicle: v.vehicle }])),
     start: { label: data.name, at: data.at, guessed: false }, workday: [OPENS, OPENS + 4 * 60 * MINUTE],
   }));
   const shown = useMemo(() => ({ ...day, geometry: streetsOf(data, day.plan) }), [data, day]);
@@ -28,11 +28,9 @@ export default function PlanMorning({ data, plan, onSend, onClose }: { data: Day
   return (
     <div className="demo-plan" role="dialog" aria-label="Plan">
       <PlanBoard day={shown} title={`${data.name}, 8:03`} onChange={change}
-        onPlan={() => {
-          const pinned = day.pinned ?? [];
-          const at = (id: string) => Object.keys(day.plan.routes).find((v) => day.plan.routes[v].includes(id));
-          const problem = { ...day.problem, jobs: day.problem.jobs.map((j) => (pinned.includes(j.id) ? { ...j, pinnedTo: at(j.id) } : j)) };
-          change(solvePlan(problem, { rounds: 1500, fairness: 0.6, from: day.plan }), pinned);
+        onPlan={(rearrange) => {
+          const again = planAgain(fullDay(day), rearrange);
+          change(again.finish(solvePlan(again.problem, { rounds: 1500, fairness: 0.6, from: day.plan })), day.pinned ?? []);
         }}
         onSend={day.plan.left.length ? undefined : () => onSend(day.plan)}
         extra={<button type="button" className="pb-setup" onClick={onClose}>Back to the map</button>} />

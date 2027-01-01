@@ -211,11 +211,13 @@ RESTful API at `/api/*` with Swagger docs at `/api/docs`:
 
 ### AI Auto-Dispatch (Phase 3)
 - `GET /api/dispatch/day?date=` — The day to plan: orders, vans, travel times, current plan (`DayBoard`)
-- `POST /api/dispatch/plan` — Plan the day and save it as draft routes
+- `POST /api/dispatch/plan` — Give the orders without a van one and save draft routes; with `rearrange` the others may change vans too, except those placed by hand or sent (`planAgain` in `@homer-io/shared/planning`)
 - `PUT /api/dispatch/plan` — Save a plan changed by hand; answers 409 when somebody else changed it meanwhile
 - `POST /api/dispatch/send` — Draft routes become planned, drivers see them
-- `PUT /api/dispatch/vans/:id` — Take a van out of the planning, or back in
+- `PUT /api/dispatch/vans/:id` — How a van works on one day: `usual`, `off`, or hours of its own
 - `PUT /api/dispatch/setup` — Where vans start and the working hours
+- `GET /api/routes/days?before=` — Days with their routes (`RouteDays`)
+- `GET /api/routes/:id/sheet` — One route with its stops, their promised, expected and actual times, and what came back (`RouteSheet`)
 
 ### Webhooks (Phase 3)
 - `CRUD /api/webhooks` — Webhook endpoint management (admin+)
@@ -342,8 +344,8 @@ Theme is stored per-device in `localStorage`, not on the user account.
 /dashboard                → TodayPage: what needs a person now, and the vans on the map
 /dashboard/dispatch       → DispatchPage: the plan board
 /dashboard/orders         → OrdersPage: list, one order, new order, from a file, pin on the map
-/dashboard/routes         → RoutesPage
-/dashboard/routes/:id     → RouteDetailPage
+/dashboard/routes         → RoutesPage: days, each opens to its routes
+/dashboard/routes/:id     → RouteDetailPage: one route with its map, promised and actual times, proof
 /dashboard/messages       → MessagesPage
 /dashboard/fleet/vehicles → VehiclesPage
 /dashboard/fleet/drivers  → DriversPage (also makes a driver's phone link)

@@ -1,4 +1,4 @@
-import { and, eq, inArray, isNotNull, isNull, max, notInArray } from 'drizzle-orm';
+import { and, eq, inArray, isNotNull, max, notInArray } from 'drizzle-orm';
 import { db } from '../../lib/db/index.js';
 import { drivers } from '../../lib/db/schema/drivers.js';
 import { orders } from '../../lib/db/schema/orders.js';
@@ -9,6 +9,7 @@ import { onVisit } from '../../lib/presence.js';
 import { checkIsDemo } from '../../plugins/auth.js';
 import { completeStop, transitionRouteStatus } from '../routes/service.js';
 import { updateDriverLocation } from '../tracking/service.js';
+import { followsPhone } from './phone.js';
 import { depotOf, pointAlong, shiftDay, startDay } from './day.js';
 import { metersBetween, streetTrip, type LngLat, type Trip } from './streets.js';
 
@@ -98,9 +99,8 @@ function tick(): void {
 
 async function drive(tenantId: string, workspace: Workspace): Promise<void> {
   const [team, work] = await Promise.all([
-    // A driver with an account of their own drives for real.
     db.select({ id: drivers.id, lat: drivers.currentLat, lng: drivers.currentLng }).from(drivers)
-      .where(and(eq(drivers.tenantId, tenantId), isNull(drivers.userId))),
+      .where(eq(drivers.tenantId, tenantId)),
     db.select({ id: routes.id, driverId: routes.driverId, status: routes.status }).from(routes)
       .where(and(eq(routes.tenantId, tenantId), isNotNull(routes.driverId), inArray(routes.status, ['planned', 'in_progress'])))
       .orderBy(routes.plannedStartAt, routes.createdAt),
@@ -113,6 +113,7 @@ async function drive(tenantId: string, workspace: Workspace): Promise<void> {
     .orderBy(orders.stopSequence);
 
   await Promise.all(team.map(async (driver) => {
+    if (await followsPhone(driver.id)) { workspace.doing.delete(driver.id); return; }
     // A new driver begins at the shop.
     const at: LngLat | null = driver.lat && driver.lng ? [Number(driver.lng), Number(driver.lat)] : workspace.shop;
     if (!at) return;

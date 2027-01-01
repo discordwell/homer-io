@@ -53,7 +53,7 @@ function Talk() {
   const { status, turns, busy, last, send, clear } = useAskStore();
   const [words, setWords] = useState('');
   const [aloud, setAloud] = useState(false);
-  const today = useDay();
+  const { today, fresh } = useDay();
   const voice = useVoice();
   const navigate = useNavigate();
   const at = useLocation();
@@ -122,7 +122,7 @@ function Talk() {
         <div aria-live="polite">
           {turns.map((turn) => <TurnView key={turn.id} turn={turn} busy={busy && turn === latest} view={today && turn === latest && !busy ? view : null} />)}
         </div>
-        {turns.length > 0 && !busy && !latest?.parts.some((p) => p.is === 'card' && p.state === 'open') && <Ideas list={ideas} onPick={ask} small />}
+        {turns.length > 0 && fresh && !latest?.parts.some((p) => p.is === 'card' && p.state === 'open') && <Ideas list={ideas} onPick={ask} small />}
       </div>
 
       <footer className="talk-foot">
@@ -141,18 +141,18 @@ function Talk() {
   );
 }
 
-/** The day for the suggestions, new after each answer and each undo. */
-function useDay(): Today | null {
-  const [today, setToday] = useState<Today | null>(null);
+/** The day for the suggestions, asked for again after each answer and each undo. `fresh` once it knows of the last one. */
+function useDay(): { today: Today | null; fresh: boolean } {
+  const [known, setKnown] = useState<{ today: Today; after: string } | null>(null);
   const busy = useAskStore((s) => s.busy);
-  const undone = useAskStore((s) => s.turns.flatMap((t) => t.parts).filter((p) => p.is === 'result' && p.undone === 'yes').length);
+  const after = useAskStore((s) => `${s.turns.length} ${s.turns.flatMap((t) => t.parts).filter((p) => p.is === 'result').map((p) => p.undone === 'yes').join()}`);
   useEffect(() => {
     if (busy) return;
     let gone = false;
-    api.get<Today>('/dashboard/today').then((day) => { if (!gone) setToday(day); }, () => {});
+    api.get<Today>('/dashboard/today').then((today) => { if (!gone) setKnown({ today, after }); }, () => {});
     return () => { gone = true; };
-  }, [busy, undone]);
-  return today;
+  }, [busy, after]);
+  return { today: known?.today ?? null, fresh: !busy && known?.after === after };
 }
 
 interface View { to: string; text: string; map: boolean }

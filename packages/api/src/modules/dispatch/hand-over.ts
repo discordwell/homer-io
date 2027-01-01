@@ -14,7 +14,7 @@ import { transitionRouteStatus } from '../routes/service.js';
 import { getOrgSettings } from '../settings/service.js';
 import { latLng, loadDay, type Day, type LatLng } from './day.js';
 import { orderRoute } from './one-route.js';
-import { markOff, writePlan } from './service.js';
+import { setWorks, writePlan } from './service.js';
 
 /**
  * Stops that get another driver in the middle of the day: a driver is sick, or
@@ -166,7 +166,7 @@ export async function stopsToCome(tenantId: string, driverId: string, now = new 
 export async function driverOff(tenantId: string, driverId: string, userId?: string): Promise<HandOver | null> {
   const ids = await stopsToCome(tenantId, driverId);
   const result = ids.length ? await handOver(tenantId, { ids, except: driverId }, userId) : null;
-  await markOff(tenantId, driverId, localDate(new Date(), (await getOrgSettings(tenantId)).timezone), true);
+  await setWorks(tenantId, driverId, localDate(new Date(), (await getOrgSettings(tenantId)).timezone), 'off');
   ordersChanged(tenantId);
   return result;
 }

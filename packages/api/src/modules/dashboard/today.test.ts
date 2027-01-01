@@ -21,7 +21,7 @@ describe.skipIf(!scratch)('the first screen', () => {
 
     const [tenant] = await db.insert(tenants).values({ name: 'Shop', slug: 'today' }).returning();
     const here = { deliveryLat: '37.77', deliveryLng: '-122.42' };
-    const [driver] = await db.insert(drivers).values({ tenantId: tenant.id, name: 'Theo', currentLat: '37.76', currentLng: '-122.41' }).returning();
+    const [driver] = await db.insert(drivers).values({ tenantId: tenant.id, name: 'Theo', color: 0, currentLat: '37.76', currentLng: '-122.41' }).returning();
     const [route] = await db.insert(routes).values({ tenantId: tenant.id, name: 'Morning', driverId: driver.id, status: 'in_progress' }).returning();
     await db.insert(orders).values([1, 2].map((n) => ({ tenantId: tenant.id, recipientName: `Customer ${n}`, deliveryAddress: {}, ...here, serviceDurationMinutes: 5, status: 'in_transit' as const, routeId: route.id, stopSequence: n })));
 

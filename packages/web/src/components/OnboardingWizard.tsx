@@ -17,7 +17,7 @@ const STEP_LINKS: Record<string, string> = {
   vehicle: '/dashboard/fleet/vehicles',
   driver: '/dashboard/fleet/drivers',
   order: '/dashboard/orders',
-  route: '/dashboard/routes/new',
+  route: '/dashboard/dispatch',
   notification: '/dashboard/settings',
 };
 

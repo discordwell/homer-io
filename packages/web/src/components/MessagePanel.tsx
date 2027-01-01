@@ -42,7 +42,7 @@ export function MessagePanel({ routeId, onClose }: MessagePanelProps) {
       {/* Header */}
       <div style={headerStyle}>
         <h3 style={{ fontFamily: F.display, fontSize: 15, margin: 0, color: C.text }}>
-          Route Messages
+          Messages
         </h3>
         <button onClick={onClose} style={closeBtnStyle}>&times;</button>
       </div>
@@ -53,7 +53,7 @@ export function MessagePanel({ routeId, onClose }: MessagePanelProps) {
           <div style={{ padding: 24, textAlign: 'center' }}><LoadingSpinner /></div>
         ) : messages.length === 0 ? (
           <div style={{ padding: 24, textAlign: 'center', color: C.dim, fontSize: 13 }}>
-            No messages yet. Start a conversation.
+            No messages yet
           </div>
         ) : (
           messages.map((msg) => {
@@ -90,7 +90,7 @@ export function MessagePanel({ routeId, onClose }: MessagePanelProps) {
         <input
           value={text}
           onChange={(e) => setText(e.target.value)}
-          placeholder="Type a message..."
+          placeholder="Message to the driver"
           style={inputStyle}
         />
         <button type="submit" disabled={!text.trim() || sending} style={{

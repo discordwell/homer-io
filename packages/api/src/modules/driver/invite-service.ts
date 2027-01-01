@@ -3,7 +3,7 @@ import { eq, and, isNull } from 'drizzle-orm';
 import { db } from '../../lib/db/index.js';
 import { driverInvites } from '../../lib/db/schema/driver-invites.js';
 import { users } from '../../lib/db/schema/users.js';
-import { drivers } from '../../lib/db/schema/drivers.js';
+import { drivers, freeColor } from '../../lib/db/schema/drivers.js';
 import { tenants } from '../../lib/db/schema/tenants.js';
 import { logActivity } from '../../lib/activity.js';
 import { config } from '../../config.js';
@@ -96,6 +96,7 @@ export async function redeemDriverInvite(
     phone: input.phone,
     email: tempEmail,
     status: 'available',
+    color: freeColor(invite.tenantId),
   }).returning();
 
   // Mark invite as redeemed

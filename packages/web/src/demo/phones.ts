@@ -97,7 +97,7 @@ export function driverOf(day: Day, now: Now, van: VanNow): { route: DriverRoute;
   const step = van.state !== 'door' || !standing ? 'driving' : standing.kind === 'stop' && standing.result === 'nobody' && now.t > standing.from + RING ? 'trouble' : 'here';
   return {
     route: {
-      id: van.id, name: 'Morning', state: over ? 'done' : running ? 'running' : 'planned', startAt: iso(starts), firstAt: mine[0] ? iso(mine[0].time) : null,
+      id: van.id, name: 'Morning', color: van.index, state: over ? 'done' : running ? 'running' : 'planned', startAt: iso(starts), firstAt: mine[0] ? iso(mine[0].time) : null,
       startedAt: running ? iso(starts) : null, endedAt: over ? iso(Math.min(now.t, line.clock)) : null, home: day.data.at, stops,
     },
     work: { ...NEW_WORK, stopId: van.job, step },

@@ -12,6 +12,8 @@ export interface HomerMapHandle {
   /** Moves vans without a React render, for frame-by-frame animation. */
   moveVans: (vans: MapVan[]) => void;
   fit: (points: LngLat[], opts?: { maxZoom?: number; animate?: boolean }) => void;
+  /** Moves the map just so far that a place is not under something that covers this much of its left side. */
+  uncover: (at: LngLat, left: number) => void;
 }
 
 export interface HomerMapProps {
@@ -65,6 +67,21 @@ export default function HomerMap({
   useEffect(() => {
     latest.current = { routes, stops, preview, onStopClick, onVanClick, onMapClick, padding, maxFitZoom };
   });
+
+  const fit: HomerMapHandle['fit'] = (points, opts = {}) => {
+    const map = mapRef.current;
+    if (!map || points.length === 0) return;
+    inView.current = { points, opts };
+    const bounds = points.reduce((b, p) => b.extend(p), new maplibregl.LngLatBounds(points[0], points[0]));
+    const box = map.getContainer().getBoundingClientRect();
+    const wanted = latest.current.padding;
+    const small = Math.min(box.width, box.height) / 5;
+    map.fitBounds(bounds, {
+      padding: typeof wanted === 'number' ? Math.min(wanted, small) : wanted,
+      maxZoom: opts.maxZoom ?? latest.current.maxFitZoom,
+      duration: opts.animate ? 700 : 0,
+    });
+  };
 
   useEffect(() => {
     const box = boxRef.current;
@@ -187,21 +204,6 @@ export default function HomerMap({
     return () => markers.forEach((m) => m.remove());
   }, [places]);
 
-  const fit: HomerMapHandle['fit'] = (points, opts = {}) => {
-    const map = mapRef.current;
-    if (!map || points.length === 0) return;
-    inView.current = { points, opts };
-    const bounds = points.reduce((b, p) => b.extend(p), new maplibregl.LngLatBounds(points[0], points[0]));
-    const box = map.getContainer().getBoundingClientRect();
-    const wanted = latest.current.padding;
-    const small = Math.min(box.width, box.height) / 5;
-    map.fitBounds(bounds, {
-      padding: typeof wanted === 'number' ? Math.min(wanted, small) : wanted,
-      maxZoom: opts.maxZoom ?? latest.current.maxFitZoom,
-      duration: opts.animate ? 700 : 0,
-    });
-  };
-
   useEffect(() => {
     if (fitted.current === fitKey) return;
     const points = fitTo ?? [
@@ -212,7 +214,13 @@ export default function HomerMap({
     fitted.current = fitKey;
   }, [fitKey, fitTo, stops, vans, places, routes]);
 
-  useImperativeHandle(ref, () => ({ moveVans: (v) => moveVans(v, 0), fit }));
+  const uncover: HomerMapHandle['uncover'] = (at, left) => {
+    const map = mapRef.current;
+    const hidden = map ? left + 40 - map.project(at).x : 0;
+    if (hidden > 0) map!.panBy([-hidden, 0]);
+  };
+
+  useImperativeHandle(ref, () => ({ moveVans: (v) => moveVans(v, 0), fit, uncover }));
 
   return (
     <div className={`hm ${className}`} data-ready={ready || undefined}>

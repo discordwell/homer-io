@@ -1,8 +1,8 @@
 import { lookUpPlaces } from '../orders/places.js';
 import { createHash, randomUUID } from 'node:crypto';
 import { and, eq, inArray, sql } from 'drizzle-orm';
-import type { DaySetupInput, PlanDayInput, SavePlanInput } from '@homer-io/shared';
-import { moveJob, timeRoute, vanOf, type DayBoard, type DayPlan, type Plan } from '@homer-io/shared/planning';
+import type { DaySetupInput, PlanDayInput, SavePlanInput, VanDay } from '@homer-io/shared';
+import { moveJob, planAgain, timeRoute, type DayBoard, type DayPlan, type Plan } from '@homer-io/shared/planning';
 import { db } from '../../lib/db/index.js';
 import { drivers } from '../../lib/db/schema/drivers.js';
 import { orders } from '../../lib/db/schema/orders.js';
@@ -29,34 +29,30 @@ export async function getDay(tenantId: string, date?: string): Promise<DayBoard>
 }
 
 /**
- * Finds the best plan for all open orders of the day. Nothing is saved. For
- * two minutes the same day gives the same plan, so that what somebody was
- * shown before the yes is what they get.
+ * Finds a van for every open order of the day. What has a van stays there,
+ * unless the stops may be rearranged. Nothing is saved. For two minutes the
+ * same day gives the same plan, so that what somebody was shown before the
+ * yes is what they get.
  */
-export async function findPlan(tenantId: string, { board }: Day, maxStops?: number): Promise<Plan> {
-  const { problem, plan, pinned, sent } = board;
-  const day = createHash('sha1').update(JSON.stringify([board.version, pinned, problem.jobs.map((j) => j.id), problem.vans.map((v) => v.id), maxStops])).digest('hex');
+export async function findPlan(tenantId: string, { board }: Day, { maxStops, rearrange = false }: Pick<PlanDayInput, 'maxStops' | 'rearrange'> = {}): Promise<Plan> {
+  const { problem, version, pinned } = board;
+  const day = createHash('sha1').update(JSON.stringify([version, pinned, problem.jobs, problem.vans.map((v) => [v.id, v.shift[1], v.capacity]), maxStops, rearrange])).digest('hex');
   const key = `plan:found:${tenantId}:${day}`;
   const known = await cacheGet<Plan>(key);
   if (known) return known;
-  // What a driver already sees stays on that van; so does what was placed by hand.
-  const stay = new Map([...pinned, ...sent.flatMap((v) => plan.routes[v])].map((id) => [id, vanOf(plan, id) ?? undefined]));
-  const found = await searchPlan({
-    ...problem,
-    jobs: problem.jobs.map((j) => ({ ...j, pinnedTo: stay.get(j.id) })),
-    vans: problem.vans.map((v) => ({ ...v, maxStops })),
-  });
+  const again = planAgain({ ...board, problem: { ...problem, vans: problem.vans.map((v) => ({ ...v, maxStops })) } }, rearrange);
+  const found = again.finish(await searchPlan(again.problem));
   await cacheSet(key, found, 120);
   return found;
 }
 
-/** Plans all open orders of the day and saves that as draft routes. */
+/** Gives every open order a van and saves draft routes. */
 export async function planDay(tenantId: string, input: PlanDayInput, userId?: string): Promise<{ board: DayBoard; saved: DayPlan }> {
   const day = await loadDay(tenantId, input.date);
   const { problem, pinned, date } = day.board;
   if (problem.jobs.length === 0 || problem.vans.length === 0) return { board: day.board, saved: day.board };
   await meter(tenantId, date);
-  const next = await findPlan(tenantId, day, input.maxStops);
+  const next = await findPlan(tenantId, day, input);
   const saved = await writePlan(tenantId, day, next, pinned);
 
   await logActivity({
@@ -90,23 +86,26 @@ export async function sendOut(tenantId: string, date?: string, userId?: string):
   return planOf(await changedDay(tenantId, day.board.date));
 }
 
-/** A van that does not work that day gives its stops back. */
-export async function setVanOff(tenantId: string, driverId: string, off: boolean, date?: string): Promise<DayBoard> {
+/** Other hours for one van on one day. A van that does not work at all gives its stops back. */
+export async function setVanDay(tenantId: string, driverId: string, works: VanDay, date?: string): Promise<DayBoard> {
   const [driver] = await db.select({ id: drivers.id }).from(drivers).where(and(eq(drivers.id, driverId), eq(drivers.tenantId, tenantId))).limit(1);
   if (!driver) throw new NotFoundError('Driver not found');
   const day = await loadDay(tenantId, date);
   const stops = day.board.plan.routes[driverId] ?? [];
-  if (off && stops.length > 0) {
+  if (works === 'off' && stops.length > 0) {
     await writePlan(tenantId, day, stops.reduce((p, id) => moveJob(p, id, null), day.board.plan), day.board.pinned);
   }
-  await markOff(tenantId, driverId, day.board.date, off);
+  await setWorks(tenantId, driverId, day.board.date, works);
   return changedDay(tenantId, day.board.date);
 }
 
-export async function markOff(tenantId: string, driverId: string, date: string, off: boolean): Promise<void> {
+export async function setWorks(tenantId: string, driverId: string, date: string, works: VanDay): Promise<void> {
   const entry = `${date} ${driverId}`;
   const past = localDate(new Date(Date.now() - 2 * 864e5), 'UTC');
-  await changeSettings(tenantId, (s) => ({ ...s, off: [...(s.off ?? []).filter((e) => e !== entry && e > past), ...(off ? [entry] : [])] }));
+  await changeSettings(tenantId, (s) => ({
+    ...s,
+    vanDays: Object.fromEntries([...Object.entries(s.vanDays ?? {}).filter(([e]) => e !== entry && e > past), ...(works === 'usual' ? [] : [[entry, works] as const])]),
+  }));
 }
 
 export async function setUpDays(tenantId: string, input: DaySetupInput, date?: string): Promise<DayBoard> {

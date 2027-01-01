@@ -110,9 +110,10 @@ export function AnalyticsPage() {
           />
           <AnimatedKPICard
             icon="⚡"
-            label="Avg Time"
-            value={ov.avgDeliveryTime ?? 0}
-            suffix="m"
+            label="Order to door"
+            value={Math.round((ov.avgDeliveryTime ?? 0) / 6) / 10}
+            suffix=" h"
+            lessIsBetter
             sparkline={ov.sparklines.avgDeliveryTime}
             delta={ov.deltas.avgDeliveryTime}
             color={C.accent}

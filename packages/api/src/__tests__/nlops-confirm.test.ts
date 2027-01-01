@@ -108,7 +108,7 @@ vi.mock('../lib/activity.js', () => ({
 
 // ── Undo mock — don't hit the DB ────────────────────────────────────────────
 vi.mock('../lib/ai/undo.js', () => ({
-  remember: vi.fn(async () => ({ orders: [], routes: [], off: [] })),
+  remember: vi.fn(async () => ({ orders: [], routes: [], vanDays: {} })),
   keepUndo: vi.fn(async () => null),
 }));
 

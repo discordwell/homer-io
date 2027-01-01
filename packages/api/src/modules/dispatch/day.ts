@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import { and, asc, count, desc, eq, inArray, isNotNull, isNull, or } from 'drizzle-orm';
-import { dwellTimesMinutes } from '@homer-io/shared';
+import { dwellTimesMinutes, type VanDay } from '@homer-io/shared';
 import type { DayBoard, Load, PlanJob, PlanVan, StopCard } from '@homer-io/shared/planning';
 import { db } from '../../lib/db/index.js';
 import { drivers } from '../../lib/db/schema/drivers.js';
@@ -29,8 +29,8 @@ const PRIORITY = { low: 0.5, normal: 1, high: 2, urgent: 4 } as const;
 export interface DaySettings {
   depot?: { label: string; lat: number; lng: number };
   workday?: { from: string; to: string };
-  /** Who does not work when, as "2026-12-31 DRIVER_ID". */
-  off?: string[];
+  /** Who works other hours than usual, or not at all, by "2026-12-31 DRIVER_ID". */
+  vanDays?: Record<string, Exclude<VanDay, 'usual'>>;
 }
 
 /** A day as the server needs it: the board, and the rows behind it. */
@@ -76,13 +76,15 @@ export function jobOf(o: OrderRow, place: number, origin: Date, earliest: number
   };
 }
 
+function hoursOf(set: { from: string; to: string }): [number, number] {
+  const from = seconds(set.from);
+  const to = seconds(set.to);
+  return [from, to > from ? to : to + DAY];
+}
+
 /** 8:00 to 18:00 unless set. A promise that lies outside pulls the day longer. */
 function workdayOf(set: DaySettings['workday'], promises: [number, number][]): [number, number] {
-  if (set) {
-    const from = seconds(set.from);
-    const to = seconds(set.to);
-    return [from, to > from ? to : to + DAY];
-  }
+  if (set) return hoursOf(set);
   let [from, to] = [8 * HOUR, 18 * HOUR];
   for (const [open, close] of promises) {
     if (close > 0 && close < 8 * HOUR + HOUR / 2) from = Math.min(from, Math.max(0, open));
@@ -175,13 +177,16 @@ export async function loadDay(tenantId: string, wanted?: string, now = new Date(
     .sort((a, b) => Number(b.status === 'planned') - Number(a.status === 'planned') || a.createdAt.getTime() - b.createdAt.getTime());
   const routesOf = (driverId: string) => dayRoutes.filter((r) => r.driverId === driverId);
 
-  const off = new Set(crew.map((d) => d.id).filter((id) => settings.off?.includes(`${date} ${id}`) && routesOf(id).length === 0));
+  const dayOf = (driverId: string) => settings.vanDays?.[`${date} ${driverId}`];
+  const off = new Set(crew.map((d) => d.id).filter((id) => dayOf(id) === 'off' && routesOf(id).length === 0));
+  const ownHours = (driverId: string) => { const d = dayOf(driverId); return d && d !== 'off' ? hoursOf(d) : undefined; };
   const working = crew.filter((d) => !off.has(d.id));
   const vehicleOf = (id: string | null) => fleet.find((v) => v.id === id);
   const dwell = usualDwell(working.map((d) => vehicleOf(d.currentVehicleId)));
 
   const { travel, streets } = await travelBetween([home, ...placed.map(({ order }) => placeOf(order)!)]);
-  const earliest = date === today ? Math.max(workday[0], Math.ceil(clock(now) / 300) * 300) : workday[0];
+  const from = date === today ? Math.ceil(clock(now) / 300) * 300 : 0;
+  const earliest = Math.max(workday[0], from);
 
   const rest = running.length
     ? await db.select().from(orders).where(and(inArray(orders.routeId, running.map((r) => r.id)), eq(orders.status, 'in_transit'))).orderBy(asc(orders.stopSequence))
@@ -189,9 +194,10 @@ export async function loadDay(tenantId: string, wanted?: string, now = new Date(
   const vans = working.map((d): PlanVan => {
     const out = date === today ? running.find((r) => r.driverId === d.id) : undefined;
     const back = out ? clock(now) + backAt(latLng(d.currentLat, d.currentLng) ?? home, rest.filter((o) => o.routeId === out.id), home, dwell) : 0;
+    const [begins, ends] = ownHours(d.id) ?? workday;
     return {
       id: d.id, start: 0, end: 0,
-      shift: [Math.max(earliest, Math.ceil(back / 300) * 300), workday[1]],
+      shift: [Math.max(begins, from, Math.ceil(back / 300) * 300), ends],
       capacity: capacityOf(vehicleOf(d.currentVehicleId)),
     };
   });
@@ -228,8 +234,10 @@ export async function loadDay(tenantId: string, wanted?: string, now = new Date(
     problem: { jobs, vans, travel }, stops,
     vans: Object.fromEntries(working.map((d) => [d.id, {
       name: d.name,
+      color: d.color,
       vehicle: vehicleOf(d.currentVehicleId)?.name,
       out: (date === today && running.some((r) => r.driverId === d.id)) || undefined,
+      hours: ownHours(d.id),
     }])),
     off: crew.filter((d) => off.has(d.id)).map((d) => ({ id: d.id, name: d.name })),
     lost: mine.filter(({ order }) => !placeOf(order)).map(({ order }) => ({ id: order.id, name: order.recipientName })),

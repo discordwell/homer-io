@@ -46,6 +46,8 @@ export const todayVanSchema = z.object({
   /** The driver's id: a van is where its driver is. */
   id: z.string(),
   name: z.string(),
+  /** Which of the van colors. */
+  color: z.number(),
   vehicle: z.string().nullable(),
   phone: z.string().nullable(),
   /** `out`: drives a round. `sent`: has one and has not left. `in`: free. `off`: not working. */

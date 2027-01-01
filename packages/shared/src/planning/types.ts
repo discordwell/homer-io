@@ -78,6 +78,8 @@ export interface VanTiming {
   lateSeconds: number;
   /** Seconds past the end of the shift. */
   overtime: number;
+  /** What the length of the working day weighs, in seconds of driving. */
+  work: number;
   /** Load limits the route breaks, such as "weight". */
   over: string[];
 }
@@ -89,5 +91,8 @@ export interface PlanChange {
   lateStops: number;
   lateSeconds: number;
   overtime: number;
+  work: number;
+  /** How much the working day grows for the van whose day grows most, driving included. */
+  dayLonger: number;
   over: string[];
 }

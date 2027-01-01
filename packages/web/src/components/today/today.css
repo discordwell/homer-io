@@ -1,4 +1,4 @@
-/* The first screen: a map that fills the page, and beside it what needs a person. */
+/* The first screen, and the page of one route: a map that fills the page, and beside it what there is to know. */
 .today { position: relative; display: flex; height: calc(100dvh - var(--topnav-h)); }
 .today-map { position: relative; flex: 1; min-width: 0; order: 2; }
 .today-map .hm { border-radius: 0; }
@@ -66,7 +66,11 @@ div.need-text { cursor: default; }
 .round-stops li[data-state='late'] b { box-shadow: 0 0 0 2.5px var(--red); background: none; }
 .round-stops strong { display: block; font-size: 15px; font-weight: 600; line-height: 1.35; }
 .round-stops span, .round-stops time { font-size: 13.5px; color: var(--t2); }
+.round-stops li:is([data-state='open'], [data-state='next'], [data-state='late']) time { font-weight: 600; color: var(--t1); }
 .round-stops span { display: block; }
+.round-stops em i { font-style: normal; font-weight: 400; color: var(--t2); }
+.round-when { text-align: right; }
+.round-when button { display: block; min-height: 44px; margin: -6px -10px -10px auto; padding: 0 10px; border: 0; border-radius: 10px; background: none; color: var(--accent-text); font: 600 13.5px var(--fb); cursor: pointer; }
 .round-stops em { display: block; font-style: normal; font-size: 13.5px; font-weight: 600; color: var(--red); }
 .round-stops li[data-state='done'] :is(strong, span, time) { color: var(--t2); font-weight: 400; }
 .round-more { display: inline-flex; align-items: center; min-height: 44px; font-size: 14px; font-weight: 600; color: var(--accent-text); text-decoration: none; }

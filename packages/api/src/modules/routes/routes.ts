@@ -1,6 +1,7 @@
 import { FastifyInstance } from 'fastify';
-import { paginationSchema, createRouteSchema, routeStatusTransitionSchema, stopResultSchema } from '@homer-io/shared';
+import { paginationSchema, createRouteSchema, routeDaysQuerySchema, routeStatusTransitionSchema, stopResultSchema } from '@homer-io/shared';
 import { authenticate, requireRole } from '../../plugins/auth.js';
+import { getRouteSheet, listRouteDays } from './pages.js';
 import { createRoute, listRoutes, getRoute, updateRoute, deleteRoute, optimizeRoute, transitionRouteStatus, completeStop } from './service.js';
 
 export async function routeRoutes(app: FastifyInstance) {
@@ -17,6 +18,11 @@ export async function routeRoutes(app: FastifyInstance) {
     const { status } = request.query as { status?: string };
     return listRoutes(request.user.tenantId, query, status);
   });
+
+  // The pages of the web app: days with their routes, and one route with all its stops.
+  app.get('/days', async (request) => listRouteDays(request.user.tenantId, routeDaysQuerySchema.parse(request.query).before));
+
+  app.get('/:id/sheet', async (request) => getRouteSheet(request.user.tenantId, (request.params as { id: string }).id));
 
   app.get('/:id', async (request) => {
     const { id } = request.params as { id: string };

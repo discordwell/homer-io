@@ -15,40 +15,67 @@ export function findVan(problem: PlanProblem, vanId: string): PlanVan {
   if (!van) throw new Error(`No van ${vanId}`);
   return van;
 }
+/** One second late weighs as much as this many seconds of driving. */
+export const LATE_WEIGHT = 20;
+/** What a second of work weighs beside a second of driving, when the plan is meant to share the work fairly. */
+export const FAIRNESS = 0.15;
+/** A promised stop is put off to spare the van a wait, but never closer than this to the end of the promise. */
+export const SPARE = 1800;
 
-/** Walks one route and says when the van is where. */
+/** What a working day weighs, waiting included. The second half of a full day weighs more than the first, so that work is shared. */
+export function dayWeight(van: PlanVan, seconds: number, fairness = FAIRNESS): number {
+  return fairness * seconds * (1 + seconds / (2 * Math.max(1, van.shift[1] - van.shift[0])));
+}
+
+/** How much later than the shift the van can leave and still be back at the same time: it waits less on the way. */
+function canWait({ travel }: PlanProblem, van: PlanVan, stops: PlanJob[]): number {
+  let place = van.start;
+  let clock = van.shift[0];
+  let waited = 0;
+  let room = Infinity;
+  for (const job of stops) {
+    const arrive = clock + travel.seconds[place][job.place];
+    const start = Math.max(arrive, job.window?.[0] ?? arrive);
+    waited += start - arrive;
+    room = Math.min(room, waited + Math.max(0, (job.window?.[1] ?? Infinity) - SPARE - start));
+    clock = start + job.service;
+    place = job.place;
+  }
+  return Math.min(waited, room);
+}
+
+/** Walks one route and says when the van is where. It leaves late enough not to wait on the way for nothing. */
 export function timeRoute(problem: PlanProblem, vanId: string, jobIds: string[], jobs = jobsById(problem)): VanTiming {
   const van = findVan(problem, vanId);
   const { seconds, meters } = problem.travel;
   const total: Required<Load> = { weight: 0, volume: 0, count: 0 };
-  const t: VanTiming = {
-    vanId, stops: [], depart: van.shift[0], back: van.shift[0],
-    driveSeconds: 0, driveMeters: 0, lateStops: 0, lateSeconds: 0, overtime: 0, over: [],
-  };
-  let place = van.start;
-  let clock = van.shift[0];
-
-  jobIds.forEach((id, i) => {
+  const stops = jobIds.map((id) => {
     const job = jobs.get(id);
     if (!job) throw new Error(`No job ${id}`);
+    return job;
+  });
+  const depart = van.shift[0] + canWait(problem, van, stops);
+  const t: VanTiming = {
+    vanId, stops: [], depart, back: depart,
+    driveSeconds: 0, driveMeters: 0, lateStops: 0, lateSeconds: 0, overtime: 0, work: 0, over: [],
+  };
+  let place = van.start;
+  let clock = depart;
+
+  for (const job of stops) {
     const driveSeconds = seconds[place][job.place];
     const driveMeters = meters[place][job.place];
-    // The first drive starts late enough not to wait at the door.
-    if (i === 0) {
-      clock = Math.max(clock, (job.window?.[0] ?? 0) - driveSeconds);
-      t.depart = clock;
-    }
     const arrive = clock + driveSeconds;
     const start = Math.max(arrive, job.window?.[0] ?? arrive);
     const late = Math.max(0, start - (job.window?.[1] ?? start));
     clock = start + job.service;
     place = job.place;
-    t.stops.push({ jobId: id, arrive, start, leave: clock, late, driveSeconds, driveMeters });
+    t.stops.push({ jobId: job.id, arrive, start, leave: clock, late, driveSeconds, driveMeters });
     t.driveSeconds += driveSeconds;
     t.driveMeters += driveMeters;
     if (late > 0) { t.lateStops += 1; t.lateSeconds += late; }
     for (const k of LOADS) total[k] += job.load?.[k] ?? 0;
-  });
+  }
 
   if (jobIds.length > 0 && van.end !== undefined) {
     t.driveSeconds += seconds[place][van.end];
@@ -57,6 +84,7 @@ export function timeRoute(problem: PlanProblem, vanId: string, jobIds: string[],
   }
   t.back = clock;
   t.overtime = Math.max(0, clock - van.shift[1]);
+  t.work = dayWeight(van, t.back - t.depart);
   t.over = LOADS.filter((k) => (van.capacity?.[k] ?? 0) > 0 && total[k] > (van.capacity?.[k] ?? 0));
   if (van.maxStops && jobIds.length > van.maxStops) t.over.push('stops');
   return t;
@@ -100,13 +128,15 @@ export function comparePlans(problem: PlanProblem, before: Plan, after: Plan): P
     lateStops: diff((t) => t.lateStops),
     lateSeconds: diff((t) => t.lateSeconds),
     overtime: diff((t) => t.overtime),
+    work: diff((t) => t.work),
+    dayLonger: Math.max(0, ...b.map((t, i) => t.back - t.depart - (a[i].back - a[i].depart))),
     over: [...new Set(b.flatMap((t) => t.over))],
   };
 }
 
-/** What a change weighs in all, to compare one with another: driving, and lateness many times over. */
-export function weigh(change: Pick<PlanChange, 'driveSeconds' | 'lateSeconds' | 'overtime'>): number {
-  return change.driveSeconds + LATE_WEIGHT * (change.lateSeconds + change.overtime);
+/** What a change weighs in all, to compare one with another: driving, the drivers' time, and lateness many times over. */
+export function weigh(change: Pick<PlanChange, 'driveSeconds' | 'lateSeconds' | 'overtime' | 'work'>): number {
+  return change.driveSeconds + LATE_WEIGHT * (change.lateSeconds + change.overtime) + change.work;
 }
 
 /** The cheapest position for a job on a van, and what moving it there costs. */
@@ -122,6 +152,3 @@ export function bestMove(problem: PlanProblem, plan: Plan, jobId: string, toVan:
   const next = moveJob(plan, jobId, toVan, index);
   return { index, plan: next, change: comparePlans(problem, plan, next) };
 }
-
-/** One second late weighs as much as this many seconds of driving. */
-export const LATE_WEIGHT = 20;

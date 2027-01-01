@@ -962,6 +962,17 @@ function getFixtureBundle(scenario) {
   };
 }
 
+const SHOP_DAY = { timezone: 'America/Los_Angeles', units: 'imperial', today: new Date().toISOString().slice(0, 10) };
+const ROUTE_STATE = { draft: 'draft', planned: 'sent', in_progress: 'out', completed: 'done', cancelled: 'off' };
+
+/** A route as the pages about routes get it. */
+function routeLine(route) {
+  return {
+    id: route.id, state: ROUTE_STATE[route.status] ?? 'sent', driver: { id: DRIVER_USER.id, name: DRIVER_USER.name, phone: null, color: 0 }, vehicle: null,
+    stops: route.totalStops ?? 0, delivered: route.completedStops ?? 0, cameBack: 0, meters: Number(route.totalDistance ?? 0) * 1000, from: null, to: null,
+  };
+}
+
 function getPaginated(items, page = 1, limit = 20) {
   return {
     items,
@@ -1143,6 +1154,17 @@ function createApiHandler(scenario, state) {
 
     if (pathname === '/routes' && method === 'GET') {
       await fulfillJson(route, getPaginated(fixtures.routes));
+      return;
+    }
+
+    if (pathname === '/routes/days' && method === 'GET') {
+      await fulfillJson(route, { ...SHOP_DAY, days: fixtures.routes.length ? [{ date: SHOP_DAY.today, routes: fixtures.routes.map(routeLine) }] : [], before: null });
+      return;
+    }
+
+    if (/^\/routes\/[^/]+\/sheet$/.test(pathname) && method === 'GET') {
+      const currentRoute = fixtures.routes.find((item) => item.id === pathname.split('/')[2]) || fixtures.routes[0];
+      await fulfillJson(route, { ...SHOP_DAY, route: routeLine(currentRoute), date: SHOP_DAY.today, start: null, line: null, van: null, stops: [] });
       return;
     }
 

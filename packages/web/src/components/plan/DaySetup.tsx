@@ -3,8 +3,7 @@ import type { DaySetupInput } from '@homer-io/shared';
 import type { DayBoard } from '@homer-io/shared/planning';
 import { MapView, type LngLat, type MapPlace } from '../map/index.js';
 import { Modal } from '../Modal.js';
-
-const written = (t: number) => `${String(Math.floor(t / 3600) % 24).padStart(2, '0')}:${String(Math.floor((t % 3600) / 60)).padStart(2, '0')}`;
+import { written } from './words.js';
 
 /** Where vans start and end, and the working hours. */
 export function DaySetup({ day, onSave, onClose }: { day: DayBoard; onSave: (setup: DaySetupInput) => void; onClose: () => void }) {

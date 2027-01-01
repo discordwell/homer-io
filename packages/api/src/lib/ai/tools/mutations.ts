@@ -49,16 +49,18 @@ function planInWords(board: DayBoard, plan: Plan, shop: Shop): PlanInWords {
 
 const autoDispatchSchema = z.object({
   maxOrdersPerRoute: z.number().int().positive().max(200).optional(),
+  rearrange: z.boolean().optional(),
 }).strict();
 
 export const triggerAutoDispatch: NLOpsTool<z.infer<typeof autoDispatchSchema>, PlanInWords> = {
   name: 'auto_dispatch',
-  description: 'Plan the day: spread all open orders over the vans that work, in the best order, keeping promised times, working hours and load limits. The drivers see nothing until it is sent out with send_out.',
+  description: 'Plan the day: give every order without a van one, and put the stops in the best order, keeping promised times, working hours and load limits. The drivers see nothing until it is sent out with send_out.',
   undoable: true,
   inputSchema: {
     type: 'object',
     properties: {
       maxOrdersPerRoute: { type: 'number', description: 'At most this many orders for one van (default: no limit)' },
+      rearrange: { type: 'boolean', description: 'true: orders that have a van already may get another one. Routes the drivers see stay as they are.' },
     },
     required: [],
     additionalProperties: false,
@@ -75,10 +77,11 @@ export const triggerAutoDispatch: NLOpsTool<z.infer<typeof autoDispatchSchema>, 
     const { board } = day;
     if (board.problem.jobs.length === 0) throw new HttpError(422, 'No order waits for a plan.');
     if (board.problem.vans.length === 0) throw new HttpError(422, 'No driver works today.');
-    const plan = planInWords(board, await findPlan(ctx.tenantId, day, input.maxOrdersPerRoute), ctx);
     const waiting = board.plan.left.length;
+    if (!waiting && !input.rearrange) throw new HttpError(422, 'Every order has a van already.');
+    const plan = planInWords(board, await findPlan(ctx.tenantId, day, { maxStops: input.maxOrdersPerRoute, rearrange: input.rearrange }), ctx);
     return {
-      title: waiting ? `Plan ${many(waiting, 'order')}` : 'Plan the day again',
+      title: input.rearrange ? 'Plan the day again' : `Plan ${many(waiting, 'order')}`,
       lines: [...plan.vans.map((v) => `${first(v.driver)}: ${many(v.stops, 'stop')}, back at ${v.back}`), ...(plan.late.length ? [] : [IN_TIME]), 'The drivers see it when you send it out'],
       warning: warn(lateWarning(plan.late), plan.withoutVan.length > 0 && `No van can take ${list(plan.withoutVan, 3)}.`,
         plan.withoutPlace.length > 0 && `Not on the map: ${list(plan.withoutPlace, 3)}.`),
@@ -87,7 +90,7 @@ export const triggerAutoDispatch: NLOpsTool<z.infer<typeof autoDispatchSchema>, 
   },
   async execute(input, ctx) {
     const { planDay } = await import('../../../modules/dispatch/service.js');
-    const { board, saved } = await planDay(ctx.tenantId, { maxStops: input.maxOrdersPerRoute }, ctx.userId);
+    const { board, saved } = await planDay(ctx.tenantId, { maxStops: input.maxOrdersPerRoute, rearrange: input.rearrange }, ctx.userId);
     return planInWords(board, saved.plan, ctx);
   },
 };
@@ -194,8 +197,8 @@ export const takeDriverOff: NLOpsTool<z.infer<typeof takeDriverOffSchema>, Drive
   async execute({ driverId, back }, ctx) {
     const driver = await nameOf(ctx.tenantId, driverId);
     if (back) {
-      const { setVanOff } = await import('../../../modules/dispatch/service.js');
-      await setVanOff(ctx.tenantId, driverId, false);
+      const { setVanDay } = await import('../../../modules/dispatch/service.js');
+      await setVanDay(ctx.tenantId, driverId, 'usual');
       return { driver, works: true, ...handedOver(null, ctx) };
     }
     const { driverOff } = await import('../../../modules/dispatch/hand-over.js');

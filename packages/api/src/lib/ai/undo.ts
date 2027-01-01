@@ -7,6 +7,7 @@ import { routes } from '../db/schema/routes.js';
 import { tenants } from '../db/schema/tenants.js';
 import { cacheGet, cacheGetAndDelete, cacheSet } from '../cache.js';
 import { logActivity } from '../activity.js';
+import type { DaySettings } from '../../modules/dispatch/day.js';
 
 /**
  * Takes back what was done from words. Before a change the rows of the open
@@ -29,7 +30,8 @@ const orderPart = {
 };
 type OrderPart = { [K in keyof typeof orderPart]: (typeof orders.$inferSelect)[K] };
 
-export interface Before { orders: OrderPart[]; routes: RouteRow[]; off: string[] }
+/** `vanDays`: who works when, where it differs from the usual day. */
+export interface Before { orders: OrderPart[]; routes: RouteRow[]; vanDays: NonNullable<DaySettings['vanDays']> }
 
 export interface Undoable {
   id: string;
@@ -46,7 +48,8 @@ interface Undo extends Undoable {
   turned: string[];
 }
 
-const offOf = (settings: unknown) => (settings as { off?: string[] } | null)?.off ?? [];
+const vanDaysOf = (settings: unknown) => (settings as DaySettings | null)?.vanDays ?? {};
+const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 
 /** The ids a tool was called with. They count as touched also when the diff alone could not tell who did it. */
 export function named(input: Record<string, unknown>): string[] {
@@ -60,7 +63,7 @@ export async function remember(tenantId: string, input: Record<string, unknown>)
     db.select().from(routes).where(and(eq(routes.tenantId, tenantId), or(notInArray(routes.status, ['completed', 'cancelled']), ids.length ? inArray(routes.id, ids) : undefined))),
     db.select({ settings: tenants.settings }).from(tenants).where(eq(tenants.id, tenantId)),
   ]);
-  return { orders: list, routes: rounds, off: offOf(tenant.settings) };
+  return { orders: list, routes: rounds, vanDays: vanDaysOf(tenant.settings) };
 }
 
 /** Keeps what a change has touched. Null when it touched nothing. */
@@ -77,7 +80,7 @@ export async function keepUndo(tenantId: string, before: Before, input: Record<s
   const rounds = new Set(touched.flatMap((o) => (o.routeId ? [o.routeId] : [])));
   const sent = before.routes.filter((r) => r.status === 'draft' && routeNow.get(r.id) && routeNow.get(r.id)!.status !== 'draft');
   for (const r of sent) rounds.add(r.id);
-  if (touched.length === 0 && rounds.size === 0 && before.off.join() === after.off.join()) return null;
+  if (touched.length === 0 && rounds.size === 0 && same(before.vanDays, after.vanDays)) return null;
 
   const missing = [...rounds].filter((id) => !before.routes.some((r) => r.id === id));
   const older = missing.length ? await db.select().from(routes).where(inArray(routes.id, missing)) : [];
@@ -85,7 +88,7 @@ export async function keepUndo(tenantId: string, before: Before, input: Record<s
     id: randomUUID(), summary, at: Date.now(),
     ended: touched.filter((o) => !hasEnded(o) && hasEnded(orderNow.get(o.id)!)).map((o) => o.id),
     turned: before.routes.filter((r) => rounds.has(r.id) && routeNow.get(r.id)?.status !== r.status).map((r) => r.id),
-    before: { orders: touched, routes: [...before.routes.filter((r) => rounds.has(r.id)), ...older], off: before.off },
+    before: { orders: touched, routes: [...before.routes.filter((r) => rounds.has(r.id)), ...older], vanDays: before.vanDays },
   };
   await cacheSet(key(tenantId, undo.id), undo, TTL);
   await cacheSet(latestKey(tenantId), undo.id, TTL);
@@ -163,8 +166,8 @@ export async function takeBack(tenantId: string, id: string, userId?: string): P
     }
 
     const [tenant] = await tx.select({ settings: tenants.settings }).from(tenants).where(eq(tenants.id, tenantId)).for('update');
-    if (offOf(tenant.settings).join() !== before.off.join()) {
-      await tx.update(tenants).set({ settings: { ...(tenant.settings as object), off: before.off } }).where(eq(tenants.id, tenantId));
+    if (!same(vanDaysOf(tenant.settings), before.vanDays)) {
+      await tx.update(tenants).set({ settings: { ...(tenant.settings as object), vanDays: before.vanDays } }).where(eq(tenants.id, tenantId));
     }
     return before.orders.length - back.length;
   });

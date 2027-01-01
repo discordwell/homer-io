@@ -9,6 +9,8 @@ interface AnimatedKPICardProps {
   suffix?: string;
   sparkline: number[];
   delta: number;
+  /** A rise is bad, such as for a waiting time. */
+  lessIsBetter?: boolean;
   color?: string;
   delay?: number;
 }
@@ -39,7 +41,7 @@ function useCountUp(target: number, duration = 800) {
 }
 
 export function AnimatedKPICard({
-  icon, label, value, suffix = '', sparkline, delta, color = C.accent, delay = 0,
+  icon, label, value, suffix = '', sparkline, delta, lessIsBetter = false, color = C.accent, delay = 0,
 }: AnimatedKPICardProps) {
   const displayValue = useCountUp(value);
   const isPositive = delta > 0;
@@ -77,11 +79,11 @@ export function AnimatedKPICard({
       {/* Delta */}
       <div style={{
         fontSize: 11, fontFamily: F.mono, fontWeight: 500,
-        color: isPositive ? C.green : isNegative ? C.red : C.dim,
+        color: delta === 0 ? C.dim : isPositive === lessIsBetter ? C.red : C.green,
         display: 'flex', alignItems: 'center', gap: 3,
       }}>
         {isPositive ? '\u25B2' : isNegative ? '\u25BC' : '\u2014'}
-        {delta !== 0 && <span>{Math.abs(delta)}% vs prev</span>}
+        {delta !== 0 && <span>{Math.abs(delta)}% to before</span>}
       </div>
     </div>
   );

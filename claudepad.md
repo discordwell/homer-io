@@ -2,6 +2,15 @@
 
 ## Session Summaries
 
+### 2027-01-01T00:30 UTC — The dispatcher's day, from one end to the other
+- **Why**: the owner gave the project a day of care: somebody who opens it has to see at once that it became better. Used it first as a person would; most of what follows came from that and from four people (agents) who used each piece without knowing how it was made.
+- **Was broken for everybody**: every map (CARTO now answers "API KEY REQUIRED"); saving a route with orders and assigning orders (a CASE over parameters is text to Postgres); orders typed in or from a file never had a place on the map; the dispatch board (limit 200 > 100 answered 500); requests without a body; the quarter-hourly order import from shops; manual sync and moving in from other systems (`= ANY(${list})`); an empty database could not be migrated; Today's arrival times.
+- **New**: `/demo` is a live morning of three invented shops, no sign-in, no server (`packages/web/src/demo`). Planner that keeps promised times (`packages/shared/src/planning`), measured against PyVRP. Plan board with the cost of each move. Driver's phone with an outbox. Customer's page. Today as the first screen. Orders page with editing and a pin. `npm run demo`. Light mode merged.
+- **Gone**: Leaflet, the kanban, AutoDispatchPanel, Route Builder, the old demo with its email wall, both copies of the old VRP solver, MapTiler hero.
+- **To deploy**: migrations 0012 (orders: tracking page) and 0013 (driver color) have to run before the new API; `infra/Caddyfile` serves `/track/*` from `track.html` and compresses. `GEOCODER` is optional. Nothing was pushed or deployed from here.
+- **Proof tools**: `scripts/routes-bench` (planner against PyVRP), `scripts/demo` (street data of the demo, needs an OSRM with San Francisco).
+- **Weak**: planning with fairness drives about 3 % more than the least; a phone browser sends no position while the maps app is in front; the customer's map takes about 5 s on a slow phone; not tried on a real phone.
+
 ### 2026-08-21T19:15 UTC — Feature: light mode (light / dark / system) across the whole web surface
 
 - **Ask**: user wanted a light mode alongside the default dark, switchable night/dark/system. Scoped via AskUserQuestion to **everything including the marketing landing**, with the switcher in **topnav + Settings**.
@@ -200,20 +209,6 @@
 - 12 new tests, 554 total passing
 
 
-### 2026-03-22T01:45 UTC — Cannabis Delivery Vertical Phase 1
-- **ID Verification**: New IDVerification.tsx mobile component (camera capture, DOB picker, age check, name match)
-- **POD Flow Extended**: PODFlow.tsx now conditionally adds id_verification step for cannabis tenants
-- **Delivery Manifests**: New table, service (CRUD + PDF generation), routes (/api/cannabis/*)
-- **Manifest PDF**: Legal-grade PDFKit document with products, tracking tags, recipients, signature lines
-- **Cannabis Settings**: CannabisTab.tsx in web settings (license, state, limits, toggles, manifest prefix)
-- **Industry gating**: requireIndustry('cannabis') middleware gates all cannabis routes
-- **Order hook**: Cannabis tenants auto-get requiresSignature=true, requiresPhoto=true on every order
-- **Auth response**: industry field now included in user response for client-side feature gating
-- **Migration**: 0004_add_cannabis_support.sql (POD ID columns + delivery_manifests table)
-- **21 new tests**, 542 total passing, TypeScript clean
-
-
-
 ## Key Findings
 
 - **Design token system**: `app.css` defines CSS custom properties (`:root`). `theme.ts` exports `C` (colors as `var(--xxx)`) and `F` (fonts as `var(--xxx)`) plus `alpha(color, opacity)` helper. Accent: golden amber (#F59E0B). Display: Cabinet Grotesk. Body: Inter (dashboard) / Satoshi (auth, driver). Old blue (#5BA4F5) only in legacy `landing/` components.
@@ -222,7 +217,6 @@
 - **Drizzle numeric columns**: Stored as strings in JS, need explicit parsing when doing math.
 - **Package versions**: React 19.2.4, Vite 8.0.0, Fastify 5.3.0, Drizzle 0.44.0, Zod 3.25.0.
 - **Socket.IO pattern**: `initSocketIO(httpServer)` called after `app.listen()`, `getIO()` accessor, `broadcastToTenant(tenantId, event, data)` helper. JWT verified via fast-jwt in auth-middleware.
-- **LiveMap export**: Uses `export default function LiveMap()` (default export, not named).
 - **api client**: Has get/post/put/patch/delete methods. `put` added in Phase 2 for settings.
 - **Route state machine**: draft→planned, planned→in_progress, in_progress→completed, any→cancelled. Validated in transitionRouteStatus().
 - **Notification flow**: createNotification() inserts DB + broadcasts Socket.IO `notification:new` via broadcastToTenant.
@@ -243,7 +237,7 @@
 - **Email utility**: sendTransactionalEmail in lib/email.ts (SendGrid REST API). Used by auth, team, GDPR modules.
 - **Structured logger**: packages/worker/src/lib/logger.ts — JSON output, no pino dependency. child() for contextual fields.
 - **GDPR deletion**: 30-day grace period, confirmation token hashed with SHA-256. Deletion cascades via tenant FK onDelete.
-- **Dispatch board**: Kanban with HTML5 DnD. Unassigned column + per-driver columns. Drop triggers batch assign API.
+- **Dispatch board**: `components/plan/PlanBoard` is pure (day by props); the page saves through `/api/dispatch`. Replaced the kanban on 2026-12-31.
 - **Messages**: Cursor-based pagination (createdAt cursor). Socket.IO broadcast on message:new. Sidebar badge polls unread count.
 - **Stripe webhook**: Registered at root level (outside /api prefix) with raw body parser for HMAC verification.
 - **Worker queues**: Now 12 total (added delivery-learning with concurrency 3).
@@ -257,3 +251,8 @@
 - **Learned avg service time = denormalized cache of `delivery_metrics`**: `address_intelligence.avg_service_time_seconds` is recomputed (`recomputeAddressAvgServiceTime`, worker delivery-learning.ts) as `avg(delivery_metrics.service_time_seconds)` over the address after each delivery — NOT an incremental running average. Do NOT reintroduce an incremental update keyed off `successful_deliveries`/`total_deliveries`: service-time samples are recorded for failed deliveries (GPS arrival) and skipped for successes with no breadcrumb, so those counters are the wrong divisor. The recompute is exact and self-heals drift; it relies on `delivery_metrics` being one-row-per-delivery and never pruned (data-retention.ts does not touch it).
 - **FOLLOW-UP (pre-existing, needs migration) — `delivery_metrics(order_id)` has no unique constraint**: the delivery-learning worker dedups via SELECT-then-INSERT (no DB constraint), so two concurrent jobs for the same order (worker concurrency 3) could both insert, double-counting the order's sample in the avg recompute AND double-incrementing `address_intelligence` counters (the counter increment in `upsertAddressIntelligence` also runs *before* the dedup check). Normally unreachable: BullMQ won't run the same job id twice and the API completeStop guard (422 on already-delivered/failed) blocks duplicate enqueues. Proper fix: unique index on `delivery_metrics(tenant_id, order_id)` + `INSERT … ON CONFLICT DO NOTHING`, and move the counter upsert behind the dedup — but the constraint-add must first dedupe any existing rows, and the repo's migration path is unreliable (hand-written SQL + `drizzle-kit push --force`, journal stale past 0009), so this was deferred rather than bundled into the avg fix.
 - **Integration order-import dedup invariant**: order import (API `modules/integrations/service.ts` `syncOrders` AND its worker twin `workers/integration-sync.ts` — keep both in sync) dedups against `integration_orders` via the shared `collectImportedExternalIds` helper, which counts an external order as "already imported" ONLY when its row has a non-null `orderId`. Rows with `orderId = null` are prior FAILED attempts and MUST be retried — do NOT revert to keying dedup off mere row existence (that silently lost any order that ever failed once). The success-path `integration_orders` insert is an `onConflictDoUpdate` on `uq_integration_order_dedup(connectionId, externalOrderId)` so a retried order flips its failed row to synced instead of throwing; the order + mapping inserts run inside one `db.transaction` (no orphan order on partial failure); and `existingIds.add(extId)` after each success dedups duplicates within a single fetch batch (orders.externalId is NOT unique).
+- **Map tiles**: OpenFreeMap, no key, no quota. CARTO and MapTiler want keys now. To host tiles ourselves change one address in `components/map/basemap-style.ts`.
+- **MapLibre markers**: never set `position` on a marker element; another value than the library's shifts each marker by the ones before it.
+- **Drizzle lists**: ``sql`x = ANY(${list})` `` is refused by Postgres, use `inArray`. A lint rule says so. A `CASE` over parameters needs a cast.
+- **Tests on a busy machine**: API tests load a lot and hit vitest's 5 s limit; `--testTimeout=30000` tells a slow machine from a fault.
+- **Demo days are fixed by the planner**: after a change in `solve.ts` or `timing.ts` run `npx tsx scripts/demo/pick-story.mts` and look at `/demo` once.

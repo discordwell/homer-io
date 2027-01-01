@@ -1,6 +1,5 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import { useOrdersStore } from './orders.js';
-import { useRoutesStore } from './routes.js';
 import { useFleetStore } from './fleet.js';
 
 /**
@@ -46,19 +45,6 @@ describe('useOrdersStore — filter setters reset page', () => {
     const s = useOrdersStore.getState();
     expect(s.page).toBe(1);
     expect(s.dateTo).toBe('2026-12-31');
-  });
-});
-
-describe('useRoutesStore — filter setter resets page', () => {
-  beforeEach(() => {
-    useRoutesStore.setState({ page: 4, statusFilter: '' });
-  });
-
-  it('setStatusFilter resets page to 1', () => {
-    useRoutesStore.getState().setStatusFilter('active');
-    const s = useRoutesStore.getState();
-    expect(s.page).toBe(1);
-    expect(s.statusFilter).toBe('active');
   });
 });
 

@@ -5,7 +5,7 @@ import { endStop, isToday, NEW_WORK, pickRoute, startRoute, type StopEnd, type W
 import { NO_DISK, openDisk, type Deed, type Disk, type Kept } from './driver-disk.js';
 
 /** How long a finished stop waits before it is sent, so that a slip of the thumb can be undone. */
-const UNDO_MS = 30_000;
+const UNDO_MS = 15_000;
 const POLL_MS = 60_000;
 
 export interface Fix { at: LngLatPair; time: number }
@@ -107,7 +107,7 @@ export function shownRoute(s: Pick<DriverState, 'day' | 'deeds' | 'routeId'>, no
   return { route, next: day.routes.find((r) => r.state === 'planned' && r.id !== route?.id) ?? null };
 }
 
-/** The stop that can still be taken back: the last thing done, for half a minute. */
+/** The stop that can still be taken back: the last thing done, for a quarter of a minute. */
 export function undoable(deeds: Deed[], now: number): Extract<Deed, { kind: 'stop' }> | null {
   const last = deeds.at(-1);
   return last?.kind === 'stop' && !last.sent && last.notBefore > now ? last : null;

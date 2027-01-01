@@ -6,6 +6,8 @@ export interface DriverDay {
 export interface DriverRoute {
   id: string;
   name: string;
+  /** Which of the van colors, so that the driver and the office mean the same line. */
+  color: number;
   state: 'planned' | 'running' | 'done';
   /** Planned start. */
   startAt: string | null;

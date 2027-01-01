@@ -20,7 +20,7 @@ const SHOP: NavItem[] = [
   { label: 'Drivers', path: '/dashboard/fleet/drivers', icon: 'drivers' },
   { label: 'Vehicles', path: '/dashboard/fleet/vehicles', icon: 'vehicles' },
   { label: 'Analytics', path: '/dashboard/analytics', icon: 'numbers' },
-  { label: 'Import', path: '/dashboard/migrate', icon: 'bringIn' },
+  { label: 'Move in', path: '/dashboard/migrate', icon: 'bringIn' },
   { label: 'Settings', path: '/dashboard/settings', icon: 'settings' },
 ];
 

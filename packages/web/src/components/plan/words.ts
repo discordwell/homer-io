@@ -11,6 +11,28 @@ export const clock = (t: number) => time.format(t * 1000);
 export const clockShort = (t: number) => short(clock(t));
 export const hourName = (t: number) => hour.format(t * 1000);
 
+export const DAY = 86400;
+/** The value of a time field, and back. */
+export const written = (t: number) => `${String(Math.floor(t / 3600) % 24).padStart(2, '0')}:${String(Math.floor((t % 3600) / 60)).padStart(2, '0')}`;
+export function secondsOf(field: string): number {
+  const [h, m] = field.split(':').map(Number);
+  return h * 3600 + m * 60;
+}
+
+/** "1:00 – 3:00 PM", and "11:00 AM – 1:00 PM" across noon. */
+export function between(from: number, to: number): string {
+  const half = (t: number) => Math.floor(t / (DAY / 2));
+  return `${half(from) === half(to) ? clockShort(from) : clock(from)} – ${clock(to)}`;
+}
+
+/** "1:00 – 3:00 PM"; "by 10:00 AM" when it may come any time before. */
+export function promise([from, to]: [number, number]): string {
+  if (from <= 0) return `by ${clock(to)}`;
+  return to >= 2 * DAY ? `from ${clock(from)}` : between(from, to);
+}
+
+export const listOf = (names: string[]) => (names.length < 2 ? names.join() : `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`);
+
 export function count(n: number, one: string, many = `${one}s`): string {
   return `${n} ${n === 1 ? one : many}`;
 }
@@ -26,13 +48,16 @@ export function far(meters: number, units: DayBoard['units']): string {
   return `${n < 10 ? n.toFixed(1) : Math.round(n)} ${units === 'metric' ? 'km' : 'mi'}`;
 }
 
+/** From here on a longer working day is said, on top of the driving that is in it. */
+const LONGER_DAY = 3600;
+
 const OVER: Record<string, string> = { weight: 'too heavy', volume: 'too full', count: 'too many parcels', stops: 'too many stops' };
 export const tooMuch = (over: string[]) => over.map((o) => OVER[o] ?? 'too much').join(', ');
 
 export interface Cost {
   /** What a customer or the driver would feel. */
   bad: string;
-  /** The driving: "+6 min, +2.1 km". */
+  /** The driving, "+6 min, +2.1 km", or the time it costs the driver, "+6 min, day 5 h longer". */
   drive: string;
 }
 
@@ -42,10 +67,12 @@ export function costInWords({ change, lacks }: Pick<Quote, 'change' | 'lacks'>, 
   if (change.over.length) bad.push(tooMuch(change.over));
   if (change.lateStops > 0) bad.push(`${count(change.lateStops, 'customer')} late`);
   else if (change.lateSeconds >= 60) bad.push(`${span(change.lateSeconds)} later`);
-  if (change.overtime >= 60) bad.push(`${span(change.overtime)} overtime`);
-  if (Math.abs(change.driveSeconds) < 30 && Math.abs(change.driveMeters) < 300) return { bad: bad.join(', '), drive: 'No extra driving' };
+  if (change.overtime >= 60) bad.push(`back ${span(change.overtime)} too late`);
+  const waits = change.dayLonger - Math.max(0, change.driveSeconds) >= LONGER_DAY;
+  const day = waits ? [`day ${Math.round(change.dayLonger / 3600)} h longer`] : [];
+  if (Math.abs(change.driveSeconds) < 30 && Math.abs(change.driveMeters) < 300) return { bad: bad.join(', '), drive: ['No extra driving', ...day].join(', ') };
   const signed = (n: number, text: string) => (/^0(\.0)? /.test(text) ? [] : [`${n > 0 ? '+' : '−'}${text}`]);
-  const drive = [...signed(change.driveSeconds, span(change.driveSeconds)), ...signed(change.driveMeters, far(change.driveMeters, units))];
+  const drive = [...signed(change.driveSeconds, span(change.driveSeconds)), ...(waits ? day : signed(change.driveMeters, far(change.driveMeters, units)))];
   return { bad: bad.join(', '), drive: drive.join(', ') };
 }
 
@@ -64,6 +91,6 @@ export function headline(day: FullDay, times: VanTiming[]): { text: string; tone
   ].filter(Boolean).join(', ');
   if (bad) return { text: bad, tone: 'bad' };
   if (full) return { text: `${day.vans[full.vanId].name}: ${tooMuch(full.over)}`, tone: 'bad' };
-  if (long.overtime >= 300) return { text: `${day.vans[long.vanId].name} works ${span(long.overtime)} too long`, tone: 'bad' };
+  if (long.overtime >= 300) return { text: `${day.vans[long.vanId].name} is back ${span(long.overtime)} too late`, tone: 'bad' };
   return { text: 'Everyone on time', tone: 'good' };
 }

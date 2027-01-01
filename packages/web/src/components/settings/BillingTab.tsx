@@ -63,7 +63,7 @@ export function BillingTab() {
   if (!subscription) {
     return (
       <div style={{ color: C.dim, fontSize: 14, padding: 32, textAlign: 'center' }}>
-        No subscription found. Contact support.
+        Free. 100 orders a month.
       </div>
     );
   }

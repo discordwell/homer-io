@@ -14,7 +14,7 @@ export async function getOrgSettings(tenantId: string) {
 
   // Fetch industry + features from tenants table
   const [tenant] = await db
-    .select({ industry: tenants.industry, tenantSettings: tenants.settings })
+    .select({ name: tenants.name, industry: tenants.industry, tenantSettings: tenants.settings })
     .from(tenants)
     .where(eq(tenants.id, tenantId))
     .limit(1);
@@ -30,7 +30,9 @@ export async function getOrgSettings(tenantId: string) {
     .returning()
   )[0];
 
-  return { ...settings, industry: tenant?.industry ?? null, enabledFeatures };
+  // Until the shop names itself, it is called what it was called when it signed up.
+  const branding = { companyName: tenant?.name, ...(settings.branding as object | null) };
+  return { ...settings, branding, industry: tenant?.industry ?? null, enabledFeatures };
 }
 
 export async function updateOrgSettings(

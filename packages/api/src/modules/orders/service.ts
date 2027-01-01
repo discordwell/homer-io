@@ -314,6 +314,9 @@ export async function importOrdersCsv(tenantId: string, rows: Array<Record<strin
             orderType: aliases.orderType ?? 'delivery',
             barcodes: aliases.barcodes,
             notes: row.notes,
+            giftMessage: row.gift_message,
+            senderName: row.sender_name,
+            isGift: !!row.gift_message || !!row.sender_name,
             priority: row.priority === 'high' || row.priority === 'urgent' ? row.priority : 'normal',
           })
           .returning();

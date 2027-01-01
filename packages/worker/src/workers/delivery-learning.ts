@@ -397,7 +397,7 @@ async function extractPodInsights(
 
   if (sanitizedNotes.length < 5) return;
 
-  const client = new Anthropic({ apiKey: config.anthropic.apiKey });
+  const client = new Anthropic({ apiKey: config.anthropic.apiKey, authToken: null, baseURL: 'https://api.anthropic.com' });
 
   const response = await client.messages.create({
     model: 'claude-haiku-4-5-20251001',
