@@ -8,7 +8,7 @@ import { routes } from '../../lib/db/schema/routes.js';
 import { orgSettings } from '../../lib/db/schema/settings.js';
 import { tenants } from '../../lib/db/schema/tenants.js';
 import { vehicles } from '../../lib/db/schema/vehicles.js';
-import { dayOrigin, localDate } from '../../lib/local-day.js';
+import { dayOrigin, shopDate } from '../../lib/local-day.js';
 import type { GeneratedAddress } from '../../lib/geocoding.js';
 import { startDay } from '../demo/day.js';
 import { flowerItem, personName, phoneNumber } from '../demo/flower-orders.js';
@@ -112,7 +112,7 @@ export async function seedPastDays(tenantId: string, driverIds: string[], vehicl
   const depotAddress = { street: shop.name, city: shop.city, state: shop.state, zip: shop.zip };
 
   for (let daysAgo = 90; daysAgo >= 1; daysAgo--) {
-    const date = localDate(new Date(Date.now() - daysAgo * 24 * HOUR), zone);
+    const date = shopDate(new Date(Date.now() - daysAgo * 24 * HOUR), zone);
     const midnight = dayOrigin(date, zone).getTime();
     const day = new Date(`${date}T12:00:00Z`).getUTCDay();
     const base = 5 + ((90 - daysAgo) / 90) * 10;

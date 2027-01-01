@@ -26,3 +26,7 @@ export function dayOrigin(date: string, zone: string): Date {
 export function nextDate(date: string): string {
   return new Date(Date.parse(`${date}T12:00:00Z`) + 24 * 3600_000).toISOString().slice(0, 10);
 }
+
+/** A shop's day ends at four in the morning, not at midnight: a late round is still today's. */
+export const NIGHT_MS = 4 * 3_600_000;
+export const shopDate = (at: Date, zone: string): string => localDate(new Date(at.getTime() - NIGHT_MS), zone);

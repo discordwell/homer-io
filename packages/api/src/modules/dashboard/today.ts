@@ -7,7 +7,7 @@ import { routes } from '../../lib/db/schema/routes.js';
 import { orgSettings } from '../../lib/db/schema/settings.js';
 import { tenants } from '../../lib/db/schema/tenants.js';
 import { vehicles } from '../../lib/db/schema/vehicles.js';
-import { dayOrigin, localDate } from '../../lib/local-day.js';
+import { dayOrigin, localDate, NIGHT_MS, shopDate } from '../../lib/local-day.js';
 import type { DaySettings } from '../dispatch/day.js';
 import { arrivals, isOpen, lineOf, placeOf, stopOf, streetOf } from '../routes/stops.js';
 
@@ -16,8 +16,6 @@ const HOUR = 60 * MINUTE;
 const NOT_LEFT_MIN = 10;
 /** Orders promised for later than this are not today's work. */
 const AHEAD = 12 * HOUR;
-/** A day ends at four in the morning. */
-const NIGHT = 4 * HOUR;
 
 /** Everything the first screen shows, in one answer. */
 export async function getToday(tenantId: string, now = Date.now()): Promise<Today> {
@@ -38,7 +36,7 @@ export async function getToday(tenantId: string, now = Date.now()): Promise<Toda
 
   const timezone = tenant.set ?? tenant.timezone;
   const daysOff = (tenant.settings as DaySettings | null)?.vanDays ?? {};
-  const dayStart = new Date(dayOrigin(localDate(new Date(now - NIGHT), timezone), timezone).getTime() + NIGHT);
+  const dayStart = new Date(dayOrigin(shopDate(new Date(now), timezone), timezone).getTime() + NIGHT_MS);
   const open = rounds.map((r) => r.id);
   const out = rounds.filter((r) => r.status === 'in_progress').map((r) => r.id);
   const [onRounds, ended] = await Promise.all([
