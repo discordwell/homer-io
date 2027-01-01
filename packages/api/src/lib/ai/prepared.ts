@@ -85,7 +85,7 @@ interface Topic { hears: RegExp; /** Only when a driver is named. */ driver?: tr
 
 const lateLine = (l: DayInWords['late'][number]) => `${l.customer} gets it ${minutes(l.minutesLate)} late${l.arrives ? `: ${first(l.driver)} is there at ${l.arrives}, promised by ${l.promisedUntil}` : ''}.`;
 const missedLine = (n: DayInWords['notDelivered'][number]) => (/^nobody (was )?home$/i.test(n.reason) ? `Nobody home for ${n.customer}, ${n.street}.` : `${n.customer} did not get it: ${n.reason.toLowerCase()}.`);
-const stillLate = (late: { customer: string; minutes: number }[]) => (late.length === 0 ? 'Nobody gets it late.'
+const stillLate = (found: { customer: string; minutes: number }[], late = [...found].sort((a, b) => b.minutes - a.minutes)) => (late.length === 0 ? 'Nobody gets it late.'
   : late.length === 1 ? `${late[0].customer} gets it ${minutes(late[0].minutes)} late.` : `${list(late.map((l) => `${l.customer} (${minutes(l.minutes)})`), 3)} get it late.`);
 
 const planOpen = (say?: string): Move => ({ say, use: ['auto_dispatch', {}] });
@@ -136,6 +136,8 @@ function answerDriver({ driver, got }: Talk): Move {
   };
 }
 
+const isOpen = (o: OrderInWords) => ['To plan', 'Planned', 'On the way'].includes(o.state);
+
 function orderLine(o: OrderInWords): string {
   const promised = o.promised === 'Any time' ? '' : ` Promised ${o.promised}.`;
   if (o.state === 'Delivered') return `${o.customer} got it${o.deliveredAt ? ` at ${o.deliveredAt}` : ''}${o.driver ? ` from ${first(o.driver)}` : ''}.`;
@@ -152,7 +154,7 @@ function answerCustomer({ customer, got }: Talk): Move {
   if (!found) return { use: ['search_orders', { search: customer, limit: 10 }] };
   const orders = found.value?.orders ?? [];
   if (orders.length === 0) return { say: found.why ?? `There is no order for “${customer}”.` };
-  const open = orders.filter((o) => ['To plan', 'Planned', 'On the way'].includes(o.state));
+  const open = orders.filter(isOpen);
   return { say: (open.length ? open.slice(0, 3) : orders.slice(0, 1)).map(orderLine).join('\n') };
 }
 
@@ -163,6 +165,12 @@ function answerSick({ driver, got }: Talk): Move {
   const { takes, late, left } = done.value;
   if (takes.length === 0 && left.length === 0) return { say: 'There was nothing to hand over.' };
   return { say: [takes.length ? `${list(takes.map((t) => first(t.driver)))} ${takes.length === 1 ? 'has' : 'have'} it on the phone now. ${stillLate(late)}` : '', left.length ? `Nobody can take ${list(left, 3)}. You find that among the orders to plan.` : ''].filter(Boolean).join('\n') };
+}
+
+function answerBack({ driver, got }: Talk): Move {
+  const done = got('take_driver_off');
+  if (done) return { say: done.value ? 'Good to have everybody.' : done.why };
+  return driver!.doing === 'Off today' ? { use: ['take_driver_off', { driverId: driver!.driverId, back: true }] } : { say: `${first(driver!.name)} works today.` };
 }
 
 function answerAgain({ day, customer, got }: Talk): Move {
@@ -214,9 +222,14 @@ function answerGive({ to: driver, customer, got }: Talk): Move {
   if (!customer) return { say: `Whose order shall ${first(driver!.name)} take? Say it with the customer’s name.` };
   const found = got<{ orders: OrderInWords[] }>('search_orders');
   if (!found) return { use: ['search_orders', { search: customer, limit: 10 }] };
-  const [order] = found.value?.orders ?? [];
-  if (!order) return { say: `There is no order for “${customer}”.` };
-  if (!['To plan', 'Planned', 'On the way'].includes(order.state)) return { say: orderLine(order) };
+  const orders = found.value?.orders ?? [];
+  if (orders.length === 0) return { say: `There is no order for “${customer}”.` };
+  const open = orders.filter(isOpen);
+  const names = [...new Set(open.map((o) => o.customer))];
+  if (names.length > 1) return { say: `Which one: ${list(names, 4).replace(' and ', ' or ')}?` };
+  // With two orders of one customer, the one that driver does not have yet.
+  const order = open.find((o) => o.driver !== driver!.name) ?? open[0];
+  if (!order) return { say: orderLine(orders[0]) };
   if (order.driver === driver!.name) return { say: `${first(driver!.name)} has that one already. ${orderLine(order)}` };
   return { use: ['move_stops', { orderIds: [order.orderId], driverId: driver!.driverId }] };
 }
@@ -278,14 +291,8 @@ function canDo(day: DayInWords): string {
 
 const TOPICS: Topic[] = [
   { hears: /\b(undo|revert|take (that|it) back)\b/, answer: () => ({ say: 'Press Undo below the change. That works for 15 minutes.' }) },
-  {
-    driver: true, hears: /\b(is|feels?|works?) (back|better|well|healthy|fine|ok) (again|now|today)|\b(works|working|drives|can work|can drive|back) again\b|\bback (to|at) work\b/,
-    answer: ({ driver, got }) => {
-      const done = got('take_driver_off');
-      if (done) return { say: done.value ? 'Good to have everybody.' : done.why };
-      return driver!.doing === 'Off today' ? { use: ['take_driver_off', { driverId: driver!.driverId, back: true }] } : { say: `${first(driver!.name)} works today.` };
-    },
-  },
+  { driver: true, answer: answerBack, hears: /\b(is|feels?|works?) (back|better|well|healthy|fine|ok) (again|now|today)|\b(works|working|drives|can work|can drive|back) again\b|\bback (to|at) work\b/ },
+  { driver: true, answer: answerBack, hears: /\b(back|better)\b/, if: (t) => t.driver!.doing === 'Off today' && !/\bwhen\b/.test(t.q) },
   {
     driver: true, answer: answerSick,
     hears: /\b(sick|ill|unwell|hurt|injured|accident|crash(ed)?|broke|broken|breakdown|flat tire|puncture|absent|vacation|holiday|replace|without|day off|(is|has|goes|took|calls?|called) (off|out|in)|(cant|cannot|can not|wont|doesnt|isnt|not) (drive|driving|work|working|come|coming|make it|in today)|(go|goes|going|gone|went|sent?) home|takes? over|who (can |will |could |shall )?takes?|has to (go|leave|stop))\b/,
@@ -293,7 +300,7 @@ const TOPICS: Topic[] = [
   { hears: /\b(sick|ill|unwell|called in|took the day off)\b/, answer: ({ day }) => ({ say: `Who is it? Say for example “${first((ON_THE_ROAD(day)[0] ?? day.drivers[0])?.name ?? 'Sam')} is sick”.` }) },
   { hears: /\b(tell|text|texts|message|notify|inform|warn|sms|write|apologi[sz]e|let .* know|say sorry)\b/, answer: answerTell, if: (t) => !!t.driver || /\b(customers?|clients?|people|everyone|everybody|they|them|all|late|later|delay|waiting)\b/.test(t.q) },
   { hears: /\b(again|retry|reattempt|redeliver|second (try|attempt|chance)|another (try|attempt|go)|(not|wasnt|nobody|no one|noone|werent) (at )?(home|there|in)|missed)\b/, answer: answerAgain },
-  { driver: true, hears: /\b(give|gives|move|hand|reassign|assign|switch|transfer|shift|take|takes)\b.*\b(to|by|take|takes|over|from)\b|\b(can|should|could|let) \w+ take\b/, answer: answerGive },
+  { driver: true, hears: /\b(give|gives|move|hand|reassign|assign|switch|transfer|shift|take|takes)\b.*\b(to|by|take|takes|over|from)\b|\b(can|should|could|shall|may|let) (\w+ )?take\b|\btakes? (the|his|her|their) (order|stop|delivery|flowers)\b/, answer: answerGive },
   { driver: true, hears: /\b(reorder|re order|better order|best order|other order|change the order|faster|quicker|catch up|fix|optimi[sz]e|shorter|speed)\b/, answer: answerReorder },
   { hears: /\b(send (it|them|the (routes?|vans?|drivers?|plan|rounds?)|everybody|everyone|all)?\s?(out|off|away)?|let them go|get them going|release|start the (routes|vans|day))\b/, answer: answerSend },
   { hears: /\bhow many\b/, answer: (t) => (t.driver ? answerDriver(t) : answerDay(t)) },

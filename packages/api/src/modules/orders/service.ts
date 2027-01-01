@@ -187,7 +187,7 @@ export async function listOrders(
   const [items, countResult] = await Promise.all([
     db.select(listColumns).from(orders).where(where)
       .limit(limit).offset(offset)
-      .orderBy(orderByClause),
+      .orderBy(orderByClause, desc(orders.createdAt)),
     db.select({ count: sql<number>`count(*)` }).from(orders).where(where),
   ]);
 

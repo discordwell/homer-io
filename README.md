@@ -1,6 +1,6 @@
 # HOMER.io
 
-AI-powered last-mile delivery logistics platform. HOMER gives small and mid-size delivery fleets route optimization, real-time tracking, proof of delivery, customer notifications, and a natural-language AI copilot ("NLOps") — with industry-specific compliance features for 8 verticals: cannabis, florist, pharmacy, restaurant, grocery, furniture, courier, and general.
+AI-powered last-mile delivery logistics platform. HOMER gives small and mid-size delivery fleets route optimization, real-time tracking, proof of delivery, customer notifications, and Ask, which runs the day in words — with industry-specific compliance features for 8 verticals: cannabis, florist, pharmacy, restaurant, grocery, furniture, courier, and general.
 
 See [ARCHITECTURE.md](./ARCHITECTURE.md) for the full system design, data model, and API surface.
 
@@ -11,7 +11,7 @@ Turborepo workspace with six packages:
 | Package | What it is |
 |---------|------------|
 | [`packages/shared`](./packages/shared) | Zod schemas, types, and constants shared by API and clients |
-| [`packages/api`](./packages/api) | Fastify 5 backend — REST API, Socket.IO, Drizzle ORM, NLOps agent loop |
+| [`packages/api`](./packages/api) | Fastify 5 backend — REST API, Socket.IO, Drizzle ORM, Ask |
 | [`packages/web`](./packages/web) | React 19 + Vite SPA — dispatcher dashboard, driver PWA, public landing/demo |
 | [`packages/worker`](./packages/worker) | BullMQ background jobs — notifications, webhooks, reports, delivery learning, telematics polling |
 | [`packages/mobile`](./packages/mobile) | Expo / React Native app for drivers and dispatchers |
@@ -21,7 +21,7 @@ Other directories: `infra/` (Caddy, PM2, OSRM setup), `scripts/audit/` (producti
 
 ## Tech Stack
 
-Node.js 22 · Fastify 5 · PostgreSQL 16 · Drizzle ORM · Redis 7 (cache + BullMQ) · Socket.IO · MinIO · React 19 + Vite + Zustand · OSRM street times + own route planner · Claude / GPT for NLOps · Turborepo · PM2 + Caddy in production.
+Node.js 22 · Fastify 5 · PostgreSQL 16 · Drizzle ORM · Redis 7 (cache + BullMQ) · Socket.IO · MinIO · React 19 + Vite + Zustand · OSRM street times + own route planner · Claude / GPT for Ask · Turborepo · PM2 + Caddy in production.
 
 ## Getting Started
 

@@ -173,7 +173,7 @@ export async function* runAgentLoop(params: AgentParams): AsyncGenerator<SSEEven
     if (!pending) {
       yield {
         type: 'error',
-        message: 'That was a while ago, and the day has gone on. Ask again.',
+        message: 'That was a while ago, and the day has gone on.',
         code: 'CONFIRMATION_EXPIRED',
       };
       yield { type: 'done' };

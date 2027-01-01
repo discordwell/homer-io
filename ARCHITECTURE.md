@@ -94,7 +94,7 @@ homer-io/
 | Routing | OSRM (self-hosted) | Distance matrices + road-network routing |
 | Planner | TypeScript, `packages/shared/src/planning` (ruin and recreate) | Plans the day: promised windows, shifts, loads |
 | ETAs | Google Routes API | Traffic-aware customer-facing ETAs (cached) |
-| AI (NLOps) | Claude Opus 4.6 / GPT-5.4 | Natural language fleet operations |
+| Ask | Claude / GPT, or prepared answers in a demo | Runs the day in words |
 | Build | Turborepo | Monorepo task orchestration |
 | Deploy | PM2 + Caddy | Process management + reverse proxy |
 
@@ -448,8 +448,8 @@ Job queues processed by `packages/worker/`:
 |----------|-------|
 | Global | 300/min |
 | Auth | 10/min |
-| AI | 5/min |
-| Dispatch | 5/min |
+| Ask | 20 questions/min for a workspace |
+| Plan the day | 20/min |
 | Tracking POST | 60/min |
 | Public tracking | 30/min/IP |
 
@@ -583,184 +583,53 @@ Each tenant gets a free monthly quota. Beyond that, enable "Pay-as-you-go" toggl
 ### Worker Queues (Phase 5)
 11 total queues (was 8): + `route-template`, `data-export`, `data-retention`
 
-## Natural Language Operations (NLOps)
+## Ask
 
-### Overview
-
-NLOps transforms HOMER from a traditional UI-driven platform into a conversational operations interface. Users can control fleet operations through natural language: "Marcus called in sick, reassign his route" — and HOMER executes multi-step operations with tool calling.
-
-### Architecture
+The dispatcher says in words what should happen: "Theo is sick, who takes the stops?" Ask looks things up, says what a change would mean, waits for a yes, and then does it. The page behind the panel follows by itself.
 
 ```
-User types command
-        │
-        ▼
-┌─ AIChatPanel (frontend) ──────────────┐
-│ POST /api/ai/ops (SSE stream)          │
-└───────────────┬────────────────────────┘
-                │
-                ▼
-┌─ Agent Loop (lib/ai/agent.ts) ─────────┐
-│ Provider abstraction (Anthropic/OpenAI) │
-│                                         │
-│ Loop: send messages + tools → model     │
-│   ├─ stop_reason=tool_use → execute     │
-│   │   ├─ read tool → run immediately    │
-│   │   └─ mutate tool → pause + confirm  │
-│   └─ stop_reason=end_turn → respond     │
-│                                         │
-│ Max 10 iterations safety valve          │
-└─────────────────────────────────────────┘
-                │
-     SSE events stream to frontend:
-     thinking, tool_start, tool_result,
-     message, confirmation, action_result,
-     error, done
+components/ask/AskPanel.tsx  ──POST /api/ai/ops──▶  lib/ai/agent.ts (the loop)  ──▶  who answers (lib/ai/providers.ts)
+        ▲                                               │
+        └────────────── events ◀────────────────────────┴──▶  tools (lib/ai/tools) ──▶ the same services the pages use
 ```
 
-### Models
+### Who answers
 
-- **Primary:** Claude Opus 4.6 (`claude-opus-4-6`) via Anthropic API
-- **Alternative:** GPT-5.4 via OpenAI API
-- Configurable via `NLOPS_PROVIDER`, `NLOPS_ANTHROPIC_MODEL`, `NLOPS_OPENAI_MODEL` env vars
+| Server | Demo workspace | Other workspace |
+|--------|----------------|-----------------|
+| has a key | language model | language model |
+| has no key | prepared answers | nobody: the owner is told what is missing, others do not see Ask |
 
-### Tool Registry (19 tools)
+- The key is `ANTHROPIC_API_KEY` or `OPENAI_API_KEY`. With both, `NLOPS_PROVIDER` chooses. Models: `NLOPS_ANTHROPIC_MODEL`, `NLOPS_OPENAI_MODEL`.
+- Prepared answers (`lib/ai/prepared.ts`) implement the same interface as the models. They understand a fixed set of questions about today, call the same tools, and put the real results into short sentences.
+- `GET /api/ai/status` says who answers, so that the page shows Ask or leaves it away.
 
-**Query Tools (read-only, no confirmation):**
-- `get_operational_summary` — Fleet snapshot: routes, drivers, pending orders
-- `search_orders` — Search by customer, status, date range
-- `get_order_details` — Full order with POD, tracking
-- `get_route_details` — Route with all stops and progress
-- `list_routes` — Filtered route listing
-- `find_driver` — Search driver by name
-- `get_available_drivers` — All available drivers with vehicles
-- `get_driver_performance` — Driver metrics (7d/30d/90d)
-- `get_analytics` — Fleet KPIs (7d/30d/90d)
+### The loop
 
-**Mutation Tools (require confirmation):**
-- `assign_order_to_route` — Add orders to route (mutate)
-- `update_order_status` — Change order status (mutate)
-- `change_driver_status` — Set available/on_break/offline (mutate)
-- `create_route` — Create new route (mutate)
-- `optimize_route` — AI-optimize stop order (mutate)
-- `transition_route_status` — draft→planned→in_progress→completed (mutate)
-- `send_customer_notification` — Trigger SMS/email (mutate)
-- `reassign_orders` — Move orders between routes (destructive)
-- `auto_dispatch` — Generate routes for all unassigned orders (destructive)
-- `cancel_route` — Cancel route, unassign orders (destructive)
+One question runs for at most 10 rounds. Tools that only look something up run at once. A tool that changes something stops the loop with a card: title, consequences, warning, and the words for yes. The yes carries a token that is good once and for two minutes. When there is nothing to change, the tool says why and whoever answers goes on.
 
-### Confirmation Tiers
+`POST /api/ai/ops` answers with a stream of events: `tool_start` and `tool_result` (what goes on and what was done, in words for people), `thinking` and `message` (text), `confirmation` (the card), `action_result`, `undoable`, `error`, `done`.
 
-| Tier | Risk Level | UX | Example |
-|------|-----------|-----|---------|
-| 1 | read | Instant execution | "Where is Marcus?" |
-| 2 | mutate | Inline confirm card | "Mark #4521 as delivered" |
-| 3 | destructive | Full preview + confirm | "Reassign Marcus's route" |
+### Tools
 
-### RBAC
+Results are in the words of the pages, the time of the shop and its units. Roles limit what is offered: a driver can only look at the day and at a route.
 
-Tools are filtered by user role before being sent to the model. The model cannot attempt actions the user isn't authorized for.
+- **Look up:** the day, drivers, orders, routes, and the numbers of past weeks (`tools/query.ts`).
+- **Change** (`tools/mutations.ts`): plan the open orders, send the routes out, take a driver off and hand the stops over, move stops to another driver, put a round in a better order, call a route off, write down how an order ended, try an order again, tell waiting customers that it gets later.
 
-| Role | Tools Available |
-|------|----------------|
-| owner | All 19 |
-| admin | All 19 |
-| dispatcher | All 19 |
-| driver | 2 (operational summary, route details) |
+Plans go through the planner of the board. Stops of a round on the road can change their driver too (`modules/dispatch/hand-over.ts`): the van brings the parcels back to the shop, and nobody leaves with them before that.
 
-### SSE Protocol
+### Undo
 
-`POST /api/ai/ops` returns a `text/event-stream` with typed events:
+Every change except a sent message can be taken back for 15 minutes. `lib/ai/undo.ts` remembers the rows of the open day before a change, keeps those that differ after it, and puts them back. What has been delivered since stays delivered. A new tool needs no undo of its own.
 
-```
-event: thinking      → Agent reasoning text
-event: tool_start    → Tool call initiated (name, input)
-event: tool_result   → Tool call completed (summary, duration)
-event: message       → Final text response
-event: confirmation  → Mutation needs user approval (preview data)
-event: action_result → Confirmed action executed (success/failure)
-event: undoable      → Undo snapshot available (snapshotId, toolName)
-event: error         → Something went wrong
-event: done          → Stream complete
-```
+### Limits and voice
 
-### Frontend: Thought Overlay
+A workspace can ask 20 questions a minute. Each counts as one `aiChatMessages`; a yes and demo workspaces are free. With `OPENAI_API_KEY` the panel has a microphone and can read answers aloud (`/api/ai/transcribe`, `/api/ai/tts`).
 
-The AIChatPanel includes a toggleable full-screen "thought overlay" that shows:
-- Every tool call with inputs, outputs, and timing
-- Agent reasoning text
-- Confirmation states
-- Execution results
+### Try it
 
-Users control visibility with a `{ }` toggle button. When hidden, the panel shows only the final response with compact tool activity indicators.
-
-### File Structure
-
-```
-packages/api/src/lib/ai/
-├── claude.ts           # Legacy text-in/text-out (kept)
-├── providers.ts        # Multi-model abstraction (Anthropic + OpenAI)
-├── agent.ts            # Agentic loop engine
-├── undo.ts             # Redis-backed mutation snapshots (15min TTL)
-└── tools/
-    ├── types.ts         # Tool interface + result summarizer
-    ├── index.ts         # Registry + RBAC filtering
-    ├── query.ts         # 9 read-only tools
-    └── mutations.ts     # 10 mutation tools (7 undoable)
-
-packages/api/src/modules/ai/
-├── routes.ts           # /ops, /chat, /transcribe, /tts, /undo
-├── service.ts          # Legacy chat handler
-├── voice.ts            # Whisper STT + OpenAI TTS wrappers
-└── undo-service.ts     # Mutation reversal logic
-
-packages/web/src/
-├── hooks/useVoice.ts           # Audio recording, transcription, TTS playback
-└── components/
-    ├── VoiceMicButton.tsx      # Mic button with recording states
-    └── UndoDropdown.tsx        # Recent undoable actions dropdown
-```
-
-### Metering
-
-One "NLOps interaction" = one user message, regardless of internal tool calls. Metered as `aiChatMessages` (50/mo free, $0.02/msg pay-as-you-go). Confirmations don't consume quota.
-
-### Voice Interface
-
-Dispatchers can speak to HOMER instead of typing. Voice is a thin I/O layer over the existing NLOps agent — the agent loop is completely unchanged.
-
-```
-Dispatcher speaks
-  -> MediaRecorder (browser) -> audio blob
-  -> POST /api/ai/transcribe -> OpenAI Whisper -> text
-  -> POST /api/ai/ops (existing, unchanged) -> SSE events
-  -> Final message text -> POST /api/ai/tts -> OpenAI TTS -> audio/mpeg
-  -> Browser plays audio response
-```
-
-**Endpoints:**
-- `POST /api/ai/transcribe` — multipart audio file -> `{ text }` (Whisper STT)
-- `POST /api/ai/tts` — `{ text, voice? }` -> binary `audio/mpeg` (OpenAI TTS, model `tts-1`, default voice `onyx`)
-
-**Frontend:** `useVoice` hook manages MediaRecorder, transcription, and TTS playback. `VoiceMicButton` in the chat input area, speaker toggle in the header. Voice mode auto-speaks AI responses via TTS.
-
-**Config:** `VOICE_WHISPER_MODEL`, `VOICE_TTS_MODEL`, `VOICE_TTS_VOICE` env vars. Always uses OpenAI regardless of `NLOPS_PROVIDER`.
-
-### Undo System
-
-AI mutations can be reversed within 15 minutes via an "oops" button.
-
-**How it works:**
-1. Mutation tools marked `undoable: true` (7 of 10 mutations)
-2. After a confirmed mutation executes, the `preview` data (captured before execution) is saved to Redis as a `MutationSnapshot` with 15-minute TTL
-3. An `undoable` SSE event is emitted to the frontend with the `snapshotId`
-4. The `UndoDropdown` component shows recent undoable actions
-5. `POST /api/ai/undo` reverses the mutation by restoring snapshotted state
-
-**Undoable:** assign_order_to_route, update_order_status, change_driver_status, create_route, reassign_orders, optimize_route, transition_route_status
-**Not undoable:** send_customer_notification (SMS already sent), auto_dispatch (too complex), cancel_route
-
-**Files:** `lib/ai/undo.ts` (Redis snapshots), `modules/ai/undo-service.ts` (reversal logic)
+`scripts/ask-proof.mjs` asks all of it in a new demo workspace, in a browser, says yes, looks in the database and on the page whether it happened, and undoes one change.
 
 ## Deployment
 

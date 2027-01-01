@@ -60,7 +60,7 @@ type SearchOrdersInput = z.infer<typeof searchOrdersSchema>;
 
 export const searchOrders: NLOpsTool<SearchOrdersInput, { orders: OrderInWords[]; total: number }> = {
   name: 'search_orders',
-  description: 'Find orders by the name of the customer, by state, or by the day they came in. Says for each who brings it and when it arrives.',
+  description: 'Find orders by the name of the customer, by state, or by the day they came in, the open ones first. Says for each who brings it and when it arrives.',
   inputSchema: {
     type: 'object',
     properties: {
@@ -82,7 +82,7 @@ export const searchOrders: NLOpsTool<SearchOrdersInput, { orders: OrderInWords[]
   async execute(input, ctx) {
     const { listOrders } = await import('../../../modules/orders/service.js');
     const [found, day] = await Promise.all([
-      listOrders(ctx.tenantId, { page: input.page ?? 1, limit: Math.min(input.limit ?? 20, 50) }, stateOf(input.state), input.search, input.dateFrom, input.dateTo),
+      listOrders(ctx.tenantId, { page: input.page ?? 1, limit: Math.min(input.limit ?? 20, 50) }, stateOf(input.state), input.search, input.dateFrom, input.dateTo, 'status', 'asc'),
       today(ctx),
     ]);
     return { orders: await ordersInWords(found.items, day, ctx), total: found.total };
