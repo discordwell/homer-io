@@ -54,10 +54,8 @@ describe('JWT sign + verify (regression for @fastify/jwt v10 / fast-jwt CVE fix)
   it('rejects a token whose signature has been tampered with', () => {
     const token = app.jwt.sign(payload, { expiresIn: '15m' });
     const [header, body, signature] = token.split('.');
-    // Flip the last character of the signature to invalidate it
-    const lastChar = signature.charAt(signature.length - 1);
-    const tamperedChar = lastChar === 'A' ? 'B' : 'A';
-    const tampered = `${header}.${body}.${signature.slice(0, -1)}${tamperedChar}`;
+    // The first character: the last one holds two bits that no byte uses, so changing it changes nothing one time in 16.
+    const tampered = `${header}.${body}.${signature.startsWith('A') ? 'B' : 'A'}${signature.slice(1)}`;
 
     expect(() => app.jwt.verify(tampered)).toThrow();
   });
