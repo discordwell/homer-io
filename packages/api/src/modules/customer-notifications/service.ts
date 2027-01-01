@@ -1,4 +1,4 @@
-import { eq, and, desc, sql } from 'drizzle-orm';
+import { eq, and, desc, inArray, sql } from 'drizzle-orm';
 import { Queue } from 'bullmq';
 import type { CreateNotificationTemplateInput, UpdateNotificationTemplateInput } from '@homer-io/shared';
 import { db } from '../../lib/db/index.js';
@@ -9,6 +9,9 @@ import { NotFoundError } from '../../lib/errors.js';
 import { config } from '../../config.js';
 import { logActivity } from '../../lib/activity.js';
 import { logger } from '../../lib/logger.js';
+import { checkIsDemo } from '../../plugins/auth.js';
+import { recordMeteredUsage } from '../billing/service.js';
+import { getToday } from '../dashboard/today.js';
 
 const customerNotificationQueue = new Queue('customer-notifications', {
   connection: { url: config.redis.url },
@@ -280,54 +283,71 @@ export async function enqueueCustomerNotification(
       subject = subject.replace(new RegExp(`\\{\\{${key}\\}\\}`, 'g'), value);
     }
 
-    // Check metered usage BEFORE creating log entry to prevent ghost records
-    try {
-      const { recordMeteredUsage } = await import('../billing/service.js');
-      const feature = template.channel === 'sms' ? 'smsSent' as const : 'emailsSent' as const;
-      const meter = await recordMeteredUsage(tenantId, feature);
-      if (!meter.allowed) {
-        logger.info({ tenantId, feature }, '[customer-notification] Quota exceeded, skipping');
-        continue;
-      }
-    } catch (err) {
-      logger.error({ err, tenantId }, '[customer-notification] Metering failed, sending anyway');
-    }
-
-    // Create log entry with status 'queued'
-    const [logEntry] = await db
-      .insert(customerNotificationsLog)
-      .values({
-        tenantId,
-        orderId,
-        channel: template.channel,
-        trigger,
-        recipient,
-        subject: subject || null,
-        body,
-        status: 'queued',
-      })
-      .returning();
-
-    // Enqueue BullMQ job
-    await customerNotificationQueue.add(
-      `customer-${trigger}`,
-      {
-        tenantId,
-        orderId,
-        trigger,
-        logId: logEntry.id,
-        templateId: template.id,
-      },
-      {
-        attempts: 3,
-        backoff: { type: 'exponential', delay: 5000 },
-      },
-    );
-
-    logger.debug(
-      { channel: template.channel, orderId, trigger, recipientType, logId: logEntry.id },
-      '[customer-notification] Enqueued notification',
-    );
+    await queueMessage(tenantId, orderId, { trigger, channel: template.channel, to: recipient, subject, body });
     } // end for target of targets
   } // end for template of templates
+}
+
+interface Message { trigger: string; channel: 'sms' | 'email'; to: string; subject?: string; body: string }
+
+/** Logs one message and gives it to the worker to send. False when the month's messages are used up. */
+async function queueMessage(tenantId: string, orderId: string, { trigger, channel, to, subject, body }: Message): Promise<boolean> {
+  try {
+    const feature = channel === 'sms' ? 'smsSent' as const : 'emailsSent' as const;
+    // The worker sends nothing for a demo workspace, so nothing is counted either.
+    const { allowed } = await checkIsDemo(tenantId) ? { allowed: true } : await recordMeteredUsage(tenantId, feature);
+    if (!allowed) {
+      logger.info({ tenantId, feature }, '[customer-notification] Quota exceeded, skipping');
+      return false;
+    }
+  } catch (err) {
+    logger.error({ err, tenantId }, '[customer-notification] Metering failed, sending anyway');
+  }
+
+  const [entry] = await db.insert(customerNotificationsLog)
+    .values({ tenantId, orderId, channel, trigger, recipient: to, subject: subject || null, body, status: 'queued' }).returning();
+  await customerNotificationQueue.add(`customer-${trigger}`, { tenantId, orderId, trigger, logId: entry.id }, { attempts: 3, backoff: { type: 'exponential', delay: 5000 } });
+  return true;
+}
+
+/** Who waits for a driver, with what each of them would read. */
+export interface LateNews {
+  driver: string;
+  messages: (Message & { orderId: string; customer: string })[];
+  /** They left neither a phone number nor an e-mail address. */
+  cannotReach: string[];
+}
+
+/** A word to everybody a driver still has to visit: it gets later, and when it comes. */
+export async function lateNews(tenantId: string, driverId: string): Promise<LateNews> {
+  const today = await getToday(tenantId);
+  const van = today.vans.find((v) => v.id === driverId);
+  if (!van) throw new NotFoundError('Driver not found');
+  const waiting = (van.round?.stops ?? []).filter((s) => s.state === 'open' || s.state === 'next');
+  const contacts = waiting.length
+    ? await db.select({ id: orders.id, phone: orders.recipientPhone, email: orders.recipientEmail }).from(orders).where(inArray(orders.id, waiting.map((s) => s.id)))
+    : [];
+  const about = (iso: string) => {
+    const five = 5 * 60_000;
+    return new Date(Math.ceil(Date.parse(iso) / five) * five).toLocaleTimeString('en-US', { timeZone: today.shop.timezone, hour: 'numeric', minute: '2-digit' });
+  };
+  const news: LateNews = { driver: van.name, messages: [], cannotReach: [] };
+  for (const stop of waiting) {
+    const { phone, email } = contacts.find((c) => c.id === stop.id)!;
+    if (!phone && !email) { news.cannotReach.push(stop.name); continue; }
+    const when = stop.arrives ? `, at about ${about(stop.arrives)}` : '';
+    news.messages.push({
+      orderId: stop.id, customer: stop.name, trigger: 'running_late',
+      channel: phone ? 'sms' : 'email', to: (phone ?? email)!, subject: 'Your delivery comes a little later',
+      body: `${today.shop.name}: your delivery comes a little later${when}. See where it is: ${trackingUrl(stop.id)}`,
+    });
+  }
+  return news;
+}
+
+export async function sendLateNews(tenantId: string, driverId: string): Promise<LateNews & { sent: string[] }> {
+  const news = await lateNews(tenantId, driverId);
+  const sent: string[] = [];
+  for (const message of news.messages) if (await queueMessage(tenantId, message.orderId, message)) sent.push(message.customer);
+  return { ...news, sent };
 }

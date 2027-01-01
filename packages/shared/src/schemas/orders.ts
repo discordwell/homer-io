@@ -6,6 +6,12 @@ export const orderStatusEnum = z.enum([
 ]);
 export type OrderStatus = z.infer<typeof orderStatusEnum>;
 
+/** What the office calls the states of an order, on the pages and in every answer. */
+export const ORDER_STATE_WORDS: Record<OrderStatus, string> = {
+  received: 'To plan', assigned: 'Planned', in_transit: 'On the way', delivered: 'Delivered', failed: 'Not delivered', returned: 'Not coming',
+};
+export const stateWord = (state: string): string => ORDER_STATE_WORDS[state as OrderStatus] ?? state;
+
 export const orderPriorityEnum = z.enum(['low', 'normal', 'high', 'urgent']);
 export type OrderPriority = z.infer<typeof orderPriorityEnum>;
 

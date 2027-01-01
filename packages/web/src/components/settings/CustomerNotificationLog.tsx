@@ -17,6 +17,7 @@ const triggerLabels: Record<string, string> = {
   order_assigned: 'Order Assigned',
   driver_en_route: 'Driver En Route',
   delivery_approaching: 'Approaching',
+  running_late: 'Later than planned',
   delivered: 'Delivered',
   failed: 'Failed',
 };

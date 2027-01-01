@@ -12,7 +12,6 @@ interface CustomerNotificationJobData {
   orderId: string;
   trigger: string;
   logId: string;
-  templateId: string;
 }
 
 const log = logger.child({ worker: 'customer-notification' });

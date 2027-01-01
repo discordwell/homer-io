@@ -1,21 +1,11 @@
 import { z } from 'zod';
-import { eq } from 'drizzle-orm';
+import { orderStatusEnum, stateWord, type OrderStatus } from '@homer-io/shared';
 import type { NLOpsTool, ToolContext } from './types.js';
-import { db } from '../../db/index.js';
-import { drivers } from '../../db/schema/drivers.js';
+import { dayInWords, driverInWords, ordersInWords, type DayInWords, type DriverInWords, type OrderInWords } from './day.js';
+import { clock, far, first, many, of, type Shop } from '../words.js';
 
-// ============================================================
-// Query tools — risk: 'read', no confirmation needed
-//
-// Each tool declares two schemas:
-//   - `inputSchema` — JSON Schema for the LLM (Anthropic/OpenAI tool_use prompt).
-//   - `zodSchema`   — runtime validation (enforced by the registry wrapper in
-//                     `tools/index.ts` before `execute()` is called).
-// This is deliberate duplication: we don't have `zod-to-json-schema` as a dep,
-// and the JSON Schemas are tuned for LLM prompt quality. Keep both in sync.
-// ============================================================
-
-// --- Shared primitives ---
+// What can be looked up. Nothing here changes anything, so nobody is asked.
+// `inputSchema` is what a model reads and `zodSchema` what is enforced: keep both in step.
 
 const paginationShape = {
   page: z.number().int().positive().optional(),
@@ -23,88 +13,61 @@ const paginationShape = {
 };
 
 const rangeEnum = z.enum(['7d', '30d', '90d']).optional();
-
-// ---------- get_operational_summary ----------
+const DAYS = { '7d': 'last 7 days', '30d': 'last 30 days', '90d': 'last 90 days' };
 
 const emptyInputSchema = z.object({}).strict();
 type EmptyInput = z.infer<typeof emptyInputSchema>;
 
-export const getOperationalSummary: NLOpsTool<EmptyInput> = {
+async function today(ctx: ToolContext) {
+  const { getToday } = await import('../../../modules/dashboard/today.js');
+  return getToday(ctx.tenantId);
+}
+
+/** Distances are kept in kilometers and told in the shop's units. */
+function inUnits(value: unknown, shop: Shop): unknown {
+  if (Array.isArray(value)) return value.map((v) => inUnits(v, shop));
+  if (value === null || typeof value !== 'object' || value instanceof Date) return value;
+  return Object.fromEntries(Object.entries(value).map(([k, v]) => (k === 'totalDistance' && typeof v === 'number' ? ['distance', far(v, shop)] : [k, inUnits(v, shop)])));
+}
+
+// ---------- get_operational_summary ----------
+
+export const getOperationalSummary: NLOpsTool<EmptyInput, DayInWords> = {
   name: 'get_operational_summary',
-  description: 'Get a snapshot of today\'s fleet operations: active routes, driver statuses, pending orders, recent alerts. Call this first to orient yourself.',
-  inputSchema: {
-    type: 'object',
-    properties: {},
-    required: [],
-    additionalProperties: false,
-  },
+  description: 'Today as it stands: every driver with what they do now and their next stop, who gets it late, who was not home, how many orders wait for a plan, and which routes are not sent out yet. Call this first.',
+  inputSchema: { type: 'object', properties: {}, required: [], additionalProperties: false },
   zodSchema: emptyInputSchema,
   riskLevel: 'read',
   requiredRole: 'driver',
-  async execute(_input, ctx: ToolContext) {
-    const { getDashboardStats } = await import('../../../modules/dashboard/service.js');
-    const { getActiveDriverLocations } = await import('../../../modules/tracking/service.js');
-    const { listRoutes } = await import('../../../modules/routes/service.js');
-    const { listOrders } = await import('../../../modules/orders/service.js');
-
-    const [stats, _driverLocations, todayRoutes, pendingOrders] = await Promise.all([
-      getDashboardStats(ctx.tenantId),
-      getActiveDriverLocations(ctx.tenantId).catch(() => []),
-      listRoutes(ctx.tenantId, { page: 1, limit: 100 }, undefined),
-      listOrders(ctx.tenantId, { page: 1, limit: 5 }, 'received'),
-    ]);
-
-    const routesByStatus = { draft: 0, planned: 0, in_progress: 0, completed: 0, cancelled: 0 };
-    for (const r of todayRoutes.items) {
-      const s = (r as { status: string }).status as keyof typeof routesByStatus;
-      if (s in routesByStatus) routesByStatus[s]++;
-    }
-
-    const allDrivers = await db
-      .select({ status: drivers.status })
-      .from(drivers)
-      .where(eq(drivers.tenantId, ctx.tenantId)); // tenant-scoped WHERE per ToolContext contract
-
-    const driversByStatus = {
-      available: allDrivers.filter((d) => d.status === 'available').length,
-      on_route: allDrivers.filter((d) => d.status === 'on_route').length,
-      on_break: allDrivers.filter((d) => d.status === 'on_break').length,
-      offline: allDrivers.filter((d) => d.status === 'offline').length,
-    };
-
-    const urgentOrders = pendingOrders.items.filter((o: { priority?: string }) => o.priority === 'urgent');
-
-    return {
-      today: new Date().toISOString().slice(0, 10),
-      stats,
-      routes: { total: todayRoutes.total, showing: todayRoutes.items.length, byStatus: routesByStatus },
-      drivers: driversByStatus,
-      pendingOrders: { total: pendingOrders.total, showing: pendingOrders.items.length, urgentCount: urgentOrders.length },
-    };
-  },
+  doing: () => 'Looking at today',
+  did: () => 'Looked at today',
+  execute: async (_input, ctx) => dayInWords(await today(ctx), ctx),
 };
 
 // ---------- search_orders ----------
 
+const ORDER_WORDS = orderStatusEnum.options.map(stateWord) as [string, ...string[]];
+const stateOf = (word?: string): OrderStatus | undefined => orderStatusEnum.options.find((s) => stateWord(s) === word);
+
 const searchOrdersSchema = z.object({
   search: z.string().optional(),
-  status: z.enum(['received', 'assigned', 'in_transit', 'delivered', 'failed', 'returned']).optional(),
+  state: z.enum(ORDER_WORDS).optional(),
   dateFrom: z.string().optional(),
   dateTo: z.string().optional(),
   ...paginationShape,
 }).strict();
 type SearchOrdersInput = z.infer<typeof searchOrdersSchema>;
 
-export const searchOrders: NLOpsTool<SearchOrdersInput> = {
+export const searchOrders: NLOpsTool<SearchOrdersInput, { orders: OrderInWords[]; total: number }> = {
   name: 'search_orders',
-  description: 'Search orders by customer name, status, date range. Returns paginated results with order details.',
+  description: 'Find orders by the name of the customer, by state, or by the day they came in. Says for each who brings it and when it arrives.',
   inputSchema: {
     type: 'object',
     properties: {
-      search: { type: 'string', description: 'Search by recipient name, external ID, or address' },
-      status: { type: 'string', enum: ['received', 'assigned', 'in_transit', 'delivered', 'failed', 'returned'], description: 'Filter by order status' },
-      dateFrom: { type: 'string', description: 'Start date (YYYY-MM-DD)' },
-      dateTo: { type: 'string', description: 'End date (YYYY-MM-DD)' },
+      search: { type: 'string', description: 'The customer\'s name or a part of it' },
+      state: { type: 'string', enum: ORDER_WORDS, description: 'Only orders in this state' },
+      dateFrom: { type: 'string', description: 'Came in from this day (YYYY-MM-DD)' },
+      dateTo: { type: 'string', description: 'Came in until this day (YYYY-MM-DD)' },
       page: { type: 'number', description: 'Page number (default 1)' },
       limit: { type: 'number', description: 'Results per page (default 20, max 50)' },
     },
@@ -114,16 +77,15 @@ export const searchOrders: NLOpsTool<SearchOrdersInput> = {
   zodSchema: searchOrdersSchema,
   riskLevel: 'read',
   requiredRole: 'dispatcher',
-  async execute(input, ctx: ToolContext) {
+  doing: ({ search }) => (search ? `Looking for ${search}` : 'Looking through the orders'),
+  did: ({ total }, { search }) => `Found ${total ? many(total, 'order') : 'no order'}${search ? ` for ${search}` : ''}`,
+  async execute(input, ctx) {
     const { listOrders } = await import('../../../modules/orders/service.js');
-    return listOrders(
-      ctx.tenantId,
-      { page: input.page ?? 1, limit: Math.min(input.limit ?? 20, 50) },
-      input.status,
-      input.search,
-      input.dateFrom,
-      input.dateTo,
-    );
+    const [found, day] = await Promise.all([
+      listOrders(ctx.tenantId, { page: input.page ?? 1, limit: Math.min(input.limit ?? 20, 50) }, stateOf(input.state), input.search, input.dateFrom, input.dateTo),
+      today(ctx),
+    ]);
+    return { orders: await ordersInWords(found.items, day, ctx), total: found.total };
   },
 };
 
@@ -134,9 +96,9 @@ const getOrderDetailsSchema = z.object({
 }).strict();
 type GetOrderDetailsInput = z.infer<typeof getOrderDetailsSchema>;
 
-export const getOrderDetails: NLOpsTool<GetOrderDetailsInput> = {
+export const getOrderDetails: NLOpsTool<GetOrderDetailsInput, OrderInWords & Record<string, unknown>> = {
   name: 'get_order_details',
-  description: 'Get full details for a specific order by ID, including delivery address, status, route assignment, and timestamps.',
+  description: 'One order in full: where it goes, what was promised, who brings it and when, phone number and notes.',
   inputSchema: {
     type: 'object',
     properties: {
@@ -148,22 +110,44 @@ export const getOrderDetails: NLOpsTool<GetOrderDetailsInput> = {
   zodSchema: getOrderDetailsSchema,
   riskLevel: 'read',
   requiredRole: 'dispatcher',
-  async execute(input, ctx: ToolContext) {
+  doing: () => 'Looking at the order',
+  did: (order) => `Looked at the order for ${order.customer}`,
+  async execute(input, ctx) {
     const { getOrder } = await import('../../../modules/orders/service.js');
-    return getOrder(ctx.tenantId, input.orderId);
+    const [order, day] = await Promise.all([getOrder(ctx.tenantId, input.orderId), today(ctx)]);
+    const [words] = await ordersInWords([order], day, ctx);
+    return {
+      ...words,
+      phone: order.recipientPhone ?? undefined, email: order.recipientEmail ?? undefined, note: order.notes ?? undefined,
+      parcels: order.packageCount, cameIn: clock(order.createdAt, ctx), sender: order.senderName ?? undefined,
+    };
   },
 };
 
-// ---------- get_route_details ----------
+// ---------- routes ----------
+
+const ROUTE_WORDS = { draft: 'Not sent out', planned: 'Sent out', in_progress: 'On the road', completed: 'Done', cancelled: 'Called off' } as const;
+type RouteState = keyof typeof ROUTE_WORDS;
+const ROUTE_STATES = Object.keys(ROUTE_WORDS) as RouteState[];
+
+interface RouteInWords { routeId: string; name: string; state: string; driver?: string; stops: number; stopsDone: number; distance?: string; leaves?: string; back?: string }
+
+function routeInWords(r: { id: string; name: string; status: RouteState; driverId: string | null; totalStops: number; completedStops: number; totalDistance: string | null; plannedStartAt: Date | null; plannedEndAt: Date | null }, names: Map<string, string>, shop: Shop): RouteInWords {
+  return {
+    routeId: r.id, name: r.name, state: ROUTE_WORDS[r.status], driver: r.driverId ? names.get(r.driverId) : undefined,
+    stops: r.totalStops, stopsDone: r.completedStops, distance: r.totalDistance ? far(Number(r.totalDistance), shop) : undefined,
+    leaves: r.plannedStartAt ? clock(r.plannedStartAt, shop) : undefined, back: r.plannedEndAt ? clock(r.plannedEndAt, shop) : undefined,
+  };
+}
 
 const getRouteDetailsSchema = z.object({
   routeId: z.string().min(1),
 }).strict();
 type GetRouteDetailsInput = z.infer<typeof getRouteDetailsSchema>;
 
-export const getRouteDetails: NLOpsTool<GetRouteDetailsInput> = {
+export const getRouteDetails: NLOpsTool<GetRouteDetailsInput, RouteInWords & { orders: OrderInWords[] }> = {
   name: 'get_route_details',
-  description: 'Get a route with all its assigned orders/stops, driver, vehicle, status, and progress. Use this to see what\'s on a specific route.',
+  description: 'One route with its driver, its stops in their order, when each is reached, and how far it is.',
   inputSchema: {
     type: 'object',
     properties: {
@@ -175,27 +159,29 @@ export const getRouteDetails: NLOpsTool<GetRouteDetailsInput> = {
   zodSchema: getRouteDetailsSchema,
   riskLevel: 'read',
   requiredRole: 'driver',
-  async execute(input, ctx: ToolContext) {
+  doing: () => 'Looking at the route',
+  did: (route) => `Looked at ${route.name}`,
+  async execute(input, ctx) {
     const { getRoute } = await import('../../../modules/routes/service.js');
-    return getRoute(ctx.tenantId, input.routeId);
+    const [route, day] = await Promise.all([getRoute(ctx.tenantId, input.routeId), today(ctx)]);
+    const names = new Map(day.vans.map((v) => [v.id, v.name]));
+    return { ...routeInWords(route, names, ctx), orders: await ordersInWords(route.orders, day, ctx) };
   },
 };
 
-// ---------- list_routes ----------
-
 const listRoutesSchema = z.object({
-  status: z.enum(['draft', 'planned', 'in_progress', 'completed', 'cancelled']).optional(),
+  state: z.enum(ROUTE_STATES.map((s) => ROUTE_WORDS[s]) as [string, ...string[]]).optional(),
   ...paginationShape,
 }).strict();
 type ListRoutesInput = z.infer<typeof listRoutesSchema>;
 
-export const listRoutes: NLOpsTool<ListRoutesInput> = {
+export const listRoutes: NLOpsTool<ListRoutesInput, { routes: RouteInWords[]; total: number }> = {
   name: 'list_routes',
-  description: 'List routes, optionally filtered by status (draft, planned, in_progress, completed, cancelled). Returns route name, driver, stop count, and progress.',
+  description: 'The routes, the newest first, with driver, stops and distance. Can show only those in one state.',
   inputSchema: {
     type: 'object',
     properties: {
-      status: { type: 'string', enum: ['draft', 'planned', 'in_progress', 'completed', 'cancelled'], description: 'Filter by route status' },
+      state: { type: 'string', enum: Object.values(ROUTE_WORDS), description: 'Only routes in this state' },
       page: { type: 'number', description: 'Page number (default 1)' },
       limit: { type: 'number', description: 'Results per page (default 20, max 50)' },
     },
@@ -205,13 +191,16 @@ export const listRoutes: NLOpsTool<ListRoutesInput> = {
   zodSchema: listRoutesSchema,
   riskLevel: 'read',
   requiredRole: 'dispatcher',
-  async execute(input, ctx: ToolContext) {
+  doing: () => 'Looking at the routes',
+  did: ({ total }) => `Looked at ${many(total, 'route')}`,
+  async execute(input, ctx) {
     const { listRoutes: listRoutesFn } = await import('../../../modules/routes/service.js');
-    return listRoutesFn(
-      ctx.tenantId,
-      { page: input.page ?? 1, limit: Math.min(input.limit ?? 20, 50) },
-      input.status,
-    );
+    const [found, day] = await Promise.all([
+      listRoutesFn(ctx.tenantId, { page: input.page ?? 1, limit: Math.min(input.limit ?? 20, 50) }, ROUTE_STATES.find((s) => ROUTE_WORDS[s] === input.state)),
+      today(ctx),
+    ]);
+    const names = new Map(day.vans.map((v) => [v.id, v.name]));
+    return { routes: found.items.map((r) => routeInWords(r, names, ctx)), total: found.total };
   },
 };
 
@@ -222,13 +211,13 @@ const findDriverSchema = z.object({
 }).strict();
 type FindDriverInput = z.infer<typeof findDriverSchema>;
 
-export const findDriver: NLOpsTool<FindDriverInput> = {
+export const findDriver: NLOpsTool<FindDriverInput, { drivers: DriverInWords[] }> = {
   name: 'find_driver',
-  description: 'Search for a driver by name. Returns driver profile, status, current vehicle, and current route if any. Use this when the user mentions a driver by name.',
+  description: 'A driver by name: what they do now, where they are going, the stops to come with their times, and the phone number.',
   inputSchema: {
     type: 'object',
     properties: {
-      search: { type: 'string', description: 'Driver name or partial name to search for' },
+      search: { type: 'string', description: 'The driver\'s name or a part of it' },
     },
     required: ['search'],
     additionalProperties: false,
@@ -236,29 +225,14 @@ export const findDriver: NLOpsTool<FindDriverInput> = {
   zodSchema: findDriverSchema,
   riskLevel: 'read',
   requiredRole: 'dispatcher',
-  async execute(input, ctx: ToolContext) {
-    const { listDrivers } = await import('../../../modules/fleet/service.js');
-    return listDrivers(ctx.tenantId, { page: 1, limit: 10 }, undefined, input.search);
-  },
-};
-
-// ---------- get_available_drivers ----------
-
-export const getAvailableDrivers: NLOpsTool<EmptyInput> = {
-  name: 'get_available_drivers',
-  description: 'List all drivers currently marked as "available" (not on a route, not on break, not offline). Includes their vehicles and locations.',
-  inputSchema: {
-    type: 'object',
-    properties: {},
-    required: [],
-    additionalProperties: false,
-  },
-  zodSchema: emptyInputSchema,
-  riskLevel: 'read',
-  requiredRole: 'dispatcher',
-  async execute(_input, ctx: ToolContext) {
-    const { listDrivers } = await import('../../../modules/fleet/service.js');
-    return listDrivers(ctx.tenantId, { page: 1, limit: 100 }, 'available');
+  doing: ({ search }) => `Looking up ${search}`,
+  did: ({ drivers }, { search }) => (drivers.length === 0 ? `Found no driver called ${search}`
+    : drivers.length > 1 ? `Found ${many(drivers.length, 'driver')} called ${search}`
+      : drivers[0].routeId ? `Looked up ${of(first(drivers[0].name))} round` : `Looked up ${first(drivers[0].name)}`),
+  async execute({ search }, ctx) {
+    const { vans } = await today(ctx);
+    const wanted = search.trim().toLowerCase();
+    return { drivers: vans.filter((v) => v.name.toLowerCase().includes(wanted)).map((v) => driverInWords(v, ctx)) };
   },
 };
 
@@ -283,9 +257,11 @@ export const getDriverPerformance: NLOpsTool<RangeInput> = {
   zodSchema: rangeInputSchema,
   riskLevel: 'read',
   requiredRole: 'dispatcher',
+  doing: () => 'Comparing the drivers',
+  did: () => 'Compared the drivers',
   async execute(input, ctx: ToolContext) {
     const { getDriverPerformance: getPerf } = await import('../../../modules/analytics/service.js');
-    return getPerf(ctx.tenantId, input.range ?? '7d');
+    return inUnits(await getPerf(ctx.tenantId, input.range ?? '7d'), ctx);
   },
 };
 
@@ -305,9 +281,11 @@ export const getAnalytics: NLOpsTool<RangeInput> = {
   zodSchema: rangeInputSchema,
   riskLevel: 'read',
   requiredRole: 'dispatcher',
+  doing: ({ range }) => `Looking at the ${DAYS[range ?? '7d']}`,
+  did: (_, { range }) => `Looked at the ${DAYS[range ?? '7d']}`,
   async execute(input, ctx: ToolContext) {
     const { getAnalyticsOverview } = await import('../../../modules/analytics/service.js');
-    return getAnalyticsOverview(ctx.tenantId, input.range ?? '7d');
+    return inUnits(await getAnalyticsOverview(ctx.tenantId, input.range ?? '7d'), ctx);
   },
 };
 
@@ -332,6 +310,8 @@ export const getAddressIntelligenceTool: NLOpsTool<GetAddressIntelligenceInput> 
   zodSchema: getAddressIntelligenceInputSchema,
   riskLevel: 'read',
   requiredRole: 'dispatcher',
+  doing: () => 'Looking at earlier deliveries there',
+  did: () => 'Looked at earlier deliveries there',
   async execute(input, ctx: ToolContext) {
     const { getAddressIntelligence } = await import('../../../modules/intelligence/service.js');
     return getAddressIntelligence(ctx.tenantId, input.addressHash);
@@ -352,6 +332,8 @@ export const getIntelligenceInsightsTool: NLOpsTool<EmptyInput> = {
   zodSchema: emptyInputSchema,
   riskLevel: 'read',
   requiredRole: 'dispatcher',
+  doing: () => 'Looking at difficult addresses',
+  did: () => 'Looked at difficult addresses',
   async execute(_input, ctx: ToolContext) {
     const { getInsights } = await import('../../../modules/intelligence/service.js');
     return getInsights(ctx.tenantId);
@@ -379,6 +361,8 @@ export const getRouteRiskTool: NLOpsTool<GetRouteRiskInput> = {
   zodSchema: getRouteRiskInputSchema,
   riskLevel: 'read',
   requiredRole: 'dispatcher',
+  doing: () => 'Looking for difficult stops',
+  did: () => 'Looked for difficult stops',
   async execute(input, ctx: ToolContext) {
     const { getRouteRisk } = await import('../../../modules/intelligence/service.js');
     return getRouteRisk(ctx.tenantId, input.routeId);
@@ -401,6 +385,8 @@ export const getAnalyticsDeep: NLOpsTool<RangeInput> = {
   zodSchema: rangeInputSchema,
   riskLevel: 'read',
   requiredRole: 'dispatcher',
+  doing: ({ range }) => `Looking at the ${DAYS[range ?? '7d']}`,
+  did: (_, { range }) => `Looked at the ${DAYS[range ?? '7d']}`,
   async execute(input, ctx: ToolContext) {
     const range = input.range ?? '7d';
     const { getEnhancedOverview, generateInsights, getDeliveryOutcomes } = await import(
@@ -411,7 +397,7 @@ export const getAnalyticsDeep: NLOpsTool<RangeInput> = {
       generateInsights(ctx.tenantId, range),
       getDeliveryOutcomes(ctx.tenantId, range),
     ]);
-    return { overview, insights, outcomes };
+    return inUnits({ overview, insights, outcomes }, ctx);
   },
 };
 
@@ -431,9 +417,11 @@ export const comparePeriodsT: NLOpsTool<RangeInput> = {
   zodSchema: rangeInputSchema,
   riskLevel: 'read',
   requiredRole: 'dispatcher',
+  doing: () => 'Comparing with the time before',
+  did: () => 'Compared with the time before',
   async execute(input, ctx: ToolContext) {
     const { comparePeriods } = await import('../../../modules/analytics/service.js');
-    return comparePeriods(ctx.tenantId, input.range ?? '7d');
+    return inUnits(await comparePeriods(ctx.tenantId, input.range ?? '7d'), ctx);
   },
 };
 
@@ -453,24 +441,23 @@ export const getDeliveryOutcomesT: NLOpsTool<RangeInput> = {
   zodSchema: rangeInputSchema,
   riskLevel: 'read',
   requiredRole: 'dispatcher',
+  doing: ({ range }) => `Looking at the ${DAYS[range ?? '7d']}`,
+  did: (_, { range }) => `Looked at the ${DAYS[range ?? '7d']}`,
   async execute(input, ctx: ToolContext) {
     const { getDeliveryOutcomes } = await import('../../../modules/analytics/service.js');
     return getDeliveryOutcomes(ctx.tenantId, input.range ?? '7d');
   },
 };
 
-// Collection type uses `any` TInput because each tool parameterises TInput on
-// its own zodSchema. The registry wrapper validates before dispatch, so the
-// erasure is safe at the boundary.
+// `any`: each tool has an input and a result of its own, and the registry parses the input before it gets there.
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
-export const queryTools: NLOpsTool<any>[] = [
+export const queryTools: NLOpsTool<any, any>[] = [
   getOperationalSummary,
   searchOrders,
   getOrderDetails,
   getRouteDetails,
   listRoutes,
   findDriver,
-  getAvailableDrivers,
   getDriverPerformance,
   getAnalytics,
   getAddressIntelligenceTool,

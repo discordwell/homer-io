@@ -1,7 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { nlopsRequestSchema, sseEvent } from '@homer-io/shared';
 import { getToolsForRole, getTool, TOTAL_TOOL_COUNT } from '../lib/ai/tools/index.js';
-import { summarizeResult } from '../lib/ai/tools/types.js';
 import { resetProvider, getProvider, AINotConfiguredError, isAIConfigured } from '../lib/ai/providers.js';
 
 // ============================================================
@@ -57,7 +56,7 @@ describe('NLOps - SSE Event Schema', () => {
 
   it('validates tool_start event', () => {
     const event = sseEvent.parse({
-      type: 'tool_start', toolCallId: 'tc1', name: 'find_driver', input: { search: 'Marcus' },
+      type: 'tool_start', toolCallId: 'tc1', name: 'find_driver', input: { search: 'Marcus' }, words: 'Looking up Marcus',
     });
     expect(event.type).toBe('tool_start');
   });
@@ -65,7 +64,7 @@ describe('NLOps - SSE Event Schema', () => {
   it('validates confirmation event', () => {
     const event = sseEvent.parse({
       type: 'confirmation', actionId: 'a1', confirmationToken: 'deadbeef', toolName: 'cancel_route',
-      toolInput: { routeId: 'r1' }, explanation: 'Will cancel', preview: { stops: 5 },
+      toolInput: { routeId: 'r1' }, card: { title: 'Call off the round', lines: ['5 stops go back'], yes: 'Call it off' },
     });
     expect(event.type).toBe('confirmation');
   });
@@ -74,7 +73,7 @@ describe('NLOps - SSE Event Schema', () => {
     expect(() =>
       sseEvent.parse({
         type: 'confirmation', actionId: 'a1', toolName: 'cancel_route',
-        toolInput: { routeId: 'r1' }, explanation: 'Will cancel', preview: {},
+        toolInput: { routeId: 'r1' }, card: { title: 'Call off the round', lines: [], yes: 'Call it off' },
       }),
     ).toThrow();
   });
@@ -94,10 +93,6 @@ describe('NLOps - SSE Event Schema', () => {
 // ============================================================
 
 describe('NLOps - Tool Registry', () => {
-  it('has 25 tools total', () => {
-    expect(TOTAL_TOOL_COUNT).toBe(25);
-  });
-
   it('returns all tools for owner role', () => {
     const tools = getToolsForRole('owner');
     expect(tools.length).toBe(TOTAL_TOOL_COUNT);
@@ -122,7 +117,7 @@ describe('NLOps - Tool Registry', () => {
 
     // Driver should NOT have dispatch tools
     expect(tools.some((t) => t.name === 'auto_dispatch')).toBe(false);
-    expect(tools.some((t) => t.name === 'reassign_orders')).toBe(false);
+    expect(tools.some((t) => t.name === 'take_driver_off')).toBe(false);
   });
 
   it('returns no tools for unknown role', () => {
@@ -176,39 +171,6 @@ describe('NLOps - Tool Registry', () => {
 });
 
 // ============================================================
-// Result Summarizer Tests
-// ============================================================
-
-describe('NLOps - Result Summarizer', () => {
-  it('handles null/undefined', () => {
-    expect(summarizeResult('test', null)).toBe('No results');
-    expect(summarizeResult('test', undefined)).toBe('No results');
-  });
-
-  it('handles string results', () => {
-    expect(summarizeResult('test', 'hello')).toBe('hello');
-  });
-
-  it('handles paginated results', () => {
-    expect(summarizeResult('test', { items: [1, 2, 3], total: 10 })).toBe('Found 3 of 10 results');
-  });
-
-  it('handles named entities', () => {
-    expect(summarizeResult('test', { name: 'Route Alpha' })).toBe('Found: Route Alpha');
-  });
-
-  it('handles success/failure', () => {
-    expect(summarizeResult('test', { success: true })).toBe('Success');
-    expect(summarizeResult('test', { success: false })).toBe('Failed');
-  });
-
-  it('truncates long strings', () => {
-    const long = 'x'.repeat(200);
-    expect(summarizeResult('test', long).length).toBe(120);
-  });
-});
-
-// ============================================================
 // Risk Level Tests
 // ============================================================
 
@@ -217,7 +179,7 @@ describe('NLOps - Tool Risk Levels', () => {
     const readTools = [
       'get_operational_summary', 'search_orders', 'get_order_details',
       'get_route_details', 'list_routes', 'find_driver',
-      'get_available_drivers', 'get_driver_performance', 'get_analytics',
+      'get_driver_performance', 'get_analytics',
       'get_address_intelligence', 'get_intelligence_insights', 'get_route_risk',
     ];
     for (const name of readTools) {
@@ -229,8 +191,7 @@ describe('NLOps - Tool Risk Levels', () => {
 
   it('mutation tools require confirmation', () => {
     const mutateTools = [
-      'assign_order_to_route', 'update_order_status', 'change_driver_status',
-      'create_route', 'optimize_route', 'transition_route_status', 'send_customer_notification',
+      'send_out', 'update_order_status', 'optimize_route', 'deliver_again', 'text_running_late', 'send_customer_notification',
     ];
     for (const name of mutateTools) {
       const tool = getTool(name);
@@ -240,7 +201,7 @@ describe('NLOps - Tool Risk Levels', () => {
   });
 
   it('destructive tools require full confirmation', () => {
-    const destructiveTools = ['reassign_orders', 'auto_dispatch', 'cancel_route'];
+    const destructiveTools = ['take_driver_off', 'move_stops', 'auto_dispatch', 'cancel_route'];
     for (const name of destructiveTools) {
       const tool = getTool(name);
       expect(tool).toBeDefined();

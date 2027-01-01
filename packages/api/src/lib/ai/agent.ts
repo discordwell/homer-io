@@ -2,15 +2,18 @@ import { randomBytes, randomUUID, createHash } from 'crypto';
 import { config } from '../../config.js';
 import { cacheSet, cacheGetAndDelete } from '../cache.js';
 import { logActivity } from '../activity.js';
+import { logger } from '../logger.js';
 import { getProvider, toProviderTools, type ProviderMessage, type ProviderContentBlock } from './providers.js';
 import {
   getToolsForRole,
   getTool,
-  summarizeResult,
   executeToolSafely,
+  previewToolSafely,
+  validateToolInput,
   type ToolContext,
+  type ToolInputError,
 } from './tools/index.js';
-import { saveMutationSnapshot } from './undo.js';
+import { keepUndo, remember } from './undo.js';
 import type { SSEEvent } from '@homer-io/shared';
 
 // Max size for serialized tool results to prevent context blowup (finding #8)
@@ -22,6 +25,9 @@ export interface AgentParams {
   userRole: string;
   orgName: string;
   timezone: string;
+  units?: 'imperial' | 'metric';
+  /** A demo workspace gets prepared answers when the server has no key for a model. */
+  isDemo?: boolean;
   message: string;
   history: Array<{ role: 'user' | 'assistant'; content: string }>;
   /** Resume a confirmation — execute the pending action */
@@ -39,7 +45,6 @@ export interface PendingAction {
   toolName: string;
   toolCallId: string;
   input: Record<string, unknown>;
-  preview: unknown;
   /**
    * SHA-256 hex of the single-use confirmation token. The raw token is only
    * sent once (in the `confirmation` SSE event) and never persisted. Replay
@@ -55,6 +60,8 @@ export interface PendingAction {
   /** Serialized messages up to the confirmation point, for resumption */
   messages: ProviderMessage[];
   assistantContent: ProviderContentBlock[];
+  /** Results of what else was called in the same breath. A model refuses to go on when one is missing. */
+  otherResults: ProviderContentBlock[];
 }
 
 // Redis-backed pending confirmations (finding #4 / #10 / M1)
@@ -81,29 +88,39 @@ async function consumePendingAction(actionId: string): Promise<PendingAction | n
 
 function buildSystemPrompt(params: AgentParams): string {
   // (finding #7) Don't leak userId — use role only
-  const today = new Date().toISOString().slice(0, 10);
-  const tomorrow = new Date(Date.now() + 86400000).toISOString().slice(0, 10);
+  const now = new Date();
+  const today = now.toLocaleDateString('en-CA', { timeZone: params.timezone });
+  const time = now.toLocaleTimeString('en-US', { timeZone: params.timezone, hour: 'numeric', minute: '2-digit' });
 
-  return `You are HOMER, the AI operations assistant for ${params.orgName}'s delivery fleet.
+  return `You help the dispatcher of ${params.orgName}, who runs a small delivery fleet and is in a hurry, often on a phone.
 
-Today: ${today}, timezone: ${params.timezone}. The user's role is: ${params.userRole}.
+It is ${time} on ${today} there. The user's role is: ${params.userRole}.
 
-You can query and operate the fleet through your tools. For questions, use query tools freely. For actions that change data, explain what you'll do and call the appropriate tool — the system will ask the user to confirm before executing.
+Look things up with your tools as you need. To change something, call the tool that does it: the user sees a card with what would happen and says yes or no. So say in one line why, and do not ask for a yes yourself.
 
-Guidelines:
-- Be concise and operational. This is a dispatch console, not a chatbot.
-- When results are ambiguous (multiple matches), present the options and ask which one.
-- IMPORTANT: Date filters use the start of the day (midnight UTC). To include all of today, set dateTo to TOMORROW (${tomorrow}). For "this week", use dateFrom 7 days ago and dateTo ${tomorrow}.
-- Never fabricate data. If a tool returns no results, say so.
-- You cannot access external systems directly — only HOMER's database through your tools.
-- When a user mentions a driver or customer by name, use find_driver or search_orders to look them up before acting.
-- For multi-step operations (like reassigning a route), gather all needed info with query tools first, then call the mutation tool.`;
+- Answer first, in one to three short plain sentences. No headings, no tables, no names of tools, no ids.
+- Use the tools' own words for the state of an order. Times and distances in results are the shop's own; repeat them as they are.
+- Begin with get_operational_summary: it has the drivers, who gets it late and what waits.
+- When somebody gets it late, offer what helps: optimize_route first, then text_running_late.
+- When several drivers or customers fit a name, ask which one.
+- Never make anything up. When a tool finds nothing, say so.`;
 }
 
 /** Truncate serialized tool result to prevent LLM context blowup */
 function truncateResult(json: string): string {
   if (json.length <= MAX_TOOL_RESULT_SIZE) return json;
   return json.slice(0, MAX_TOOL_RESULT_SIZE) + '...(truncated)';
+}
+
+/** The input was not what the tool needs. */
+class ToolRefusal extends Error {
+  constructor(readonly detail: ToolInputError) { super(detail.message); }
+}
+
+/** Tells whoever called a tool why it did nothing. */
+function refused(toolCallId: string, err: unknown): ProviderContentBlock {
+  const why = err instanceof ToolRefusal ? err.detail : { error: err instanceof Error ? err.message : 'That did not work' };
+  return { type: 'tool_result', tool_use_id: toolCallId, content: JSON.stringify(why), is_error: true };
 }
 
 /** Check if the client has disconnected */
@@ -116,7 +133,7 @@ function isAborted(signal?: AbortSignal): boolean {
  * and generates responses. Pauses on mutations for user confirmation.
  */
 export async function* runAgentLoop(params: AgentParams): AsyncGenerator<SSEEvent> {
-  const provider = getProvider();
+  const provider = getProvider(params.isDemo);
   const tools = getToolsForRole(params.userRole);
   const providerTools = toProviderTools(tools);
   const systemPrompt = buildSystemPrompt(params);
@@ -124,6 +141,8 @@ export async function* runAgentLoop(params: AgentParams): AsyncGenerator<SSEEven
     tenantId: params.tenantId,
     userId: params.userId,
     userRole: params.userRole,
+    timezone: params.timezone,
+    units: params.units ?? 'imperial',
   };
 
   const maxIterations = config.nlops.maxLoopIterations;
@@ -154,7 +173,7 @@ export async function* runAgentLoop(params: AgentParams): AsyncGenerator<SSEEven
     if (!pending) {
       yield {
         type: 'error',
-        message: 'Confirmation expired, already used, or not found. Please try the action again.',
+        message: 'That was a while ago, and the day has gone on. Ask again.',
         code: 'CONFIRMATION_EXPIRED',
       };
       yield { type: 'done' };
@@ -208,58 +227,27 @@ export async function* runAgentLoop(params: AgentParams): AsyncGenerator<SSEEven
       // Non-fatal: audit log failure shouldn't block the tool execution.
     }
 
-    yield { type: 'tool_start', toolCallId: pending.toolCallId, name: pending.toolName, input: pending.input };
+    const call = { toolCallId: pending.toolCallId, name: pending.toolName };
+    yield { type: 'tool_start', ...call, input: pending.input, words: tool.doing(pending.input) };
     const start = Date.now();
-    let executionSucceeded = false;
-    let executionResult: unknown = null;
+    let executionResult: unknown;
     try {
-      // Run through the validation wrapper even on resume — the pending action was stored
-      // from the original (pre-validation) LLM payload. Reject malformed / oversized payloads
-      // with a structured error instead of throwing.
+      const before = tool.undoable ? await remember(params.tenantId, pending.input) : null;
       const safe = await executeToolSafely(tool, pending.input, toolCtx);
-      if (!safe.ok) {
-        const duration = Date.now() - start;
-        yield {
-          type: 'tool_result',
-          toolCallId: pending.toolCallId,
-          name: pending.toolName,
-          summary: `Invalid input: ${safe.error.message}`,
-          durationMs: duration,
-        };
-        yield { type: 'action_result', actionId: pending.actionId, success: false, summary: safe.error.message };
-        yield { type: 'done' };
-        return;
-      }
+      if (!safe.ok) throw new Error(safe.error.message);
       executionResult = safe.result;
-      const duration = Date.now() - start;
-      const resultSummary = summarizeResult(pending.toolName, executionResult);
-      yield { type: 'tool_result', toolCallId: pending.toolCallId, name: pending.toolName, summary: resultSummary, durationMs: duration };
-      yield { type: 'action_result', actionId: pending.actionId, success: true, summary: resultSummary };
-      executionSucceeded = true;
-
-      // Save undo snapshot for undoable mutations
-      if (tool.undoable && pending.preview) {
-        try {
-          const snapshot = await saveMutationSnapshot({
-            tenantId: params.tenantId,
-            userId: params.userId,
-            toolName: pending.toolName,
-            toolInput: pending.input,
-            beforeState: pending.preview,
-            summary: resultSummary,
-          });
-          yield { type: 'undoable', snapshotId: snapshot.snapshotId, toolName: pending.toolName, summary: resultSummary } as SSEEvent;
-        } catch {
-          // Non-fatal: undo snapshot save failure shouldn't break the flow
-        }
+      const summary = tool.did(executionResult, pending.input);
+      yield { type: 'tool_result', ...call, summary, ok: true, durationMs: Date.now() - start };
+      yield { type: 'action_result', actionId: pending.actionId, success: true, summary };
+      if (before) {
+        // Non-fatal: the change itself went well.
+        const undo = await keepUndo(params.tenantId, before, pending.input, summary).catch((err) => { logger.error({ err }, '[ask] could not keep an undo'); return null; });
+        if (undo) yield { type: 'undoable', snapshotId: undo.id, toolName: pending.toolName, summary };
       }
     } catch (err) {
-      yield { type: 'action_result', actionId: pending.actionId, success: false, summary: err instanceof Error ? err.message : 'Unknown error' };
-      yield { type: 'done' };
-      return;
-    }
-
-    if (!executionSucceeded) {
+      const summary = err instanceof Error ? err.message : 'That did not work';
+      yield { type: 'tool_result', ...call, summary, ok: false, durationMs: Date.now() - start };
+      yield { type: 'action_result', actionId: pending.actionId, success: false, summary };
       yield { type: 'done' };
       return;
     }
@@ -279,7 +267,7 @@ export async function* runAgentLoop(params: AgentParams): AsyncGenerator<SSEEven
     messages = [
       ...pending.messages,
       { role: 'assistant', content: pending.assistantContent },
-      { role: 'user', content: [{ type: 'tool_result', tool_use_id: pending.toolCallId, content: truncateResult(JSON.stringify(executionResult)) }] },
+      { role: 'user', content: [...pending.otherResults, { type: 'tool_result', tool_use_id: pending.toolCallId, content: truncateResult(JSON.stringify(executionResult)) }] },
     ];
   } else {
     // --- Normal conversation flow ---
@@ -372,37 +360,26 @@ export async function* runAgentLoop(params: AgentParams): AsyncGenerator<SSEEven
 
         // Mutation tools: defer to after all reads (finding #12)
         if (tool.riskLevel !== 'read') {
-          if (!pendingMutation) {
-            pendingMutation = { call: call as ProviderContentBlock & { type: 'tool_use' }, tool };
-          }
-          // Additional mutations after the first are silently skipped — model will retry
+          if (!pendingMutation) pendingMutation = { call: call as ProviderContentBlock & { type: 'tool_use' }, tool };
+          else toolResults.push(refused(call.id, new Error('One change at a time. Ask for this one after the first.')));
           continue;
         }
 
         // Read-only tool — execute immediately
         if (isAborted(params.signal)) return;
-        yield { type: 'tool_start', toolCallId: call.id, name: call.name, input: call.input };
         const start = Date.now();
+        const about = { toolCallId: call.id, name: call.name };
+        const checked = validateToolInput(tool, call.input);
+        yield { type: 'tool_start', ...about, input: call.input, words: checked.ok ? tool.doing(checked.value) : 'Looking' };
 
         try {
-          const result = await tool.execute(call.input, toolCtx);
-          const duration = Date.now() - start;
-          yield { type: 'tool_result', toolCallId: call.id, name: call.name, summary: summarizeResult(call.name, result), durationMs: duration };
-          toolResults.push({
-            type: 'tool_result',
-            tool_use_id: call.id,
-            content: truncateResult(JSON.stringify(result)),
-          });
+          if (!checked.ok) throw new ToolRefusal(checked.error);
+          const result = await tool.execute(checked.value, toolCtx);
+          yield { type: 'tool_result', ...about, summary: tool.did(result, checked.value), ok: true, durationMs: Date.now() - start };
+          toolResults.push({ type: 'tool_result', tool_use_id: call.id, content: truncateResult(JSON.stringify(result)) });
         } catch (err) {
-          const duration = Date.now() - start;
-          const errMsg = err instanceof Error ? err.message : 'Unknown error';
-          yield { type: 'tool_result', toolCallId: call.id, name: call.name, summary: `Error: ${errMsg}`, durationMs: duration };
-          toolResults.push({
-            type: 'tool_result',
-            tool_use_id: call.id,
-            content: JSON.stringify({ error: errMsg }),
-            is_error: true,
-          });
+          yield { type: 'tool_result', ...about, summary: 'That did not work', ok: false, durationMs: Date.now() - start };
+          toolResults.push(refused(call.id, err));
         }
       }
 
@@ -415,11 +392,16 @@ export async function* runAgentLoop(params: AgentParams): AsyncGenerator<SSEEven
         // only the SHA-256 hash so a leaked snapshot/cache dump can't be
         // turned into a replayable confirm body.
         const confirmationToken = randomBytes(32).toString('hex');
-        let preview: unknown = null;
+        let card;
         try {
-          preview = tool!.preview ? await tool!.preview(call.input, toolCtx) : { tool: call.name, input: call.input };
+          const checked = await previewToolSafely(tool!, call.input, toolCtx);
+          if (!checked.ok) throw new ToolRefusal(checked.error);
+          card = checked.card;
         } catch (err) {
-          preview = { tool: call.name, input: call.input, previewError: err instanceof Error ? err.message : 'Unknown' };
+          // Nothing to say yes to. Whoever asked for it hears why and goes on.
+          messages.push({ role: 'assistant', content: response.content });
+          messages.push({ role: 'user', content: [...toolResults, refused(call.id, err)] });
+          continue;
         }
 
         // (finding #1) Store tenant and user with pending action
@@ -431,25 +413,14 @@ export async function* runAgentLoop(params: AgentParams): AsyncGenerator<SSEEven
           toolName: call.name,
           toolCallId: call.id,
           input: call.input,
-          preview,
           confirmationTokenHash: hashToken(confirmationToken),
           iterationCount: iterations,
           messages: [...messages],
           assistantContent: response.content,
+          otherResults: toolResults,
         });
 
-        const explanation = textBlocks.map((b) => b.type === 'text' ? b.text : '').join('\n').trim()
-          || `I'd like to execute: ${call.name}`;
-
-        yield {
-          type: 'confirmation',
-          actionId,
-          confirmationToken,
-          toolName: call.name,
-          toolInput: call.input,
-          explanation,
-          preview,
-        };
+        yield { type: 'confirmation', actionId, confirmationToken, toolName: call.name, toolInput: call.input, card };
         yield { type: 'done' };
         return;
       }
@@ -461,6 +432,6 @@ export async function* runAgentLoop(params: AgentParams): AsyncGenerator<SSEEven
   }
 
   // Max iterations reached
-  yield { type: 'error', message: 'Reached maximum reasoning steps. Please try a simpler request.' };
+  yield { type: 'error', message: 'That was too much for one question. Try a smaller one.' };
   yield { type: 'done' };
 }

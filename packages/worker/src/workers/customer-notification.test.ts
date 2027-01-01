@@ -15,7 +15,7 @@ vi.mock('./providers/sms.js', () => ({ sendSms }));
 vi.mock('./providers/email.js', () => ({ sendEmail: vi.fn() }));
 
 const { processCustomerNotification } = await import('./customer-notification.js');
-const job = { data: { tenantId: 't', orderId: 'o', trigger: 'delivered', logId: 'l', templateId: 'x' } } as Job;
+const job = { data: { tenantId: 't', orderId: 'o', trigger: 'delivered', logId: 'l' } } as Job;
 const entry = { id: 'l', channel: 'sms', recipient: '(415) 555-0123', body: 'Hello' };
 
 /** A demo workspace is full of invented people. On a server with Twilio keys they were sent real messages. */

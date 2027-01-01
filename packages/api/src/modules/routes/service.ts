@@ -15,6 +15,7 @@ import { enqueueDeliveryLearning } from '../../lib/delivery-learning.js';
 import { tenants } from '../../lib/db/schema/tenants.js';
 import { checkDeliveryLimits } from '../cannabis/service.js';
 import { logger } from '../../lib/logger.js';
+import { checkIsDemo } from '../../plugins/auth.js';
 import { tapTime } from '../../lib/tap-time.js';
 import { stopSequenceOf } from '../../lib/stop-sequence.js';
 
@@ -170,9 +171,11 @@ export async function deleteRoute(tenantId: string, id: string) {
 
 /** Puts the stops of one route in the best order. The dispatch board does this for the whole day. */
 export async function optimizeRoute(tenantId: string, routeId: string) {
-  const { recordMeteredUsage } = await import('../billing/service.js');
-  const meter = await recordMeteredUsage(tenantId, 'aiOptimizations');
-  if (!meter.allowed) throw new HttpError(402, meter.reason ?? 'No more this month');
+  if (!await checkIsDemo(tenantId)) {
+    const { recordMeteredUsage } = await import('../billing/service.js');
+    const meter = await recordMeteredUsage(tenantId, 'aiOptimizations');
+    if (!meter.allowed) throw new HttpError(402, meter.reason ?? 'No more this month');
+  }
 
   const { orderRoute } = await import('../dispatch/one-route.js');
   const { ordered } = await orderRoute(tenantId, routeId);
@@ -255,6 +258,13 @@ export async function transitionRouteStatus(
       await tx
         .update(orders)
         .set({ status: 'in_transit', updatedAt: now })
+        .where(and(eq(orders.routeId, routeId), eq(orders.tenantId, tenantId), notInArray(orders.status, ENDED)));
+    }
+    // On a route that is called off nobody would bring them.
+    if (newStatus === 'cancelled') {
+      await tx
+        .update(orders)
+        .set({ status: 'received', routeId: null, stopSequence: null, updatedAt: now })
         .where(and(eq(orders.routeId, routeId), eq(orders.tenantId, tenantId), notInArray(orders.status, ENDED)));
     }
     return true;

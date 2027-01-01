@@ -130,19 +130,21 @@ async function findStart(tenantId: string, set: DaySettings['depot'], crew: { cu
   return { label: 'Start', at: [middle(1), middle(0)], guessed: true };
 }
 
-export async function loadDay(tenantId: string, wanted?: string, now = new Date()): Promise<Day> {
-  const [[tenant], org, crew, fleet, open, [{ total }], running] = await Promise.all([
+/** `freed`: orders to be seen as if they were on no van, also when they are on their way. */
+export async function loadDay(tenantId: string, wanted?: string, now = new Date(), freed: string[] = []): Promise<Day> {
+  const [[tenant], org, crew, fleet, rows, [{ total }], running] = await Promise.all([
     db.select({ settings: tenants.settings }).from(tenants).where(eq(tenants.id, tenantId)).limit(1),
     getOrgSettings(tenantId),
     db.select().from(drivers).where(eq(drivers.tenantId, tenantId)).orderBy(asc(drivers.name), asc(drivers.id)),
     db.select().from(vehicles).where(eq(vehicles.tenantId, tenantId)),
     db.select({ order: orders, route: routes }).from(orders).leftJoin(routes, eq(orders.routeId, routes.id))
-      .where(stillOpen(tenantId))
+      .where(stillOpen(tenantId, freed))
       .orderBy(asc(orders.routeId), asc(orders.stopSequence), asc(orders.timeWindowStart), asc(orders.createdAt), asc(orders.id))
       .limit(MOST * 3),
-    db.select({ total: count() }).from(orders).leftJoin(routes, eq(orders.routeId, routes.id)).where(stillOpen(tenantId)),
+    db.select({ total: count() }).from(orders).leftJoin(routes, eq(orders.routeId, routes.id)).where(stillOpen(tenantId, freed)),
     db.select().from(routes).where(and(eq(routes.tenantId, tenantId), eq(routes.status, 'in_progress'), isNotNull(routes.driverId))),
   ]);
+  const open = freed.length ? rows.map((r) => (freed.includes(r.order.id) ? { order: { ...r.order, routeId: null }, route: null } : r)) : rows;
   const settings = (tenant?.settings ?? {}) as DaySettings;
   const zone = org.timezone;
   const today = localDate(now, zone);
@@ -160,7 +162,7 @@ export async function loadDay(tenantId: string, wanted?: string, now = new Date(
 
   const workday = workdayOf(settings.workday, mine.flatMap(({ order }) => { const w = promised.get(order.id); return w ? [w] : []; }));
   // In the last hour nobody plans today any more.
-  if (!wanted && clock(now) > workday[1] - HOUR) return loadDay(tenantId, nextDate(today), now);
+  if (!wanted && clock(now) > workday[1] - HOUR) return loadDay(tenantId, nextDate(today), now, freed);
 
   const shown = mine.filter(({ order }) => placeOf(order)).slice(0, MOST);
   // Always in the same order, whatever the plan is, so that the travel times are found again.
@@ -247,10 +249,12 @@ export async function loadDay(tenantId: string, wanted?: string, now = new Date(
 }
 
 /** Orders nobody has started to bring. */
-function stillOpen(tenantId: string) {
+function stillOpen(tenantId: string, freed: string[]) {
   return and(
     eq(orders.tenantId, tenantId),
-    inArray(orders.status, ['received', 'assigned']),
-    or(isNull(orders.routeId), inArray(routes.status, ['draft', 'planned'])),
+    or(
+      and(inArray(orders.status, ['received', 'assigned']), or(isNull(orders.routeId), inArray(routes.status, ['draft', 'planned']))),
+      freed.length ? and(inArray(orders.id, freed), inArray(orders.status, ['received', 'assigned', 'in_transit'])) : undefined,
+    ),
   );
 }

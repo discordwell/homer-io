@@ -33,13 +33,17 @@ export const sseToolStartEvent = z.object({
   toolCallId: z.string(),
   name: z.string(),
   input: z.record(z.unknown()),
+  /** What goes on, for people: "Looking up Theo". */
+  words: z.string(),
 });
 
 export const sseToolResultEvent = z.object({
   type: z.literal('tool_result'),
   toolCallId: z.string(),
   name: z.string(),
+  /** What was done, for people: "Looked up Theo". */
   summary: z.string(),
+  ok: z.boolean(),
   durationMs: z.number(),
 });
 
@@ -47,6 +51,17 @@ export const sseMessageEvent = z.object({
   type: z.literal('message'),
   content: z.string(),
 });
+
+/** The question before a change: what would happen, and to whom. */
+export const askCardSchema = z.object({
+  title: z.string(),
+  lines: z.array(z.string()),
+  /** What somebody would not like about it. */
+  warning: z.string().optional(),
+  /** The words on the button that does it. */
+  yes: z.string(),
+});
+export type AskCard = z.infer<typeof askCardSchema>;
 
 export const sseConfirmationEvent = z.object({
   type: z.literal('confirmation'),
@@ -59,8 +74,7 @@ export const sseConfirmationEvent = z.object({
   confirmationToken: z.string(),
   toolName: z.string(),
   toolInput: z.record(z.unknown()),
-  explanation: z.string(),
-  preview: z.unknown(), // Structured preview data varies by tool
+  card: askCardSchema,
 });
 
 export const sseActionResultEvent = z.object({
@@ -101,6 +115,16 @@ export const sseEvent = z.discriminatedUnion('type', [
 ]);
 export type SSEEvent = z.infer<typeof sseEvent>;
 
+/**
+ * Who answers in this workspace: a language model, prepared sentences (demo
+ * workspaces on a server without a key), or nobody yet.
+ */
+export const askStatusSchema = z.object({
+  answers: z.enum(['model', 'prepared', 'none']),
+  voice: z.boolean(),
+});
+export type AskStatus = z.infer<typeof askStatusSchema>;
+
 // --- NLOps Request ---
 export const nlopsRequestSchema = z.object({
   message: z.string().min(1).max(10000),
@@ -118,15 +142,6 @@ export const nlopsRequestSchema = z.object({
   }).optional(),
 });
 export type NLOpsRequest = z.infer<typeof nlopsRequestSchema>;
-
-// --- Structured Chat Message (frontend) ---
-export const chatMessageType = z.enum([
-  'text',           // Plain text message
-  'tool_activity',  // Tool call indicator
-  'confirmation',   // Confirmation card
-  'action_result',  // Execution result
-]);
-export type ChatMessageType = z.infer<typeof chatMessageType>;
 
 // --- Provider Config ---
 export const nlopsProviderEnum = z.enum(['anthropic', 'openai']);

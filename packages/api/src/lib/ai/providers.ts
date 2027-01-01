@@ -1,6 +1,8 @@
 import Anthropic from '@anthropic-ai/sdk';
 import OpenAI from 'openai';
 import { config } from '../../config.js';
+import type { AskStatus } from '@homer-io/shared';
+import { PreparedAnswers } from './prepared.js';
 import type { NLOpsTool } from './tools/types.js';
 
 function safeParse(json: string): Record<string, unknown> {
@@ -52,7 +54,9 @@ class AnthropicProvider implements AIProvider {
   private model: string;
 
   constructor() {
-    this.client = new Anthropic({ apiKey: config.anthropic.apiKey });
+    // Said in full: left out, the library takes address and login from the environment, and on a
+    // developer's machine those can be the ones of a coding agent.
+    this.client = new Anthropic({ apiKey: config.anthropic.apiKey, authToken: null, baseURL: 'https://api.anthropic.com' });
     this.model = config.nlops.anthropicModel;
   }
 
@@ -223,29 +227,22 @@ export class AINotConfiguredError extends Error {
 
 let cachedProvider: AIProvider | null = null;
 
-/**
- * Check whether an AI provider is configured (has an API key).
- * Does not throw — safe to call anywhere.
- */
+/** Whether a language model can answer: the server has the key of the chosen provider. */
 export function isAIConfigured(): boolean {
-  if (config.nlops.provider === 'openai') {
-    return !!config.openai.apiKey;
-  }
-  return !!config.anthropic.apiKey;
+  return !!(config.nlops.provider === 'openai' ? config.openai.apiKey : config.anthropic.apiKey);
 }
 
-export function getProvider(): AIProvider {
-  if (cachedProvider) return cachedProvider;
+/** Who answers in a workspace. On a server without a key, demo workspaces get prepared answers and others none. */
+export function whoAnswers(isDemo: boolean): AskStatus['answers'] {
+  if (isAIConfigured()) return 'model';
+  return isDemo ? 'prepared' : 'none';
+}
 
-  if (config.nlops.provider === 'openai') {
-    if (!config.openai.apiKey) throw new AINotConfiguredError('OpenAI');
-    cachedProvider = new OpenAIProvider();
-  } else {
-    if (!config.anthropic.apiKey) throw new AINotConfiguredError('Anthropic');
-    cachedProvider = new AnthropicProvider();
-  }
-
-  return cachedProvider;
+export function getProvider(isDemo = false): AIProvider {
+  const who = whoAnswers(isDemo);
+  if (who === 'none') throw new AINotConfiguredError(config.nlops.provider === 'openai' ? 'OpenAI' : 'Anthropic');
+  if (who === 'prepared') return new PreparedAnswers();
+  return (cachedProvider ??= config.nlops.provider === 'openai' ? new OpenAIProvider() : new AnthropicProvider());
 }
 
 /** Reset the cached provider singleton — for test setup (finding #17) */

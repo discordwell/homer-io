@@ -1,183 +1,119 @@
-import { FastifyInstance } from 'fastify';
+import { FastifyInstance, type FastifyReply } from 'fastify';
 import multipart from '@fastify/multipart';
-import { nlopsRequestSchema, ttsRequestSchema } from '@homer-io/shared';
-import { authenticate, checkIsDemo } from '../../plugins/auth.js';
+import { eq } from 'drizzle-orm';
+import { z } from 'zod';
+import { nlopsRequestSchema, ttsRequestSchema, type AskStatus, type SSEEvent } from '@homer-io/shared';
+import { authenticate, checkIsDemo, requireRole } from '../../plugins/auth.js';
 import { runAgentLoop } from '../../lib/ai/agent.js';
 import { recordMeteredUsage } from '../billing/service.js';
+import { getOrgSettings } from '../settings/service.js';
+import { db } from '../../lib/db/index.js';
+import { tenants } from '../../lib/db/schema/tenants.js';
 import { cacheIncr, cacheDecr } from '../../lib/cache.js';
-import { isAIConfigured } from '../../lib/ai/providers.js';
+import { HttpError } from '../../lib/errors.js';
+import { whoAnswers } from '../../lib/ai/providers.js';
 import { transcribeAudio, synthesizeSpeech, isVoiceConfigured, validateAudioMimeType, validateAudioSize } from './voice.js';
-import { getRecentSnapshots } from '../../lib/ai/undo.js';
-import { undoMutation } from './undo-service.js';
+import { latestUndo, takeBack } from '../../lib/ai/undo.js';
 
-const AI_NOT_CONFIGURED_MESSAGE =
-  'AI Copilot is not available. An AI provider API key (ANTHROPIC_API_KEY or OPENAI_API_KEY) must be configured on the server. Contact your administrator.';
+// Per-tenant limits (finding #5)
+const MAX_AT_ONCE = 3;
+const MAX_PER_MINUTE = 20;
 
-// Per-tenant NLOps rate limiting (finding #5)
-const NLOPS_MAX_CONCURRENT = 3;
-const NLOPS_MAX_PER_MINUTE = 20;
-
-// Per-user confirm rate limit (finding M1) — defends against
+// Per-user limit on saying yes (finding M1) — defends against
 // confirmation-token brute-force on a leaked actionId. A legitimate user
 // confirms far fewer than this many actions per minute; anything above this
 // is almost certainly an attack.
-const CONFIRM_MAX_PER_MINUTE = 10;
+const MAX_YES_PER_MINUTE = 10;
 
-async function checkTenantRateLimit(tenantId: string): Promise<{ allowed: boolean; reason?: string }> {
-  // Atomic concurrency check: INCR first, then check limit
-  const activeKey = `nlops:active:${tenantId}`;
-  const active = await cacheIncr(activeKey, 120); // 2-min safety TTL
-  if (active > NLOPS_MAX_CONCURRENT) {
-    await cacheDecr(activeKey); // Roll back
-    return { allowed: false, reason: `Too many concurrent requests (max ${NLOPS_MAX_CONCURRENT}). Please wait for current operations to finish.` };
+const activeKey = (tenantId: string) => `nlops:active:${tenantId}`;
+const thisMinute = () => Math.floor(Date.now() / 60000);
+
+/** Counts first and checks then, so that requests at the same moment cannot slip through. */
+async function takeTurn(tenantId: string, userId: string, saysYes: boolean): Promise<void> {
+  const active = await cacheIncr(activeKey(tenantId), 120);
+  try {
+    if (active > MAX_AT_ONCE) throw new HttpError(429, 'One moment, the last questions are still being answered.');
+    if (await cacheIncr(`nlops:rate:${tenantId}:${thisMinute()}`, 60) > MAX_PER_MINUTE) throw new HttpError(429, 'That was fast. Try again in a minute.');
+    if (saysYes && await cacheIncr(`nlops:confirm:${userId}:${thisMinute()}`, 60) > MAX_YES_PER_MINUTE) throw new HttpError(429, 'That was fast. Try again in a minute.');
+  } catch (err) {
+    await cacheDecr(activeKey(tenantId));
+    throw err;
   }
-
-  // Atomic rate check: INCR first, then check limit
-  const minute = Math.floor(Date.now() / 60000);
-  const rateKey = `nlops:rate:${tenantId}:${minute}`;
-  const count = await cacheIncr(rateKey, 60);
-  if (count > NLOPS_MAX_PER_MINUTE) {
-    await cacheDecr(activeKey); // Roll back concurrency
-    return { allowed: false, reason: `Rate limit exceeded (max ${NLOPS_MAX_PER_MINUTE}/minute). Please slow down.` };
-  }
-
-  return { allowed: true };
 }
 
-/**
- * Per-user confirmation rate limit (finding M1). Applied separately from
- * the general NLOps quota so a leaked actionId can't be used to brute-force
- * the 256-bit confirmation token in a window. Note: NLOPS_MAX_PER_MINUTE
- * already bounds this too (since confirms are NLOps calls), but this is a
- * tighter per-user bucket specifically for the confirm path.
- */
-async function checkConfirmRateLimit(userId: string): Promise<{ allowed: boolean; reason?: string }> {
-  const minute = Math.floor(Date.now() / 60000);
-  const rateKey = `nlops:confirm:${userId}:${minute}`;
-  const count = await cacheIncr(rateKey, 60);
-  if (count > CONFIRM_MAX_PER_MINUTE) {
-    return {
-      allowed: false,
-      reason: `Too many confirmation attempts (max ${CONFIRM_MAX_PER_MINUTE}/minute). Please slow down.`,
-    };
-  }
-  return { allowed: true };
-}
-
-async function releaseTenantConcurrency(tenantId: string): Promise<void> {
-  await cacheDecr(`nlops:active:${tenantId}`);
+/** Sends events while they happen, with the headers the plugins have set, so that a page on another host may read them. */
+function openStream(reply: FastifyReply) {
+  reply.hijack();
+  const { raw } = reply;
+  raw.writeHead(200, {
+    ...reply.getHeaders() as Record<string, string>,
+    'Content-Type': 'text/event-stream', 'Cache-Control': 'no-cache', Connection: 'keep-alive', 'X-Accel-Buffering': 'no',
+  });
+  return (event: SSEEvent) => { raw.write(`event: ${event.type}\ndata: ${JSON.stringify(event)}\n\n`); };
 }
 
 export async function aiRoutes(app: FastifyInstance) {
   await app.register(multipart, { limits: { fileSize: 10 * 1024 * 1024 } });
   app.addHook('preHandler', authenticate);
 
-  // NLOps SSE endpoint — agentic loop with tool_use
+  // Who answers here, so that the page shows Ask or leaves it away.
+  app.get('/status', async (request): Promise<AskStatus> => ({
+    answers: whoAnswers(await checkIsDemo(request.user.tenantId)),
+    voice: isVoiceConfigured(),
+  }));
+
+  // One question, or the yes to a change. Answers as a stream of events.
   app.post('/ops', async (request, reply) => {
     const { message, history, confirm } = nlopsRequestSchema.parse(request.body);
-
-    // Check AI provider configuration before proceeding
-    if (!isAIConfigured()) {
-      reply.header('Content-Type', 'text/event-stream');
-      reply.header('Cache-Control', 'no-cache');
-      reply.header('Connection', 'keep-alive');
-      const raw = reply.raw;
-      raw.write(`event: error\ndata: ${JSON.stringify({ type: 'error', message: AI_NOT_CONFIGURED_MESSAGE, code: 'AI_NOT_CONFIGURED' })}\n\n`);
-      raw.write(`event: done\ndata: ${JSON.stringify({ type: 'done' })}\n\n`);
-      raw.end();
-      return reply;
+    const { tenantId, id: userId, role } = request.user;
+    const isDemo = await checkIsDemo(tenantId);
+    if (whoAnswers(isDemo) === 'none') {
+      reply.status(503);
+      return { error: 'This server has no key for a language model yet.', code: 'AI_NOT_CONFIGURED' };
     }
 
-    // Per-tenant rate limiting (finding #5)
-    const rateCheck = await checkTenantRateLimit(request.user.tenantId);
-    if (!rateCheck.allowed) {
-      reply.status(429);
-      return { error: rateCheck.reason };
-    }
-
-    // Per-user confirmation rate limit (finding M1). Reject overly-frequent
-    // confirm attempts before we even look at the snapshot — this blocks
-    // token brute-force via a leaked actionId.
-    if (confirm) {
-      const confirmRateCheck = await checkConfirmRateLimit(request.user.id);
-      if (!confirmRateCheck.allowed) {
-        await releaseTenantConcurrency(request.user.tenantId);
-        reply.status(429);
-        return { error: confirmRateCheck.reason };
-      }
-    }
-
-    // Meter per-interaction (not per-tool-call) — skip for confirmations (already metered) and demo tenants
-    const isDemo = await checkIsDemo(request.user.tenantId);
-    if (!confirm && !isDemo) {
-      const meter = await recordMeteredUsage(request.user.tenantId, 'aiChatMessages');
-      if (!meter.allowed) {
-        await releaseTenantConcurrency(request.user.tenantId);
-        reply.header('Content-Type', 'text/event-stream');
-        reply.header('Cache-Control', 'no-cache');
-        reply.header('Connection', 'keep-alive');
-        const raw = reply.raw;
-        raw.write(`event: error\ndata: ${JSON.stringify({ type: 'error', message: meter.reason || 'AI quota exceeded. Enable Pay-as-you-go in Settings > Billing.' })}\n\n`);
-        raw.write(`event: done\ndata: ${JSON.stringify({ type: 'done' })}\n\n`);
-        raw.end();
-        return reply;
-      }
-    }
-
-    // Get org context for system prompt
-    let orgName = 'your company';
-    let timezone = 'UTC';
+    await takeTurn(tenantId, userId, !!confirm);
     try {
-      const { getOrgSettings } = await import('../settings/service.js');
-      const settings = await getOrgSettings(request.user.tenantId);
-      if (settings) {
-        orgName = (settings as any).companyName || (settings as any).name || orgName;
-        timezone = (settings as any).timezone || timezone;
+      // One question counts once, however much is looked up for it. A yes and demo workspaces are free.
+      if (!confirm && !isDemo) {
+        const meter = await recordMeteredUsage(tenantId, 'aiChatMessages');
+        if (!meter.allowed) throw new HttpError(402, meter.reason ?? 'The questions of this month are used up.');
       }
-    } catch {
-      // Settings not configured yet — use defaults
+      const [{ timezone, units }, [shop]] = await Promise.all([getOrgSettings(tenantId), db.select({ name: tenants.name }).from(tenants).where(eq(tenants.id, tenantId))]);
+
+      const gone = new AbortController();
+      reply.raw.on('close', () => gone.abort());
+      const send = openStream(reply);
+      try {
+        const events = runAgentLoop({
+          tenantId, userId, userRole: role, isDemo, timezone, units: units === 'metric' ? 'metric' : 'imperial',
+          orgName: shop.name, message, history, confirm, ipAddress: request.ip, signal: gone.signal,
+        });
+        for await (const event of events) {
+          if (gone.signal.aborted) break;
+          send(event);
+        }
+      } catch (err) {
+        request.log.error({ err }, '[ask] the answer broke off');
+        send({ type: 'error', message: 'Something went wrong. Try again.' });
+        send({ type: 'done' });
+      }
+      reply.raw.end();
+    } finally {
+      await cacheDecr(activeKey(tenantId));
     }
-
-    // Set up SSE
-    reply.header('Content-Type', 'text/event-stream');
-    reply.header('Cache-Control', 'no-cache');
-    reply.header('Connection', 'keep-alive');
-    reply.header('X-Accel-Buffering', 'no'); // Disable Caddy/nginx buffering
-    const raw = reply.raw;
-
-    // (finding #2) Client disconnect detection — abort agent loop when client leaves
-    const abortController = new AbortController();
-    request.raw.on('close', () => abortController.abort());
-
-    try {
-      const agentStream = runAgentLoop({
-        tenantId: request.user.tenantId,
-        userId: request.user.id,
-        userRole: request.user.role,
-        orgName,
-        timezone,
-        message,
-        history,
-        confirm,
-        ipAddress: request.ip,
-        signal: abortController.signal,
-      });
-
-      for await (const event of agentStream) {
-        if (abortController.signal.aborted) break;
-        raw.write(`event: ${event.type}\ndata: ${JSON.stringify(event)}\n\n`);
-      }
-    } catch (err) {
-      if (!abortController.signal.aborted) {
-        const errMsg = err instanceof Error ? err.message : 'Internal error';
-        raw.write(`event: error\ndata: ${JSON.stringify({ type: 'error', message: errMsg })}\n\n`);
-        raw.write(`event: done\ndata: ${JSON.stringify({ type: 'done' })}\n\n`);
-      }
-    }
-
-    await releaseTenantConcurrency(request.user.tenantId);
-    raw.end();
     return reply;
+  });
+
+  // The last change that can still be taken back.
+  app.get('/undo', async (request) => ({ last: await latestUndo(request.user.tenantId) }));
+
+  app.post('/undo', { preHandler: [requireRole('dispatcher')] }, async (request) => {
+    // A UUID, or the key it becomes part of could name something else.
+    const { id } = z.object({ id: z.string().uuid() }).parse(request.body);
+    const undone = await takeBack(request.user.tenantId, id, request.user.id);
+    if (!undone) throw new HttpError(410, 'It is too late to undo that.');
+    return undone;
   });
 
   // --- Voice endpoints ---
@@ -228,43 +164,5 @@ export async function aiRoutes(app: FastifyInstance) {
     reply.header('Content-Type', 'audio/mpeg');
     reply.header('Content-Length', audioBuffer.length);
     return reply.send(audioBuffer);
-  });
-
-  // --- Undo endpoints ---
-
-  // GET /undo/recent — list recent undoable actions
-  app.get('/undo/recent', async (request) => {
-    const snapshots = await getRecentSnapshots(request.user.tenantId);
-    return {
-      items: snapshots.map((s) => ({
-        snapshotId: s.snapshotId,
-        toolName: s.toolName,
-        summary: s.summary,
-        timestamp: s.timestamp,
-      })),
-    };
-  });
-
-  // POST /undo — undo a specific mutation
-  app.post('/undo', async (request, reply) => {
-    const body = request.body as { snapshotId?: string };
-    if (!body?.snapshotId || typeof body.snapshotId !== 'string') {
-      reply.status(400);
-      return { error: 'Request body must include a "snapshotId" field.' };
-    }
-    // [C1] Validate snapshotId is a UUID to prevent cache key injection
-    const uuidRegex = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-    if (!uuidRegex.test(body.snapshotId)) {
-      reply.status(400);
-      return { error: 'Invalid snapshotId format.' };
-    }
-
-    const result = await undoMutation(request.user.tenantId, request.user.id, body.snapshotId);
-    if (!result.success) {
-      reply.status(400);
-      return { error: result.error };
-    }
-
-    return result;
   });
 }

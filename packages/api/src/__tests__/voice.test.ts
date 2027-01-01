@@ -123,12 +123,14 @@ describe('Voice - Tool Undoable Flags', () => {
     const { getTool } = await import('../lib/ai/tools/index.js');
 
     const undoableTools = [
-      'assign_order_to_route',
+      'auto_dispatch',
+      'send_out',
+      'take_driver_off',
+      'move_stops',
+      'optimize_route',
+      'cancel_route',
       'update_order_status',
-      'change_driver_status',
-      'create_route',
-      'reassign_orders',
-      'transition_route_status',
+      'deliver_again',
     ];
 
     for (const name of undoableTools) {
@@ -142,10 +144,8 @@ describe('Voice - Tool Undoable Flags', () => {
     const { getTool } = await import('../lib/ai/tools/index.js');
 
     const notUndoable = [
-      'auto_dispatch',
-      'cancel_route',
+      'text_running_late',
       'send_customer_notification',
-      'optimize_route',
     ];
 
     for (const name of notUndoable) {

@@ -46,13 +46,16 @@ vi.mock('../lib/cache.js', () => ({
 // A scripted provider that returns queued responses; each `createMessage`
 // call pops the next response. The resume path expects exactly one call.
 const providerResponses: Array<{ stopReason: 'end_turn' | 'tool_use'; content: unknown[] }> = [];
+/** The conversation as the provider got it, call by call. */
+const heard: Array<Array<{ role: string; content: unknown }>> = [];
 
 vi.mock('../lib/ai/providers.js', async () => {
   const actual = await vi.importActual<typeof import('../lib/ai/providers.js')>('../lib/ai/providers.js');
   return {
     ...actual,
     getProvider: () => ({
-      createMessage: vi.fn(async () => {
+      createMessage: vi.fn(async ({ messages }: { messages: Array<{ role: string; content: unknown }> }) => {
+        heard.push([...messages]);
         if (providerResponses.length === 0) {
           return { stopReason: 'end_turn', content: [{ type: 'text', text: 'no more responses' }] };
         }
@@ -72,22 +75,14 @@ function registerMockTool(tool: any) {
   // Inject a permissive zodSchema if the test fixture didn't provide one;
   // the production validation wrapper crashes on missing zodSchema.
   if (!tool.zodSchema) tool.zodSchema = passthroughSchema;
+  tool.doing ??= () => 'Working';
+  tool.did ??= () => 'Done';
   mockTools.set(tool.name, tool);
-}
-
-function summarizeResult(_toolName: string, result: unknown): string {
-  if (result === null || result === undefined) return 'No results';
-  if (typeof result === 'string') return result.slice(0, 120);
-  const r = result as Record<string, unknown>;
-  if ('items' in r && Array.isArray(r.items)) return `Found ${r.items.length} of ${r.total ?? '?'} results`;
-  if ('success' in r) return r.success ? 'Success' : 'Failed';
-  return 'Result';
 }
 
 vi.mock('../lib/ai/tools/index.js', () => ({
   getTool: (name: string) => mockTools.get(name),
   getToolsForRole: () => Array.from(mockTools.values()),
-  summarizeResult,
   TOTAL_TOOL_COUNT: 0,
   // The agent's confirmation-resume path runs every input through the
   // validation wrapper. Reproduce its shape here so test fixtures with
@@ -101,15 +96,8 @@ vi.mock('../lib/ai/tools/index.js', () => ({
       return { ok: false, error: { error: 'invalid_input', message: err instanceof Error ? err.message : 'invalid' } };
     }
   },
-  previewToolSafely: async (tool: any, input: any, ctx: any) => {
-    try {
-      const value = tool.zodSchema ? tool.zodSchema.parse(input ?? {}) : (input ?? {});
-      const preview = tool.preview ? await tool.preview(value, ctx) : { tool: tool.name, input: value };
-      return { ok: true, preview };
-    } catch (err) {
-      return { ok: false, error: { error: 'invalid_input', message: err instanceof Error ? err.message : 'invalid' } };
-    }
-  },
+  previewToolSafely: async (tool: any, input: any, ctx: any) => ({ ok: true, card: await tool.preview(input ?? {}, ctx) }),
+  validateToolInput: (_tool: any, input: any) => ({ ok: true, value: input ?? {} }),
 }));
 
 // ── Activity log mock (audit trail) ─────────────────────────────────────────
@@ -120,7 +108,8 @@ vi.mock('../lib/activity.js', () => ({
 
 // ── Undo mock — don't hit the DB ────────────────────────────────────────────
 vi.mock('../lib/ai/undo.js', () => ({
-  saveMutationSnapshot: vi.fn(async () => ({ snapshotId: 'snap-1' })),
+  remember: vi.fn(async () => ({ orders: [], routes: [], off: [] })),
+  keepUndo: vi.fn(async () => null),
 }));
 
 // ── Config mock — small iteration ceiling so M2 tests are cheap ─────────────
@@ -175,11 +164,11 @@ function seedPendingSnapshot(overrides: Partial<{
       toolName: overrides.toolName ?? 'test_mutation',
       toolCallId: 'tc-1',
       input: { foo: 'bar' },
-      preview: { before: 'state' },
       confirmationTokenHash: hashToken(confirmationToken),
       iterationCount: overrides.iterationCount ?? 1,
       messages: [{ role: 'user', content: 'do the thing' }],
       assistantContent: [{ type: 'tool_use', id: 'tc-1', name: overrides.toolName ?? 'test_mutation', input: { foo: 'bar' } }],
+      otherResults: [],
     },
     ttl: PENDING_TTL,
   });
@@ -215,7 +204,7 @@ describe('NLOps — M1 replay protection', () => {
       riskLevel: 'mutate',
       requiredRole: 'dispatcher',
       execute: vi.fn(async () => ({ success: true })),
-      preview: vi.fn(async () => ({ before: 'state' })),
+      preview: vi.fn(async () => ({ title: 'Do the thing', lines: [], yes: 'Do it' })),
     });
   });
 
@@ -379,7 +368,7 @@ describe('NLOps — M2 iteration counter bypass', () => {
       riskLevel: 'mutate',
       requiredRole: 'dispatcher',
       execute: vi.fn(async () => ({ success: true })),
-      preview: vi.fn(async () => ({ before: 'state' })),
+      preview: vi.fn(async () => ({ title: 'Do the thing', lines: [], yes: 'Do it' })),
     });
   });
 
@@ -419,7 +408,7 @@ describe('NLOps — M2 iteration counter bypass', () => {
     // calls should have been consumed.
     const err = events.find((e) => e.type === 'error');
     expect(err).toBeDefined();
-    expect(String(err!.message)).toMatch(/maximum reasoning steps/i);
+    expect(String(err!.message)).toMatch(/too much for one question/i);
   });
 
   it('cross-arc chain of 11 turns triggers safety valve on the 11th (M2 regression)', async () => {
@@ -462,8 +451,27 @@ describe('NLOps — M2 iteration counter bypass', () => {
     // We should see the safety valve error (the 11th turn would be
     // needed, but maxIterations is 10).
     const err = events.find(
-      (e) => e.type === 'error' && typeof e.message === 'string' && /maximum reasoning steps/i.test(e.message),
+      (e) => e.type === 'error' && typeof e.message === 'string' && /too much for one question/i.test(e.message),
     );
     expect(err).toBeDefined();
+  });
+});
+
+/** Asked to look something up and to change something in one breath, a model got no result for the first, and its service then refused every further call. */
+describe('a look-up and a change in the same answer', () => {
+  it('both get a result once the change has its yes', async () => {
+    store.clear();
+    heard.length = 0;
+    providerResponses.length = 0;
+    mockTools.clear();
+    registerMockTool({ name: 'look', riskLevel: 'read', requiredRole: 'driver', execute: async () => ({ found: 1 }) });
+    registerMockTool({ name: 'change', riskLevel: 'mutate', requiredRole: 'driver', execute: async () => ({}), preview: async () => ({ title: 'Change', lines: [], yes: 'Yes' }) });
+    providerResponses.push({ stopReason: 'tool_use', content: ['look', 'change', 'change'].map((name, i) => ({ type: 'tool_use', id: `call-${i}`, name, input: {} })) });
+
+    const card = (await collect(runAgentLoop({ ...baseParams(), message: 'do both' }))).find((e) => e.type === 'confirmation')!;
+    await collect(runAgentLoop({ ...baseParams(), confirm: { actionId: String(card.actionId), confirmationToken: String(card.confirmationToken) } }));
+
+    const results = heard.at(-1)!.at(-1)!.content as Array<{ tool_use_id: string }>;
+    expect(results.map((r) => r.tool_use_id).sort()).toEqual(['call-0', 'call-1', 'call-2']);
   });
 });

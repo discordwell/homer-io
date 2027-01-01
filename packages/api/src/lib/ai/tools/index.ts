@@ -1,10 +1,10 @@
 import { ZodError } from 'zod';
+import type { AskCard } from '@homer-io/shared';
 import type { NLOpsTool, ToolContext, ToolInputError } from './types.js';
 import { queryTools } from './query.js';
 import { mutationTools } from './mutations.js';
 
 export type { NLOpsTool, ToolContext, ToolInputError } from './types.js';
-export { summarizeResult, isToolInputError } from './types.js';
 
 // Role hierarchy: owner > admin > dispatcher > driver
 const ROLE_RANK: Record<string, number> = {
@@ -19,7 +19,7 @@ const ROLE_RANK: Record<string, number> = {
 export const MAX_TOOL_INPUT_BYTES = 50 * 1024; // 50KB
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
-const allTools: NLOpsTool<any>[] = [...queryTools, ...mutationTools];
+const allTools: NLOpsTool<any, any>[] = [...queryTools, ...mutationTools];
 
 /** Get all tools available for a given user role */
 export function getToolsForRole(role: string): NLOpsTool[] {
@@ -121,20 +121,14 @@ export async function executeToolSafely(
   return { ok: true, result };
 }
 
-/**
- * Preview a tool safely (same validation contract as `executeToolSafely`).
- * If the tool has no `preview`, returns a minimal default.
- */
+/** The question before a change (same validation contract as `executeToolSafely`). */
 export async function previewToolSafely(
   tool: NLOpsTool,
   input: Record<string, unknown>,
   ctx: ToolContext,
-): Promise<{ ok: true; preview: unknown } | { ok: false; error: ToolInputError }> {
+): Promise<{ ok: true; card: AskCard } | { ok: false; error: ToolInputError }> {
   const validation = validateToolInput(tool, input);
   if (!validation.ok) return { ok: false, error: validation.error };
-  if (!tool.preview) {
-    return { ok: true, preview: { tool: tool.name, input: validation.value } };
-  }
-  const preview = await tool.preview(validation.value, ctx);
-  return { ok: true, preview };
+  if (!tool.preview) throw new Error(`${tool.name} changes something and has no preview`);
+  return { ok: true, card: await tool.preview(validation.value, ctx) };
 }

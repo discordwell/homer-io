@@ -1,11 +1,4 @@
-/** What the office calls the states of an order. */
-export const ORDER_STATES = ['received', 'assigned', 'in_transit', 'delivered', 'failed', 'returned'] as const;
-export type OrderState = (typeof ORDER_STATES)[number];
-
-const WORDS: Record<OrderState, string> = {
-  received: 'To plan', assigned: 'Planned', in_transit: 'On the way', delivered: 'Delivered', failed: 'Not delivered', returned: 'Not coming',
-};
-export const stateWord = (state: string): string => WORDS[state as OrderState] ?? state;
+export { orderStatusEnum, stateWord } from '@homer-io/shared';
 
 const time = (d: Date) => d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
 const sameDay = (a: Date, b: Date) => a.toDateString() === b.toDateString();

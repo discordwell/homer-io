@@ -6,7 +6,7 @@ import { OrderForm } from '../components/orders/OrderForm.js';
 import { OrderPanel } from '../components/orders/OrderPanel.js';
 import { PlacePin } from '../components/orders/PlacePin.js';
 import { hasPlace, isOpen, type OrderRow } from '../components/orders/types.js';
-import { ORDER_STATES, promiseWords, stateWord } from '../components/orders/words.js';
+import { orderStatusEnum, promiseWords, stateWord } from '../components/orders/words.js';
 import '../components/orders/orders.css';
 import { useToast } from '../components/Toast.js';
 import { useOrdersChanged } from '../hooks/useOrdersChanged.js';
@@ -59,7 +59,7 @@ export function OrdersPage() {
       </header>
       <div className="ord-bar">
         <div className="ord-tabs" role="group" aria-label="Show">
-          {['', ...ORDER_STATES].map((s) => <button key={s} type="button" aria-pressed={statusFilter === s} onClick={() => setStatusFilter(s)}>{s ? stateWord(s) : 'All'}</button>)}
+          {['', ...orderStatusEnum.options].map((s) => <button key={s} type="button" aria-pressed={statusFilter === s} onClick={() => setStatusFilter(s)}>{s ? stateWord(s) : 'All'}</button>)}
         </div>
         <input className="ord-find" type="search" value={words} onChange={(e) => setWords(e.target.value)} placeholder="Find a name" aria-label="Find a name" />
       </div>
@@ -102,7 +102,7 @@ export function OrdersPage() {
             void attempt(() => api.post('/orders/batch/status', { orderIds: [...picked], status }), `${picked.size} marked “${stateWord(status)}”`).then(() => setPicked(new Set()));
           }}>
             <option value="" disabled>Mark as</option>
-            {ORDER_STATES.map((s) => <option key={s} value={s}>{stateWord(s)}</option>)}
+            {orderStatusEnum.options.map((s) => <option key={s} value={s}>{stateWord(s)}</option>)}
           </select>
           <button type="button" className="ord-plain" onClick={() => setPicked(new Set())}>Done</button>
         </div>
