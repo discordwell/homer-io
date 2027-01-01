@@ -282,7 +282,7 @@ export function PlanBoard({ day: given, title, now, busy = null, onChange, onPla
 
       <div className="pb-body" ref={lanesRef}>
         <div className="pb-map">
-          <PlanMap day={day} shown={preview} times={times} active={active} found={found} focusVan={openVan ?? hovered} zoomVan={narrow ? openVan : null}
+          <PlanMap day={day} shown={preview} times={times} active={active} found={found} focusVan={openVan ?? hovered} zoomVan={narrow ? openVan : null} selected={narrow ? null : selected}
             onStop={(id) => setSelected(id)} />
           {selected && quotes && day.stops[selected] && (
             <>

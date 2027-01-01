@@ -8,14 +8,25 @@ export function useClock(): (iso: string) => string {
   const timeZone = useContext(ShopZone);
   return (iso) => new Date(iso).toLocaleTimeString([], { timeZone, hour: 'numeric', minute: '2-digit' }).replace(' ', '\u00a0');
 }
-/** "1:00 PM – 3:00 PM"; "by 10:00 AM" when it may come any time of the day before. */
+/** "1:00 – 3:00 PM", and "11:00 AM – 1:00 PM" across noon. */
+export function useBetween(): (from: string, until: string) => string {
+  const clock = useClock();
+  return (from, until) => {
+    const [a, b] = [clock(from), clock(until)];
+    const half = (t: string) => /[AP]M$/i.exec(t)?.[0];
+    return `${half(a) === half(b) ? a.replace(/\s?[AP]M$/i, '') : a} – ${b}`;
+  };
+}
+
+/** "1:00 – 3:00 PM"; "by 10:00 AM" when it may come any time of the day before. */
 export function usePromise(): (from: string | null, until: string | null) => string {
   const timeZone = useContext(ShopZone);
   const clock = useClock();
+  const between = useBetween();
   return (from, until) => {
     if (!until) return from ? `from ${clock(from)}` : '';
     const midnight = !from || new Date(from).toLocaleTimeString('en-GB', { timeZone, hour: '2-digit', minute: '2-digit' }) === '00:00';
-    return midnight ? `by ${clock(until)}` : `${clock(from)} – ${clock(until)}`;
+    return midnight ? `by ${clock(until)}` : between(from!, until);
   };
 }
 export const stateOf = (s: TodayStop) => (s.state === 'open' || s.state === 'next' ? (s.late ? 'late' : s.state) : s.state);

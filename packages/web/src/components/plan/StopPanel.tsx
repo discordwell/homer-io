@@ -6,7 +6,7 @@ import type { FullDay, Quote } from './board.js';
 import { CloseIcon, EarlierIcon, LaterIcon, PhoneIcon } from './icons.js';
 import { TimesFact, VanHours } from './TimesFact.js';
 import { StopList } from './VanList.js';
-import { DAY, clock, costInWords, count, far, promise, secondsOf, span, written } from './words.js';
+import { DAY, clock, between, costInWords, count, far, promise, secondsOf, span, written } from './words.js';
 
 interface StopPanelProps {
   day: FullDay;
@@ -101,7 +101,7 @@ export function VanPanel({ day, time, onStop, onDay, onClose }: VanPanelProps) {
         <VanHours workday={day.workday} hours={card.hours} onDay={onDay} />
         {time.stops.length > 0 && (
           <>
-            <div><dt>Out</dt><dd className={time.overtime >= 300 ? 'bad' : undefined}>{clock(time.depart)} – {clock(time.back)}</dd></div>
+            <div><dt>Out</dt><dd className={time.overtime >= 300 ? 'bad' : undefined}>{between(time.depart, time.back)}</dd></div>
             <div><dt>Drives</dt><dd>{span(time.driveSeconds)}, {far(time.driveMeters, day.units)}</dd></div>
           </>
         )}

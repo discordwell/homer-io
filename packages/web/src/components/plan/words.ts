@@ -19,10 +19,16 @@ export function secondsOf(field: string): number {
   return h * 3600 + m * 60;
 }
 
-/** "1:00 PM – 3:00 PM"; "by 10:00 AM" when it may come any time before. */
+/** "1:00 – 3:00 PM", and "11:00 AM – 1:00 PM" across noon. */
+export function between(from: number, to: number): string {
+  const half = (t: number) => Math.floor(t / (DAY / 2));
+  return `${half(from) === half(to) ? clockShort(from) : clock(from)} – ${clock(to)}`;
+}
+
+/** "1:00 – 3:00 PM"; "by 10:00 AM" when it may come any time before. */
 export function promise([from, to]: [number, number]): string {
   if (from <= 0) return `by ${clock(to)}`;
-  return to >= 2 * DAY ? `from ${clock(from)}` : `${clock(from)} – ${clock(to)}`;
+  return to >= 2 * DAY ? `from ${clock(from)}` : between(from, to);
 }
 
 export const listOf = (names: string[]) => (names.length < 2 ? names.join() : `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`);

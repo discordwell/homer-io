@@ -7,7 +7,7 @@ import { LoadingSpinner } from '../components/LoadingSpinner.js';
 import { vanColor } from '../components/map/van-colors.js';
 import { far } from '../components/plan/words.js';
 import { dayName, daySummary, stateInWords } from '../components/routes/words.js';
-import { ShopZone, many, useClock } from '../components/today/words.js';
+import { ShopZone, many, useBetween, useClock } from '../components/today/words.js';
 import '../components/today/today.css';
 import '../components/routes/routes.css';
 
@@ -51,6 +51,7 @@ export function RoutesPage() {
 
 function DayRoute({ route, units }: { route: RouteLine; units: RouteDays['units'] }) {
   const clock = useClock();
+  const between = useBetween();
   const { driver, from, to } = route;
   return (
     <Link className="day-route" to={`/dashboard/routes/${route.id}`} style={{ '--van': driver ? vanColor(driver.color).line : 'var(--border-strong)' } as React.CSSProperties}>
@@ -58,7 +59,7 @@ function DayRoute({ route, units }: { route: RouteLine; units: RouteDays['units'
       <b>{driver?.name ?? 'No driver'}</b>
       <span>{stateInWords(route)}</span>
       <span>{many(route.stops, 'stop')}, {far(route.meters, units)}</span>
-      <span>{from && clock(from)}{from && to && ' – '}{to && clock(to)}</span>
+      <span>{from && (to ? between(from, to) : clock(from))}</span>
     </Link>
   );
 }

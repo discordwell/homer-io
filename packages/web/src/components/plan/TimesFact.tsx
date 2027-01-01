@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import type { VanDay } from '@homer-io/shared';
-import { DAY, clock, written } from './words.js';
+import { DAY, between, written } from './words.js';
 
 interface TimesFactProps {
   label: string;
@@ -56,7 +56,7 @@ export function TimesFact({ label, value, bad, times, anyStart, overnight, onSav
 export function VanHours({ workday, hours, onDay }: { workday: [number, number]; hours?: [number, number]; onDay?: (works: VanDay) => void }) {
   const [from, to] = hours ?? workday;
   return (
-    <TimesFact label="Works" value={`${clock(from)} – ${clock(to)}`} times={[written(from), written(to)]} overnight={workday[1] > DAY}
+    <TimesFact label="Works" value={between(from, to)} times={[written(from), written(to)]} overnight={workday[1] > DAY}
       onSave={onDay && ((a, b) => onDay({ from: a, to: b }))}
       others={[...(hours ? [{ text: 'As usual', pick: () => onDay?.('usual') }] : []), { text: 'Day off', pick: () => onDay?.('off') }]} />
   );

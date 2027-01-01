@@ -14,7 +14,7 @@ import { dayName, stateInWords } from '../components/routes/words.js';
 import { Call } from '../components/today/Call.js';
 import { PHONE_ROOM, headingOf, splitLine } from '../components/today/road.js';
 import { StopRows } from '../components/today/StopRows.js';
-import { ShopZone, first, many, useClock } from '../components/today/words.js';
+import { ShopZone, first, many, useBetween, useClock } from '../components/today/words.js';
 import { useSocket } from '../hooks/useSocket.js';
 import '../components/today/today.css';
 import '../components/routes/routes.css';
@@ -50,6 +50,7 @@ function Sheet({ sheet }: { sheet: RouteSheet }) {
   const { route, stops, start } = sheet;
   const { driver } = route;
   const clock = useClock();
+  const between = useBetween();
   const [talking, setTalking] = useState(false);
   const [proofOf, setProofOf] = useState<string | null>(null);
   const [narrow] = useState(() => window.matchMedia('(max-width: 768px)').matches);
@@ -75,7 +76,7 @@ function Sheet({ sheet }: { sheet: RouteSheet }) {
             {route.vehicle && <span>{route.vehicle}</span>}
             <span>{many(route.stops, 'stop')}</span>
             {route.meters > 0 && <span>{far(route.meters, sheet.units)}</span>}
-            {route.from && route.to && <span>{clock(route.from)} – {clock(route.to)}</span>}
+            {route.from && route.to && <span>{between(route.from, route.to)}</span>}
           </p>
           <div className="sheet-do">
             {(route.state === 'draft' || route.state === 'sent') && <Link className="today-soft" to={`/dashboard/dispatch?date=${sheet.date}`}>Change the plan</Link>}

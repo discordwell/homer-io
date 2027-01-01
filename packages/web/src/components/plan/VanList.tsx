@@ -5,7 +5,7 @@ import type { FullDay } from './board.js';
 import { DownIcon, PinIcon, SentIcon } from './icons.js';
 import { VanHours } from './TimesFact.js';
 import { VanMeta } from './VanMeta.js';
-import { clock, span } from './words.js';
+import { between, clock, span } from './words.js';
 
 interface VanListProps {
   day: FullDay;
@@ -38,7 +38,7 @@ export function VanList({ day, times, hours, open, onOpen, onStop, onVanDay, fou
               <span className="pb-van-text">
                 <b>{card.name}{day.sent.includes(v.id) && <span className="pb-sent"><SentIcon /></span>}</b>
                 <span className="pb-meta">
-                  {fine ? `${clock(t.depart)} – ${clock(t.back)}` : <VanMeta card={card} time={t} shift={v.shift} />}
+                  {fine ? between(t.depart, t.back) : <VanMeta card={card} time={t} shift={v.shift} />}
                 </span>
               </span>
               <DownIcon />

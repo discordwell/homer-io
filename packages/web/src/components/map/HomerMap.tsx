@@ -12,6 +12,8 @@ export interface HomerMapHandle {
   /** Moves vans without a React render, for frame-by-frame animation. */
   moveVans: (vans: MapVan[]) => void;
   fit: (points: LngLat[], opts?: { maxZoom?: number; animate?: boolean }) => void;
+  /** Moves the map just so far that a place is not under something that covers this much of its left side. */
+  uncover: (at: LngLat, left: number) => void;
 }
 
 export interface HomerMapProps {
@@ -201,7 +203,13 @@ export default function HomerMap({
     fitted.current = fitKey;
   }, [fitKey, fitTo, stops, vans, places, routes]);
 
-  useImperativeHandle(ref, () => ({ moveVans: (v) => moveVans(v, 0), fit }));
+  const uncover: HomerMapHandle['uncover'] = (at, left) => {
+    const map = mapRef.current;
+    const hidden = map ? left + 40 - map.project(at).x : 0;
+    if (hidden > 0) map!.panBy([-hidden, 0]);
+  };
+
+  useImperativeHandle(ref, () => ({ moveVans: (v) => moveVans(v, 0), fit, uncover }));
 
   return (
     <div className={`hm ${className}`} data-ready={ready || undefined}>

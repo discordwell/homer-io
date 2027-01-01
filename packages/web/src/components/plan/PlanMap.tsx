@@ -16,11 +16,13 @@ interface PlanMapProps {
   focusVan: string | null;
   /** Bring this van's stops into view. */
   zoomVan?: string | null;
+  /** The stop in the panel over the map, which is not to cover it. */
+  selected: string | null;
   onStop: (jobId: string) => void;
 }
 
 /** The plan on the map. Routes that a move would change are drawn as straight dashes, the others step back. */
-export function PlanMap({ day, shown, times, active, found, focusVan, zoomVan, onStop }: PlanMapProps) {
+export function PlanMap({ day, shown, times, active, found, focusVan, zoomVan, selected, onStop }: PlanMapProps) {
   const streets = useMemo(() => Object.fromEntries(Object.entries(day.geometry).map(([v, line]): [string, LngLat[]] => [v, typeof line === 'string' ? decodePolyline(line) : line])), [day.geometry]);
   const changes = shown !== day.plan;
   const activeVan = active ? Object.keys(day.plan.routes).find((v) => day.plan.routes[v].includes(active)) : undefined;
@@ -61,6 +63,12 @@ export function PlanMap({ day, shown, times, active, found, focusVan, zoomVan, o
     if (points.length) map.current?.fit([day.start.at, ...points], { animate: true });
     // eslint-disable-next-line react-hooks/exhaustive-deps -- only when another van is opened, not with every change of the plan
   }, [zoomVan]);
+
+  useEffect(() => {
+    const at = selected && day.stops[selected]?.at;
+    if (at) map.current?.uncover(at, document.querySelector<HTMLElement>('.pb-panel')?.offsetWidth ?? 0);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- only when another stop is opened
+  }, [selected]);
 
   return <MapView ref={map} routes={routes} stops={stops} preview={preview} places={places} fitKey={`${day.date} ${Object.values(day.plan.routes).some((r) => r.length)}`} padding={30} onStopClick={onStop} />;
 }
