@@ -2,12 +2,6 @@ name: Repair HOMER production
 
 on:
   workflow_dispatch:
-  push:
-    branches: [main]
-    paths:
-      - .github/workflows/repair-production.yml
-      - infra/Caddyfile
-      - infra/repair-production.sh
 
 permissions:
   contents: read

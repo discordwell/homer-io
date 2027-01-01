@@ -9,9 +9,9 @@ module.exports = {
       node_args: '--env-file=/opt/homer-io/.env',
       env: {
         NODE_ENV: 'production',
-        // Canonical API port — must match infra/Caddyfile reverse_proxy and .env.example PORT.
-        // See scripts/verify-port-consistency.mjs which guards drift.
-        PORT: 3000,
+        // The server runs many sites, and 3000 belongs to another one. Must match infra/Caddyfile and
+        // infra/repair-production.sh: scripts/verify-port-consistency.mjs.
+        PORT: 3030,
         HOST: '127.0.0.1',
       },
     },

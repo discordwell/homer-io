@@ -183,7 +183,7 @@ worker_ready=false
 for attempt in 1 2 3 4 5 6 7 8 9 10; do
   api_ready=false
   worker_ready=false
-  if curl -fsS http://127.0.0.1:3000/health > /dev/null; then
+  if curl -fsS http://127.0.0.1:3030/health > /dev/null; then
     api_ready=true
   fi
   worker_pid="$(pm2 pid homer-worker | tail -1 | tr -d '[:space:]')"
@@ -223,5 +223,7 @@ if ! sudo -n systemctl reload caddy; then
   exit 1
 fi
 sudo -n systemctl is-active --quiet caddy
+
+pm2 save > /dev/null
 
 echo "The Homer API and worker are healthy, and only the homer.discordwell.com Caddy block was updated."

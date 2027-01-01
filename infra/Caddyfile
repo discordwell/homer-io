@@ -13,7 +13,7 @@ homer.discordwell.com {
 
 	@backend path /api /api/* /health /stripe/webhook /socket.io /socket.io/*
 	handle @backend {
-		reverse_proxy 127.0.0.1:3000
+		reverse_proxy 127.0.0.1:3030
 	}
 
 	# What a customer opens from a text message: its own small page.
@@ -37,10 +37,10 @@ app.homer.io {
 
 # API — api.homer.io
 api.homer.io {
-	reverse_proxy localhost:3000
+	reverse_proxy localhost:3030
 }
 
 # Public tracking pages
 track.homer.io {
-	reverse_proxy localhost:3000
+	reverse_proxy localhost:3030
 }
