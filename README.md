@@ -1,8 +1,28 @@
-# HOMER.io
+# Homer
 
-AI-powered last-mile delivery logistics platform. HOMER gives small and mid-size delivery fleets route optimization, real-time tracking, proof of delivery, customer notifications, and a natural-language AI copilot ("NLOps") — with industry-specific compliance features for 8 verticals: cannabis, florist, pharmacy, restaurant, grocery, furniture, courier, and general.
+Deliveries for small fleets: a flower shop, a furniture store, a pharmacy with three vans. The office plans the day and sees it happen, the driver gets one stop at a time, the customer gets a page that says when.
 
-See [ARCHITECTURE.md](./ARCHITECTURE.md) for the full system design, data model, and API surface.
+![The demo morning: one van is stuck, and the office sees what each answer costs](docs/images/demo.webp)
+
+```bash
+npm run demo
+```
+
+You need Node.js 22.12 or newer and Docker. A minute or two later it prints two links: a flower shop in the middle of its day, and the public demo. More under [Getting Started](#getting-started).
+
+| | |
+|---|---|
+| **Plan** | One button plans the day: promised times, shifts, loads. Drag a stop to another van and see what that costs before you let go. |
+| **Today** | What needs a person now, and the vans on the map. |
+| **Driver's phone** | One stop, one big button. Works without a net and catches up. |
+| **Customer's page** | When, where, who. A gift stays a surprise until it is there. |
+| **Ask** | Say what you need in your own words. It shows what it would change and waits for a yes. |
+
+![The plan of a day](docs/images/plan.webp)
+
+![What the customer sees, from order to door](docs/images/customer.webp)
+
+There is more for particular trades: cannabis, florists, pharmacies, restaurants, groceries, furniture. How it is built is in [ARCHITECTURE.md](./ARCHITECTURE.md).
 
 ## Monorepo Layout
 
@@ -25,16 +45,12 @@ Node.js 22 · Fastify 5 · PostgreSQL 16 · Drizzle ORM · Redis 7 (cache + Bull
 
 ## Getting Started
 
-You need Node.js 22.12 or newer and Docker.
-
-```bash
-npm run demo
-```
-
-The first start takes a minute or two, mostly downloads. Then it prints two links:
+`npm run demo` takes a minute or two the first time, mostly downloads. Then it prints two links:
 
 - a flower shop in the middle of its day: vans on the road, customers waiting, 25 orders to plan
 - the public demo, `/demo`
+
+Plans are drawn on real streets when the public router of the OSRM project answers; it only gets invented addresses.
 
 Ctrl-C stops everything. The same command starts it again with the same data. `npm run demo -- --clean` forgets the data. Without Docker, `npm run demo -- --no-server` shows the public demo only.
 
@@ -55,7 +71,7 @@ npm run dev:web      # :3001
 npm run dev:worker
 ```
 
-Everything else in `.env` is optional. Without `OSRM_URL` distances are estimated, without MinIO delivery photos go into a folder, without Twilio and SendGrid no messages leave the house.
+Everything else in `.env` is optional. Without `OSRM_URL` distances are estimated, addresses are looked up at the US Census unless `GEOCODER` says otherwise, without MinIO delivery photos go into a folder, without Twilio and SendGrid no messages leave the house.
 
 API docs (Swagger) are served at `/api/docs` once the API is up.
 
