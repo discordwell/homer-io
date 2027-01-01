@@ -136,6 +136,7 @@ function answerDriver({ driver, got }: Talk): Move {
   };
 }
 
+const asName = (words: string) => words.replace(/\b[a-z]/g, (c) => c.toUpperCase());
 const isOpen = (o: OrderInWords) => ['To plan', 'Planned', 'On the way'].includes(o.state);
 
 function orderLine(o: OrderInWords): string {
@@ -151,9 +152,9 @@ function orderLine(o: OrderInWords): string {
 
 function answerCustomer({ customer, got }: Talk): Move {
   const found = got<{ orders: OrderInWords[] }>('search_orders');
-  if (!found) return { use: ['search_orders', { search: customer, limit: 10 }] };
+  if (!found) return { use: ['search_orders', { search: asName(customer), limit: 10 }] };
   const orders = found.value?.orders ?? [];
-  if (orders.length === 0) return { say: found.why ?? `There is no order for “${customer}”.` };
+  if (orders.length === 0) return { say: found.why ?? `There is no order for “${asName(customer)}”.` };
   const open = orders.filter(isOpen);
   return { say: (open.length ? open.slice(0, 3) : orders.slice(0, 1)).map(orderLine).join('\n') };
 }
@@ -180,11 +181,11 @@ function answerAgain({ day, customer, got }: Talk): Move {
   if (found) {
     const again = found.value?.orders.find((o) => o.state === 'Not delivered');
     if (again) return { use: ['deliver_again', { orderIds: [again.orderId] }] };
-    return found.value?.orders.length ? { say: orderLine(found.value.orders[0]) } : { say: `There is no order for “${customer}”.` };
+    return found.value?.orders.length ? { say: orderLine(found.value.orders[0]) } : { say: `There is no order for “${asName(customer)}”.` };
   }
   const meant = customer ? day.notDelivered.filter((n) => customer.split(' ').some((w) => plain(n.customer).includes(` ${w} `))) : day.notDelivered;
   if (meant.length) return { say: meant.map(missedLine).join('\n'), use: ['deliver_again', { orderIds: meant.map((n) => n.orderId) }] };
-  return customer ? { use: ['search_orders', { search: customer, limit: 10 }] } : { say: 'Everybody was home today. Nobody waits for another try.' };
+  return customer ? { use: ['search_orders', { search: asName(customer), limit: 10 }] } : { say: 'Everybody was home today. Nobody waits for another try.' };
 }
 
 function answerTell({ day, driver, got }: Talk): Move {
@@ -221,9 +222,9 @@ function answerGive({ to: driver, customer, got }: Talk): Move {
   if (done) return { say: done.value ? stillLate(done.value.late) : done.why };
   if (!customer) return { say: `Whose order shall ${first(driver!.name)} take? Say it with the customer’s name.` };
   const found = got<{ orders: OrderInWords[] }>('search_orders');
-  if (!found) return { use: ['search_orders', { search: customer, limit: 10 }] };
+  if (!found) return { use: ['search_orders', { search: asName(customer), limit: 10 }] };
   const orders = found.value?.orders ?? [];
-  if (orders.length === 0) return { say: `There is no order for “${customer}”.` };
+  if (orders.length === 0) return { say: `There is no order for “${asName(customer)}”.` };
   const open = orders.filter(isOpen);
   const names = [...new Set(open.map((o) => o.customer))];
   if (names.length > 1) return { say: `Which one: ${list(names, 4).replace(' and ', ' or ')}?` };
