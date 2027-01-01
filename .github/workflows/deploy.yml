@@ -82,8 +82,14 @@ jobs:
           done
           echo "Legacy demo-site preservation check OK."
 
+      # The number of the Google sign-in is public and baked into the page. Without it the button does nothing.
       - name: Build
-        run: npx turbo build
+        env:
+          VITE_GOOGLE_CLIENT_ID: ${{ vars.VITE_GOOGLE_CLIENT_ID }}
+        run: |
+          if [ "$GITHUB_REPOSITORY" = discordwell/homer-io ]; then test -n "$VITE_GOOGLE_CLIENT_ID"; fi
+          npx turbo build
+          if [ -n "$VITE_GOOGLE_CLIENT_ID" ]; then grep -rqF "$VITE_GOOGLE_CLIENT_ID" packages/web/dist/assets; fi
 
       # The server runs many sites and builds nothing.
       - name: Pack the build
