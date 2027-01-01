@@ -50,7 +50,7 @@ Node.js 22 · Fastify 5 · PostgreSQL 16 · Drizzle ORM · Redis 7 (cache + Bull
 - a flower shop in the middle of its day: vans on the road, customers waiting, 25 orders to plan
 - the public demo, `/demo`
 
-Plans are drawn on real streets when the public router of the OSRM project answers; it only gets invented addresses.
+Plans are drawn on real streets when the public router of the OSRM project answers. It gets the map positions of the orders in the demo, nothing else.
 
 Ctrl-C stops everything. The same command starts it again with the same data. `npm run demo -- --clean` forgets the data. Without Docker, `npm run demo -- --no-server` shows the public demo only.
 

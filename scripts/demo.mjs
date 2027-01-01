@@ -166,7 +166,7 @@ async function startDatabase(ports) {
 /**
  * Plans are drawn on real streets when a street router answers. Nobody has one
  * at hand, so the demo asks the public one of the OSRM project, as its terms
- * allow for trying things out. The addresses it gets are invented ones.
+ * allow for trying things out. It gets map positions, no names or addresses.
  */
 const PUBLIC_ROUTER = 'https://router.project-osrm.org';
 async function streetRouter(known) {
