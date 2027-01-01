@@ -37,7 +37,7 @@ const YES = /^(yes|yes please|yep|yeah|ok|okay|sure|do it|go|go ahead|please do)
 const NO = /^(no|nope|no thanks|not now|cancel|stop|never ?mind|don['’]?t)[.! ]*$/i;
 
 /** What a model needs to remember of the talk so far. */
-export function history(turns: Turn[]): { role: 'user' | 'assistant'; content: string }[] {
+function history(turns: Turn[]): { role: 'user' | 'assistant'; content: string }[] {
   return turns.flatMap(({ question, parts }) => {
     const said = parts.flatMap((p) => (p.is === 'text' ? [p.text]
       : p.is === 'result' ? [p.undone ? `Done and then undone: ${p.text}` : p.ok ? `Done: ${p.text}` : `Failed: ${p.text}`]
@@ -152,6 +152,7 @@ export const useAskStore = create<AskState>()((set, get) => {
         set((s) => ({ last: s.last?.id === id ? null : s.last }));
       } catch (err) {
         mark({ undone: undefined, note: err instanceof Error ? err.message : 'That did not work.' });
+        set((s) => ({ last: s.last?.id === id ? null : s.last }));
       }
     },
 

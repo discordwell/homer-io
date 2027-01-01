@@ -1,5 +1,5 @@
 import type { Today } from '@homer-io/shared';
-import { first, many } from '../today/words.js';
+import { first } from '../today/words.js';
 
 /** Three things to ask that fit this moment, the most pressing first. `rehearse`: also what hopefully does not happen, to try it. */
 export function suggestions(today: Today, asked: string[], rehearse: boolean): string[] {
@@ -15,7 +15,7 @@ export function suggestions(today: Today, asked: string[], rehearse: boolean): s
   const list = [
     toSend && (toSend.rounds === 1 ? 'Send the route out' : `Send the ${toSend.rounds} routes out`),
     late && 'Who is late, and what now?',
-    toPlan && `Plan the ${many(toPlan.count, 'open order')}`,
+    toPlan && (toPlan.count === 1 ? 'Plan the open order' : `Plan the ${toPlan.count} open orders`),
     rehearse && calm && `${first(calm.name)} is sick. Who takes the stops?`,
     missed && `Try ${missed.stop.name} again`,
     late && `Tell ${first(van(late.vanId)!.name)}’s customers it gets later`,

@@ -6,9 +6,9 @@
 .pb em { font-style: normal; color: var(--red); font-weight: 650; }
 
 /* Head: what the day looks like, and the one thing to do next */
-.pb-head { display: flex; justify-content: space-between; align-items: flex-end; gap: 20px; }
+.pb-head { display: flex; justify-content: space-between; align-items: flex-end; flex-wrap: wrap; gap: 12px 20px; }
 .pb-title { display: flex; align-items: center; gap: 12px; color: var(--t2); }
-.pb-title p { font: 600 14px/1.4 var(--fb); }
+.pb-title p { font: 600 14px/1.4 var(--fb); white-space: nowrap; }
 .pb-headline { font: 700 30px/1.15 var(--fd); letter-spacing: -.01em; margin-top: 2px !important; }
 .pb-headline[data-tone='good'] { color: var(--green); }
 .pb-headline[data-tone='bad'] { color: var(--red); }
@@ -16,7 +16,7 @@
 .pb-warn { color: var(--orange); }
 .pb-lost { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin: 0 !important; padding: 9px 9px 9px 16px !important; border: 1px solid var(--orange); border-radius: 12px; font-size: 15px; font-weight: 600; }
 .pb .pb-lost button { min-height: 34px; padding: 0 13px; border: 1px solid var(--border-strong); border-radius: 17px; background: var(--bg-card); font-size: 14px; font-weight: 600; }
-.pb-actions { display: flex; align-items: center; gap: 8px; }
+.pb-actions { display: flex; align-items: center; gap: 8px; margin-left: auto; }
 .pb-main { display: inline-flex; align-items: center; justify-content: center; gap: 9px; min-height: 48px; padding: 0 24px; border: 0; border-radius: 12px; background: var(--accent); color: var(--on-accent) !important; font-weight: 700 !important; font-size: 16px !important; }
 .pb-main:hover:not(:disabled) { background: var(--accent-h); }
 .pb-main:disabled { opacity: .75; }
@@ -259,3 +259,5 @@ body.pb-holding, body.pb-holding * { cursor: grabbing !important; }
 
 /* In the workspace a phone has its tabs below. */
 @media (max-width: 768px) { .shell .pb[data-narrow] .pb-actions { bottom: var(--tabbar-h); padding-bottom: 10px; } }
+/* Narrow on a desk, because something stands beside it: there is no thumb to come near. */
+@media (min-width: 769px) { .pb[data-narrow] .pb-actions { position: static; margin: 12px 0 0; padding: 0; border: 0; background: none; backdrop-filter: none; } }
