@@ -9,7 +9,7 @@ import type { LngLat } from '../map/index.js';
 export interface Seen { at: LngLat; from: LngLat; heading?: number; since: number }
 
 /** Anything here changes what the screen says. */
-const NEWS = ['delivery:event', 'route:status', 'dispatch:confirmed', 'dispatch:preview', 'orders:changed'];
+const NEWS = ['delivery:event', 'route:status', 'dispatch:changed', 'orders:changed'];
 
 /** The day as the server sees it, and where the vans are between two answers. */
 export function useToday() {

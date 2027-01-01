@@ -89,14 +89,13 @@ export async function getToday(tenantId: string, now = Date.now()): Promise<Toda
     const list = round ? onRounds.filter((o) => o.routeId === round.id) : [];
     const ahead = list.filter((o) => !['delivered', 'failed', 'returned'].includes(o.status));
 
-    // The estimate counts the time at the door; a customer waits for the van to arrive.
     const arrives = new Map<string, Date>();
     if (running && at && ahead.length) {
       const placed = ahead.filter((o) => o.deliveryLat && o.deliveryLng);
       const { stops } = await getOsrmETAs(round.id, [at[1], at[0]], placed.map((o) => ({
         orderId: o.id, sequence: o.stopSequence ?? 0, lat: Number(o.deliveryLat), lng: Number(o.deliveryLng), serviceDurationMinutes: o.serviceDurationMinutes ?? 4,
       })), vehicle?.type ?? 'van');
-      stops.forEach((s, i) => { if (s.etaMinutes !== null) arrives.set(s.orderId, new Date(now + (s.etaMinutes - (placed[i].serviceDurationMinutes ?? 4)) * MINUTE)); });
+      for (const s of stops) if (s.etaMinutes !== null) arrives.set(s.orderId, new Date(now + s.etaMinutes * MINUTE));
     }
     const stops = list.map((o) => stopOf(o, arrives.get(o.id) ?? null, now, running && o.id === ahead[0]?.id));
     for (const stop of stops) if (stop.late) needs.push({ kind: 'late', vanId: driver.id, stop });

@@ -46,9 +46,9 @@ describe('Mobile Responsive: CSS media queries', () => {
     expect(appCss).toContain('flex-direction: column');
   });
 
-  it('has mobile breakpoint for AI chat panel', () => {
-    expect(appCss).toContain('.ai-chat-panel');
-    expect(appCss).toContain('width: 100%');
+  it('Ask covers a phone from edge to edge', () => {
+    const phone = readSrc('./ask/ask.css').split('@media (max-width: 768px)')[1];
+    expect(phone).toContain('.talk { inset: 0;');
   });
 
   it('has mobile breakpoint for notification dropdown', () => {
@@ -109,11 +109,6 @@ describe('Mobile Responsive: Component class bindings', () => {
   it('DataTable sets minWidth for wide tables', () => {
     const dataTable = readSrc('./DataTable.tsx');
     expect(dataTable).toContain('minWidth');
-  });
-
-  it('AIChatPanel has mobile CSS class', () => {
-    const chat = readSrc('./AIChatPanel.tsx');
-    expect(chat).toContain('ai-chat-panel');
   });
 
   it('NotificationCenter has mobile CSS class', () => {

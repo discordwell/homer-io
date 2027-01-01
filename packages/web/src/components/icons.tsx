@@ -24,6 +24,10 @@ const DRAWN = {
   back: <path d="M14.5 6l-6 6 6 6" />,
   grow: <path d="M14 4.5h5.5V10M10 19.5H4.5V14M19.5 4.5 13 11M4.5 19.5 11 13" />,
   shrink: <path d="M19.5 10H14V4.5M4.5 14H10v5.5M14 10l6-6M10 14l-6 6" />,
+  send: <path d="M12 19V5M6 11l6-6 6 6" />,
+  speak: <><path d="M12 3.5a2.6 2.6 0 0 0-2.6 2.6v5.4a2.6 2.6 0 0 0 5.2 0V6.1A2.6 2.6 0 0 0 12 3.5z" /><path d="M6 11.2a6 6 0 0 0 12 0M12 17.2v3.3" /></>,
+  loud: <><path d="M4.5 9.5v5h3.2L12 18.5v-13L7.7 9.5z" /><path d="M15.5 9a4.2 4.2 0 0 1 0 6M18 6.5a7.8 7.8 0 0 1 0 11" /></>,
+  careful: <><path d="M12 4.5 3.8 19h16.4z" /><path d="M12 10.5v3.8M12 16.6v.1" /></>,
   ask: <><path d="M4 5.5h16v11H9.5L5.5 20v-3.5H4z" /><path d="M8.5 11h.1M12 11h.1M15.5 11h.1" /></>,
 } satisfies Record<string, ReactNode>;
 

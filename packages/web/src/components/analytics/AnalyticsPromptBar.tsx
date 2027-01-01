@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { C, F, alpha } from '../../theme.js';
-import { useNLOpsStore } from '../../stores/nlops.js';
+import { useAskStore } from '../../stores/ask.js';
 
 const SUGGESTIONS = [
   'What was my busiest day this week?',
@@ -10,8 +10,11 @@ const SUGGESTIONS = [
 ];
 
 export function AnalyticsPromptBar() {
-  const { setOpen, send } = useNLOpsStore();
+  const { status, setOpen, send } = useAskStore();
   const [input, setInput] = useState('');
+
+  // The prepared answers of a demo know today only, not the weeks before.
+  if (status?.answers !== 'model') return null;
 
   const handleSubmit = (text: string) => {
     const msg = text.trim() || input.trim();
@@ -39,7 +42,7 @@ export function AnalyticsPromptBar() {
             value={input}
             onChange={(e) => setInput(e.target.value)}
             onKeyDown={(e) => e.key === 'Enter' && handleSubmit(input)}
-            placeholder="Ask HOMER about your analytics..."
+            placeholder="Ask about these numbers"
             style={{
               flex: 1, background: 'transparent', border: 'none', outline: 'none',
               color: C.text, fontFamily: F.body, fontSize: 13, padding: '10px 0',

@@ -13,7 +13,7 @@ import type { NLOpsTool } from './types.js';
 const id = z.string().min(1);
 const LATE = 5 * 60;
 /** Below this, another order of the stops is not worth telling the driver. */
-const WORTH_IT = 3 * 60_000;
+const WORTH_IT = 5 * 60_000;
 
 interface Late { customer: string; minutes: number }
 
@@ -79,7 +79,7 @@ export const triggerAutoDispatch: NLOpsTool<z.infer<typeof autoDispatchSchema>, 
     const waiting = board.plan.left.length;
     return {
       title: waiting ? `Plan ${many(waiting, 'order')}` : 'Plan the day again',
-      lines: [...plan.vans.map((v) => `${first(v.driver)}: ${many(v.stops, 'stop')}, back at ${v.back}`), 'The drivers see it when you send it out.'],
+      lines: [...plan.vans.map((v) => `${first(v.driver)}: ${many(v.stops, 'stop')}, back at ${v.back}`), ...(plan.late.length ? [] : [IN_TIME]), 'The drivers see it when you send it out'],
       warning: warn(lateWarning(plan.late), plan.withoutVan.length > 0 && `No van can take ${list(plan.withoutVan, 3)}.`,
         plan.withoutPlace.length > 0 && `Not on the map: ${list(plan.withoutPlace, 3)}.`),
       yes: 'Plan it',
@@ -122,7 +122,7 @@ export const sendOut: NLOpsTool<z.infer<typeof nothingSchema>, SentOut> = {
     if (routes.length === 0) throw new HttpError(422, 'No route waits to be sent out.');
     return {
       title: `Send out ${many(routes.length, 'route')}`,
-      lines: [...routes.map((r) => `${first(r.driver)}: ${many(r.stops, 'stop')}${r.leaves ? `, leaves at ${r.leaves}` : ''}`), 'The drivers see it on their phones at once.'],
+      lines: [...routes.map((r) => `${first(r.driver)}: ${many(r.stops, 'stop')}${r.leaves ? `, leaves at ${r.leaves}` : ''}`), 'The drivers see it on their phones at once'],
       yes: 'Send out',
     };
   },
@@ -149,7 +149,8 @@ function handedOver(result: HandOver | null, shop: Shop): HandedOver {
   };
 }
 
-const takesLine = (t: HandedOver['takes'][number]) => `${first(t.driver)} takes ${t.stops.length > 2 ? many(t.stops.length, 'stop') : list(t.stops)}, back at ${t.back}`;
+const takesLine = (t: HandedOver['takes'][number]) => `${first(t.driver)} takes ${many(t.stops.length, 'stop')}, back at ${t.back}`;
+const IN_TIME = 'Nobody gets it late';
 const notTaken = (left: string[]) => left.length > 0 && `Nobody can take ${list(left, 3)}. ${left.length === 1 ? 'That order goes' : 'They go'} back to the orders to plan.`;
 
 async function nameOf(tenantId: string, driverId: string): Promise<string> {
@@ -178,14 +179,14 @@ export const takeDriverOff: NLOpsTool<z.infer<typeof takeDriverOffSchema>, Drive
     : takes.length ? `${first(driver)} is off, ${list(takes.map((t) => first(t.driver)))} ${takes.length === 1 ? 'takes' : 'take'} over` : `${first(driver)} is off today`),
   async preview({ driverId, back }, ctx) {
     const name = first(await nameOf(ctx.tenantId, driverId));
-    if (back) return { title: `${name} works again today`, lines: [`${name} can get stops again. What the others took stays with them.`], yes: `Put ${name} back` };
+    if (back) return { title: `${name} works again today`, lines: [`${name} can get stops again, what the others took stays with them`], yes: `Put ${name} back` };
     const { stopsToCome, previewHandOver } = await import('../../../modules/dispatch/hand-over.js');
     const ids = await stopsToCome(ctx.tenantId, driverId);
-    if (ids.length === 0) return { title: `${name} is off today`, lines: ['There is nothing to hand over.'], yes: `Take ${name} off` };
+    if (ids.length === 0) return { title: `${name} is off today`, lines: ['There is nothing to hand over'], yes: `Take ${name} off` };
     const found = handedOver(await previewHandOver(ctx.tenantId, { ids, except: driverId }), ctx);
     return {
       title: `${name} is off, ${many(ids.length, 'stop')} to hand over`,
-      lines: [...(found.parcelsBackAt ? [`${name} brings the parcels back to the shop by ${found.parcelsBackAt}`] : []), ...found.takes.map(takesLine)],
+      lines: [...(found.parcelsBackAt ? [`${name} brings the parcels back to the shop by ${found.parcelsBackAt}`] : []), ...found.takes.map(takesLine), ...(found.takes.length && !found.late.length ? [IN_TIME] : [])],
       warning: warn(lateWarning(found.late), notTaken(found.left)),
       yes: found.takes.length ? 'Hand over' : `Take ${name} off`,
     };
@@ -223,15 +224,15 @@ export const moveStops: NLOpsTool<z.infer<typeof moveStopsSchema>, HandedOver & 
   riskLevel: 'destructive',
   requiredRole: 'dispatcher',
   doing: () => 'Handing the stops over',
-  did: ({ driver, takes }) => (takes.length ? `${first(driver)} takes ${takes[0].stops.length > 2 ? many(takes[0].stops.length, 'stop') : list(takes[0].stops)}` : `${first(driver)} could not take it`),
+  did: ({ driver, takes }) => (takes.length ? `${first(driver)} takes ${takes[0].stops.length > 2 ? many(takes[0].stops.length, 'stop') : `it to ${list(takes[0].stops)}`}` : `${first(driver)} could not take it`),
   async preview({ orderIds, driverId }, ctx) {
     const { previewHandOver } = await import('../../../modules/dispatch/hand-over.js');
     const [name, result] = await Promise.all([nameOf(ctx.tenantId, driverId), previewHandOver(ctx.tenantId, { ids: orderIds, to: driverId })]);
     const found = handedOver(result, ctx);
     if (found.takes.length === 0) throw new HttpError(422, `${first(name)} cannot take that today.`);
     return {
-      title: `${first(name)} takes ${list(found.takes[0].stops, 2)}`,
-      lines: [...(found.parcelsBackAt ? [`The parcels come back to the shop by ${found.parcelsBackAt}`] : []), `${first(name)} is back at ${found.takes[0].back}`],
+      title: `${first(name)} takes the ${orderIds.length === 1 ? 'order' : 'orders'} for ${list(found.takes[0].stops, 2)}`,
+      lines: [...(found.parcelsBackAt ? [`The parcels come back to the shop by ${found.parcelsBackAt}`] : []), `${first(name)} is back at ${found.takes[0].back}`, ...(found.late.length ? [] : [IN_TIME])],
       warning: warn(lateWarning(found.late), notTaken(found.left)),
       yes: 'Hand over',
     };
@@ -280,17 +281,18 @@ export const optimizeRoute: NLOpsTool<z.infer<typeof optimizeRouteSchema>, Reord
     const helped = lateNow.map((v) => better.after.find((a) => a.customer === v.customer)!).filter((a, i) => lateNow[i].at.getTime() - a.at.getTime() >= WORTH_IT);
     // A shorter way is no help to somebody who waits.
     if (lateNow.length && !helped.length) throw new HttpError(422, `No other order of ${name} gets there much sooner.`);
+    const others = lateThen.filter((v) => !helped.some((h) => h.customer === v.customer));
     const next = better.after[0];
     const shorter = Math.round(better.saves) > 200 && `${far(better.saves / 1000, ctx)} less to drive`;
     return {
       title: `Change the order of ${name}`,
       lines: [
-        ...helped.map((v) => `${v.customer} gets it at ${clock(v.at, ctx)}${v.late * 60 > LATE ? '' : ', in time'}`),
+        ...helped.map((v) => `${v.customer} gets it at ${clock(v.at, ctx)}, ${v.late * 60 > LATE ? `${minutes(v.late)} late` : 'in time'}`),
         ...(next.customer === better.before[0].customer || helped.some((v) => v.customer === next.customer) ? [] : [`The next stop is ${next.customer}`]),
         ...(shorter ? [shorter] : []),
-        ...(lateThen.length === 0 ? ['Nobody gets it late'] : []),
+        ...(others.length === 0 && helped.length ? ['Nobody else gets it late'] : others.length === 0 ? [IN_TIME] : []),
       ],
-      warning: lateWarning(lateThen.map((v) => ({ customer: v.customer, minutes: v.late }))),
+      warning: lateWarning(others.map((v) => ({ customer: v.customer, minutes: v.late }))),
       yes: 'Change it',
     };
   },
@@ -463,7 +465,7 @@ export const textRunningLate: NLOpsTool<z.infer<typeof textRunningLateSchema>, {
     const [one] = messages;
     return {
       title: `Tell ${many(messages.length, 'customer')} of ${first(driver)}`,
-      lines: [`“${one.body.replace(/\s*See where it is:.*$/, '')}”`, messages.length > 1 ? 'Each gets their own time and a link to follow it.' : 'With a link to follow it.'],
+      lines: [`“${one.body.replace(/\s*See where it is:.*$/, '')}”`, messages.length > 1 ? 'Each with their own time and a link to follow it' : 'With a link to follow it'],
       warning: cannotReach.length ? `No phone number for ${list(cannotReach, 3)}.` : undefined,
       yes: messages.length === 1 ? 'Send it' : `Send ${messages.length}`,
     };

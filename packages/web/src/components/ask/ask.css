@@ -1,0 +1,89 @@
+/* Ask: beside the page on a desk, over it on a phone. */
+.talk { position: fixed; z-index: 80; top: var(--topnav-h); right: 0; bottom: 0; width: 400px; display: flex; flex-direction: column; background: var(--bg2); border-left: 1px solid var(--border2); color: var(--t1); font-family: var(--fb); animation: talk-in .18s ease-out; }
+@keyframes talk-in { from { transform: translateX(24px); opacity: 0; } }
+.talk button { font-family: var(--fb); cursor: pointer; }
+.talk :is(button, a):focus-visible { outline: 2px solid var(--accent-text); outline-offset: 2px; }
+.talk p, .talk h2, .talk h3, .talk ul { margin: 0; padding: 0; }
+.talk ul { list-style: none; }
+
+.talk-head { display: flex; align-items: center; gap: 4px; flex: none; min-height: 56px; padding: 0 8px 0 20px; }
+.talk-head h2 { flex: 1; font: 700 18px/1 var(--fd); }
+.talk-icon, .talk-clear { display: grid; place-items: center; min-width: 44px; height: 44px; border: 0; border-radius: 11px; background: none; color: var(--t2); }
+.talk-icon:hover, .talk-clear:hover { color: var(--t1); background: rgba(var(--t2-rgb), .12); }
+.talk-icon[aria-pressed='true'] { color: var(--accent-text); background: var(--accent-bg); }
+.talk-clear { padding: 0 12px; font-size: 14px; font-weight: 600; }
+
+.talk-body { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 20px; overflow-y: auto; overscroll-behavior: contain; padding: 8px 20px 16px; scrollbar-width: thin; }
+.talk-start { display: grid; gap: 14px; }
+.talk-start h3 { font: 700 26px/1.15 var(--fd); }
+
+.talk-ideas { display: grid; gap: 8px; }
+.talk-ideas button { width: 100%; min-height: 54px; padding: 12px 16px; border: 1px solid var(--border); border-radius: 14px; background: none; color: var(--t1); font-size: 16px; font-weight: 500; line-height: 1.3; text-align: left; }
+.talk-ideas button:hover { border-color: var(--accent); background: var(--accent-bg); }
+.talk-ideas[data-small] { display: flex; flex-wrap: wrap; }
+.talk-ideas[data-small] button { min-height: 44px; padding: 8px 14px; border-radius: 22px; font-size: 14.5px; }
+
+.talk-turn { display: grid; gap: 10px; justify-items: start; }
+.talk-turn + .talk-turn { margin-top: 28px; }
+.talk-question { justify-self: end; max-width: 86%; padding: 9px 15px !important; border-radius: 18px 18px 5px 18px; background: rgba(var(--t2-rgb), .16); font-size: 15.5px; line-height: 1.4; overflow-wrap: anywhere; }
+.talk-step { display: flex; align-items: center; gap: 8px; font-size: 13px; line-height: 1.4; color: var(--t2); }
+.talk-step i { width: 12px; height: 12px; border-radius: 50%; border: 2px solid var(--border-strong); border-top-color: var(--accent); animation: talk-turn .8s linear infinite; }
+@keyframes talk-turn { to { transform: rotate(360deg); } }
+.talk-answer { font-size: 16.5px; line-height: 1.5; white-space: pre-line; overflow-wrap: anywhere; }
+.talk-answer a { color: var(--accent-text); font-weight: 600; white-space: nowrap; }
+
+.talk-card { justify-self: stretch; display: grid; gap: 10px; padding: 16px; border: 1px solid rgba(var(--accent-rgb), .5); border-radius: 16px; background: var(--accent-bg); }
+.talk-card strong { font-size: 17px; font-weight: 700; line-height: 1.3; }
+.talk-card ul { display: grid; gap: 5px; }
+.talk-card li { font-size: 15px; line-height: 1.45; color: var(--t2); }
+.talk-warning { display: flex; gap: 8px; font-size: 15px; line-height: 1.4; color: var(--red); }
+.talk-warning svg { flex: none; margin-top: 2px; }
+.talk-card div { display: flex; gap: 8px; margin-top: 4px; }
+.talk-card button { min-height: 48px; padding: 0 16px; border: 0; border-radius: 12px; font-size: 15.5px; font-weight: 600; }
+.talk-card .yes { flex: 1; background: var(--accent); color: var(--on-accent); }
+.talk-card .yes:hover { background: var(--accent-h); }
+.talk-card .no { background: rgba(var(--t2-rgb), .14); color: var(--t1); }
+
+.talk-result { justify-self: stretch; display: flex; align-items: center; gap: 10px; min-height: 48px; padding: 4px 6px 4px 14px !important; border-radius: 12px; background: rgba(var(--red-rgb), .09); color: var(--red); font-size: 15px; font-weight: 600; line-height: 1.35; }
+.talk-result svg { flex: none; }
+.talk-result span { flex: 1; color: var(--t1); padding: 6px 0; }
+.talk-result em { display: block; font-style: normal; font-weight: 400; font-size: 13.5px; color: var(--t2); }
+.talk-result[data-ok] { background: rgba(var(--green-rgb), .1); color: var(--green); }
+.talk-result[data-undone] { background: none; color: var(--t2); }
+.talk-result[data-undone] span { color: var(--t2); font-weight: 500; }
+.talk-undo { flex: none; min-height: 40px; padding: 0 14px; border: 0; border-radius: 10px; background: rgba(var(--t2-rgb), .16); color: var(--t1); font-size: 14px; font-weight: 600; }
+.talk-undo:disabled { opacity: .5; }
+
+.talk-no { font-size: 14px; color: var(--t2); }
+.talk-trouble { font-size: 15px; line-height: 1.45; color: var(--red); }
+.talk-trouble button { border: 0; background: none; padding: 8px 4px; color: var(--t1); font-size: 15px; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
+.talk-view { display: inline-flex; align-items: center; gap: 4px; min-height: 44px; margin: -4px 0; padding: 0; border: 0; background: none; color: var(--accent-text); font-size: 15px; font-weight: 600; }
+
+.talk-foot { flex: none; padding: 8px 16px calc(12px + env(safe-area-inset-bottom)); }
+.talk-foot form { display: flex; align-items: center; min-height: 54px; border: 1px solid var(--border-strong); border-radius: 27px; background: var(--bg); }
+.talk-foot form:focus-within { border-color: var(--accent); }
+.talk-foot input { flex: 1; min-width: 0; height: 52px; padding: 0 4px 0 20px; border: 0; outline: 0; background: none; color: var(--t1); font: 400 16px var(--fb); }
+.talk-foot input::placeholder { color: var(--t2); }
+.talk-foot form button { display: grid; place-items: center; flex: none; width: 42px; height: 42px; margin-right: 6px; border: 0; border-radius: 50%; }
+.talk-send { background: var(--accent); color: var(--on-accent); }
+.talk-send:disabled { background: none; color: var(--t3); cursor: default; }
+.talk-mic { background: none; color: var(--t2); }
+.talk-mic[data-on] { background: var(--red); color: #fff; }
+.talk-note { margin-top: 8px !important; text-align: center; font-size: 12px; color: var(--t2); }
+
+.talk-nokey { display: grid; gap: 12px; padding: 8px 20px; }
+.talk-nokey h3 { font: 700 22px/1.2 var(--fd); }
+.talk-nokey p { font-size: 15.5px; line-height: 1.5; color: var(--t2); }
+.talk-nokey pre { margin: 0; padding: 12px 14px; border-radius: 10px; background: var(--bg); font-size: 14px; }
+
+@media (min-width: 1100px) {
+  .shell:has(> .talk) .dashboard-main { margin-right: 400px; }
+}
+@media (max-width: 1099px) { .talk { box-shadow: var(--shadow-lg); } }
+@media (max-width: 768px) {
+  .talk { inset: 0; width: auto; z-index: 1000; border: 0; animation-name: talk-up; }
+  @keyframes talk-up { from { transform: translateY(24px); opacity: 0; } }
+  /* Under the thumb. */
+  .talk-body[data-empty] { justify-content: flex-end; }
+}
+@media (prefers-reduced-motion: reduce) { .talk { animation: none; } }

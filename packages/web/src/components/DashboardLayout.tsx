@@ -2,13 +2,13 @@ import { useState, useEffect, useCallback } from 'react';
 import { Outlet, Link, useLocation } from 'react-router-dom';
 import { Icon } from './icons.js';
 import { Sidebar, TabBar } from './Sidebar.js';
-import { AIChatPanel } from './AIChatPanel.js';
+import { AskPanel } from './ask/AskPanel.js';
 import { NotificationCenter } from './NotificationCenter.js';
 import { ThemeToggle } from './ThemeToggle.js';
 import { SubscriptionBanner } from './SubscriptionBanner.js';
 import { BillingBlockedModal } from './BillingBlockedModal.js';
 import { useAuthStore } from '../stores/auth.js';
-import { useNLOpsStore } from '../stores/nlops.js';
+import { useAskStore } from '../stores/ask.js';
 
 function useIsMobile(breakpoint = 768) {
   const [isMobile, setIsMobile] = useState(() =>
@@ -31,9 +31,17 @@ export function DashboardLayout() {
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
   const user = useAuthStore((s) => s.user);
-  const toggleAssistant = useNLOpsStore((s) => s.toggle);
+  const { status, open: asking, setOpen: setAsking, loadStatus, clear } = useAskStore();
+  // Without anybody who answers, only the owner can do something about it.
+  const canAsk = !!status && (status.answers !== 'none' || user?.role === 'owner');
   const isMobile = useIsMobile();
   const location = useLocation();
+
+  // What was asked belongs to who asked it.
+  useEffect(() => {
+    void loadStatus();
+    return () => { setAsking(false); clear(); };
+  }, [user?.id, loadStatus, setAsking, clear]);
 
   // Close mobile sidebar on route change — adjust state during render.
   const [seenPath, setSeenPath] = useState(location.pathname);
@@ -76,7 +84,7 @@ export function DashboardLayout() {
         </Link>
         {user?.isDemo && <span className="topnav-demo">Demo</span>}
         <div className="topnav-right">
-          <button type="button" className="topnav-ask" onClick={toggleAssistant}><Icon name="ask" /><span>Ask</span></button>
+          {canAsk && <button type="button" className="topnav-ask" aria-expanded={asking} onClick={() => setAsking(!asking)}><Icon name="ask" /><span>Ask</span></button>}
           <ThemeToggle compact />
           <NotificationCenter />
         </div>
@@ -99,7 +107,7 @@ export function DashboardLayout() {
 
       {isMobile && <TabBar onMore={handleSidebarToggle} moreOpen={mobileSidebarOpen} />}
 
-      <AIChatPanel />
+      <AskPanel />
       <BillingBlockedModal />
     </div>
   );

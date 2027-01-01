@@ -82,18 +82,19 @@ function refreshAccessToken(refreshToken: string): Promise<string | null> {
   return pendingRefresh;
 }
 
-async function request<T>(
+/** The answer of the server when it is a good one. Signs in again once when the session has run out. */
+async function respond(
   path: string,
   options: RequestInit = {},
   // Internal guard: once true, a 401 response will NOT trigger another
   // refresh attempt for this request. Prevents infinite refresh loops.
   alreadyRetried = false,
-): Promise<T> {
+): Promise<Response> {
   const { accessToken } = useAuthStore.getState();
 
   const headers: Record<string, string> = {
     // Announcing JSON and sending nothing is a bad request to the server.
-    ...(options.body ? { 'Content-Type': 'application/json' } : {}),
+    ...(typeof options.body === 'string' ? { 'Content-Type': 'application/json' } : {}),
     ...options.headers as Record<string, string>,
   };
 
@@ -119,7 +120,7 @@ async function request<T>(
       throw new ApiError('Unauthorized', 401);
     }
     // Retry the original request exactly once with the fresh token.
-    return request<T>(path, options, true);
+    return respond(path, options, true);
   }
 
   if (res.status === 402) {
@@ -130,11 +131,30 @@ async function request<T>(
 
   if (!res.ok) {
     const err = await res.json().catch(() => ({ message: res.statusText }));
-    throw new ApiError(err.message || res.statusText, res.status);
+    throw new ApiError(err.message || err.error || res.statusText, res.status);
   }
+  return res;
+}
 
+async function request<T>(path: string, options?: RequestInit): Promise<T> {
+  const res = await respond(path, options);
   if (res.status === 204) return undefined as T;
   return res.json();
+}
+
+/** Asks for a stream of events and hands each over when it comes. */
+async function listen<T>(path: string, body: unknown, onEvent: (event: T) => void, signal?: AbortSignal): Promise<void> {
+  const res = await respond(path, { method: 'POST', body: JSON.stringify(body), signal });
+  const reader = res.body!.pipeThrough(new TextDecoderStream()).getReader();
+  let text = '';
+  for (;;) {
+    const { done, value } = await reader.read().catch(() => { throw signal?.aborted ? new DOMException('Stopped', 'AbortError') : new NoNetError(); });
+    if (done) return;
+    text += value;
+    const lines = text.split('\n');
+    text = lines.pop()!;
+    for (const line of lines) if (line.startsWith('data: ')) onEvent(JSON.parse(line.slice(6)) as T);
+  }
 }
 
 export const api = {
@@ -146,19 +166,7 @@ export const api = {
   patch: <T>(path: string, body?: unknown) =>
     request<T>(path, { method: 'PATCH', body: body ? JSON.stringify(body) : undefined }),
   delete: <T>(path: string) => request<T>(path, { method: 'DELETE' }),
-  upload: async <T>(path: string, formData: FormData): Promise<T> => {
-    const { accessToken } = useAuthStore.getState();
-    const headers: Record<string, string> = {};
-    if (accessToken) {
-      headers['Authorization'] = `Bearer ${accessToken}`;
-    }
-    // Do NOT set Content-Type — the browser will set it with the boundary for multipart
-    const res = await fetch(`${API_BASE}${path}`, { method: 'POST', headers, body: formData });
-    if (!res.ok) {
-      const err = await res.json().catch(() => ({ message: res.statusText }));
-      throw new Error(err.message || res.statusText);
-    }
-    if (res.status === 204) return undefined as T;
-    return res.json();
-  },
+  // The browser says what it is, with the boundary between the parts.
+  upload: <T>(path: string, formData: FormData) => request<T>(path, { method: 'POST', body: formData }),
+  listen,
 };

@@ -881,18 +881,6 @@ h1, h2, h3, h4, h5, h6 {
   }
 }
 
-/* ---- Mobile Responsive: AI Chat Panel ---- */
-
-@media (max-width: 768px) {
-  .ai-chat-panel {
-    position: fixed !important;
-    inset: 0 !important;
-    width: 100% !important;
-    z-index: 1000 !important;
-    border-left: none !important;
-  }
-}
-
 /* ---- Mobile Responsive: Notification Center ---- */
 
 @media (max-width: 480px) {

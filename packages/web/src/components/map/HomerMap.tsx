@@ -60,6 +60,7 @@ export default function HomerMap({
   const theme = useThemeStore((s) => s.resolved);
 
   const fitted = useRef<string | null>(null);
+  const inView = useRef<{ points: Parameters<HomerMapHandle['fit']>[0]; opts: Parameters<HomerMapHandle['fit']>[1] } | null>(null);
   const latest = useRef({ routes, stops, preview, onStopClick, onVanClick, onMapClick, padding, maxFitZoom });
   useEffect(() => {
     latest.current = { routes, stops, preview, onStopClick, onVanClick, onMapClick, padding, maxFitZoom };
@@ -125,6 +126,15 @@ export default function HomerMap({
     map.on('mousemove', 'hm-stop', () => { if (latest.current.onStopClick) map.getCanvas().style.cursor = 'pointer'; });
     map.on('mouseleave', 'hm-stop', () => { map.getCanvas().style.cursor = ''; });
 
+    // What was fitted stays in view when the map gets another size, until somebody moves it by hand.
+    let width = box.clientWidth;
+    map.on('movestart', (e) => { if (e.originalEvent) inView.current = null; });
+    map.on('resize', () => {
+      if (Math.abs(box.clientWidth - width) < 80) return;
+      width = box.clientWidth;
+      if (inView.current) fit(inView.current.points, { ...inView.current.opts, animate: true });
+    });
+
     const markers = vanMarkers.current;
     return () => {
       markers.forEach((m) => m.remove());
@@ -180,6 +190,7 @@ export default function HomerMap({
   const fit: HomerMapHandle['fit'] = (points, opts = {}) => {
     const map = mapRef.current;
     if (!map || points.length === 0) return;
+    inView.current = { points, opts };
     const bounds = points.reduce((b, p) => b.extend(p), new maplibregl.LngLatBounds(points[0], points[0]));
     const box = map.getContainer().getBoundingClientRect();
     const wanted = latest.current.padding;

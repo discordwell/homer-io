@@ -1,6 +1,6 @@
 import { C, F } from '../../theme.js';
 import type { Insight } from '@homer-io/shared';
-import { useNLOpsStore } from '../../stores/nlops.js';
+import { useAskStore } from '../../stores/ask.js';
 
 interface InsightCardProps {
   insight: Insight;
@@ -14,7 +14,7 @@ const TYPE_CONFIG: Record<string, { borderColor: string; icon: string }> = {
 };
 
 export function InsightCard({ insight }: InsightCardProps) {
-  const { setOpen, send } = useNLOpsStore();
+  const { status, setOpen, send } = useAskStore();
   const config = TYPE_CONFIG[insight.type] ?? TYPE_CONFIG.suggestion;
 
   const handleAsk = () => {
@@ -39,7 +39,7 @@ export function InsightCard({ insight }: InsightCardProps) {
       <div style={{ fontSize: 12, color: C.dim, fontFamily: F.body, lineHeight: 1.5, marginBottom: 10 }}>
         {insight.detail}
       </div>
-      {insight.action?.type === 'copilot_query' && (
+      {insight.action?.type === 'copilot_query' && status?.answers === 'model' && (
         <button
           onClick={handleAsk}
           style={{
@@ -51,7 +51,7 @@ export function InsightCard({ insight }: InsightCardProps) {
           onMouseOver={(e) => e.currentTarget.style.background = `${C.bg3}`}
           onMouseOut={(e) => e.currentTarget.style.background = 'transparent'}
         >
-          Ask HOMER
+          Ask about it
         </button>
       )}
     </div>
