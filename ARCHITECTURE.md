@@ -310,27 +310,11 @@ and is dropped silently.
 
 ### Colors outside CSS (maps)
 
-Browsers **do** resolve `var()` in SVG presentation attributes, so ordinary
-inline SVG and recharts pick up tokens normally. Two things do not, and read
-literal hex from a theme-keyed table instead:
-
-- **Canvas 2D** — `fillStyle`/`strokeStyle` are parsed without CSS context, so a
-  `var()` string is rejected and the shape paints black.
-- **MapLibre style specs** — read by the GL renderer, not CSS.
-
-Map code routes all paint through these tables regardless of layer type, since
-Leaflet may switch between its SVG and Canvas renderers:
-
-- `src/map-theme.ts` — Leaflet basemap tiles (Carto dark/light) and vector
-  colors, via `useMapPalette()`. Tiles swap with `setUrl()` rather than
-  recreating the map, so pan/zoom survives a theme change.
-- `components/landing-v2/maplibreStyle.ts` — hero basemap paint, repainted via
-  `applyHeroPaint()` (`setPaintProperty`, not `setStyle`, which would strand the
-  driver animation).
-- `components/landing-v2/BayAreaMap.tsx` — the SVG fallback hero map (mirrors
-  the MapLibre ramp value-for-value).
-- `components/landing-v2/driverAnimator.ts` — the Canvas driver dots on the
-  hero; recolored via `setTheme()` on a theme change.
+The map is painted by the GL renderer, which does not read CSS variables. Its
+colors are literal and live in two files of `components/map/`:
+`basemap-style.ts` (streets, water, names, light and dark) and
+`overlay-style.ts` (routes and stops). The vans and pins are HTML and use
+tokens. `van-colors.ts` gives a van its color, everywhere the same.
 
 ### Guardrails
 
@@ -351,21 +335,25 @@ Theme is stored per-device in `localStorage`, not on the user account.
 
 ## Frontend Routes
 
-Nested under `DashboardLayout` with sidebar navigation:
 
 ```
+/                         → the front page, with a shop's demo morning running behind it
+/demo?shop=&at=           → DemoPage: the live morning, no sign-in, no server
 /login                    → LoginPage
 /register                 → RegisterPage
+/enter?as=EMAIL           → opens a demo workspace
 /track/:orderId           → TrackingPage, from its own small entry track.html (no auth, no app around it)
-/dashboard                → DashboardPage (KPIs + recent orders)
-/dashboard/live           → LiveMapPage (real-time fleet tracking)
-/dashboard/fleet/vehicles → VehiclesPage (CRUD table)
-/dashboard/fleet/drivers  → DriversPage (CRUD table + status filters)
-/dashboard/orders         → OrdersPage (CRUD table + CSV import)
-/dashboard/routes         → RoutesPage (days, each opens to its routes)
-/dashboard/routes/:id     → RouteDetailPage (one route: map, stops with promised and actual times, proof)
-/dashboard/analytics      → AnalyticsPage (charts + leaderboard)
-/dashboard/settings       → SettingsPage (org, team, billing, integrations, API keys, notifications, webhooks)
+/dashboard                → TodayPage: what needs a person now, and the vans on the map
+/dashboard/dispatch       → DispatchPage: the plan board
+/dashboard/orders         → OrdersPage: list, one order, new order, from a file, pin on the map
+/dashboard/routes         → RoutesPage: days, each opens to its routes
+/dashboard/routes/:id     → RouteDetailPage: one route with its map, promised and actual times, proof
+/dashboard/messages       → MessagesPage
+/dashboard/fleet/vehicles → VehiclesPage
+/dashboard/fleet/drivers  → DriversPage (also makes a driver's phone link)
+/dashboard/analytics      → AnalyticsPage
+/dashboard/migrate        → MigrationPage
+/dashboard/settings       → SettingsPage
 ```
 
 ### Driver PWA Routes (Phase 3)
@@ -375,19 +363,42 @@ One page with a tab bar at the bottom:
 /join/:code               → JoinPage (a driver's link from the office)
 ```
 
-## Component Library
+## How the main pieces work
 
-55+ shared components in `packages/web/src/components/`:
+**Planning** (`packages/shared/src/planning`). Server, browser and demo use the
+same code. `solvePlan` decides which van takes which stop and in which order:
+it takes strings of neighboring stops out and puts each back at its cheapest
+place, thousands of times (Slack Induction by String Removals), and keeps
+promised times, shifts, loads, needs and hand-placed stops. `timeRoute` says
+when a van is where, `bestMove` and `comparePlans` what a change costs.
+`scripts/routes-bench` measures it against PyVRP on real street times.
 
-**Core UI:** Badge, Pill, Bar, KPICard, FormField, SelectField, Modal, DataTable, EmptyState, Toast, LoadingSpinner, ConfirmDialog, EtaBadge, SubscriptionBanner
-**Layout:** Sidebar, DashboardLayout, AIChatPanel, NotificationCenter, NotificationItem
-**Maps:** RouteMap, AddressSearch, LiveFleetMap, DriverMarker, DeliveryEventFeed
-**Analytics:** TrendChart, DriverLeaderboard, RouteEfficiencyCard, CarbonDashboard, ReportDownload
-**Settings:** OrganizationTab, TeamTab, BillingTab, PlanSelector, IntegrationsTab, IntegrationConnectForm, IntegrationDetailPanel, ApiKeysTab, NotificationsTab, NotificationTemplateEditor, CustomerNotificationLog, WebhooksTab, WebhookEndpointForm, WebhookDeliveryLog
-**Public Tracking:** TrackingView (the whole page, all data by props), Street (the picture), TrackingMap
-**Import:** CsvImportWizard
-**Driver PWA:** DriverLayout, BottomTabBar, StopCard, NavigateButton, SignaturePad, PhotoCapture, PODFlow, DeliveryFailureFlow, PODViewer
-**Dispatch:** AutoDispatchPanel, DispatchPreview
+**The plan board** (`components/plan`). `PlanBoard` takes everything by props;
+`pages/Dispatch.tsx` fetches and saves (`/api/dispatch/day`, `/plan`, `/send`),
+the demo gives it an invented day.
+
+**Places** (`lib/find-place.ts`, `modules/orders/places.ts`). An order without
+coordinates gets them from the US Census geocoder, or a Nominatim named in
+`GEOCODER`, when it comes in or when somebody opens the plan. Only the address
+is sent. What is not found gets a pin by hand.
+
+**The map** (`components/map`). `MapView` is the only map: MapLibre over
+OpenFreeMap's vector tiles, no key. To host the tiles yourself change one
+address in `basemap-style.ts`.
+
+**The demo** (`packages/web/src/demo`). `day.ts` plays a shop's whole morning at
+once as a pure function of the choices made; `now.ts` shows any moment of it.
+The streets come from `scripts/demo`, made once with OSRM. Demo workspaces of
+signed-in visitors live on the server instead (`modules/demo`): their vans
+drive through the same code paths as real ones while somebody looks.
+
+**The driver's phone** (`components/driver`, `stores/driver.ts`). Every action
+goes into an outbox on the phone and is sent in order, each once, when there is
+a net. The server takes repeats and the time of the tap.
+
+**The customer's page** (`components/tracking`, `modules/public`). Whoever has
+the link is not signed in: first names only, no gift message before delivery,
+no other customer's address, the van only while it is on its way.
 
 ## State Management (Zustand)
 
@@ -544,7 +555,6 @@ Each tenant gets a free monthly quota. Beyond that, enable "Pay-as-you-go" toggl
 - **Route Templates:** CRUD + cron-based recurring generation via `cron-parser`
 - **Batch Operations:** Bulk status update + route assignment (max 100 orders), fleet batch import
 - **Messaging:** Driver-dispatcher chat (cursor-based, Socket.IO broadcast, unread badge)
-- **Dispatch Board:** Kanban drag-and-drop with HTML5 DnD API
 
 ### GDPR & Observability
 - **Data Export:** Full tenant data as JSON (queued via BullMQ, 7-day expiry)

@@ -22,7 +22,7 @@ const NIGHT = 4 * HOUR;
 /** Everything the first screen shows, in one answer. */
 export async function getToday(tenantId: string, now = Date.now()): Promise<Today> {
   const [[tenant], team, rounds, [toPlan]] = await Promise.all([
-    db.select({ name: tenants.name, settings: tenants.settings, timezone: tenants.timezone, set: orgSettings.timezone }).from(tenants)
+    db.select({ name: tenants.name, settings: tenants.settings, timezone: tenants.timezone, set: orgSettings.timezone, branding: orgSettings.branding }).from(tenants)
       .leftJoin(orgSettings, eq(orgSettings.tenantId, tenants.id)).where(eq(tenants.id, tenantId)).limit(1),
     db.select({ driver: drivers, vehicle: { name: vehicles.name, type: vehicles.type } }).from(drivers)
       .leftJoin(vehicles, eq(drivers.currentVehicleId, vehicles.id))
@@ -90,7 +90,7 @@ export async function getToday(tenantId: string, now = Date.now()): Promise<Toda
 
   const depot = (tenant.settings as DaySettings | null)?.depot;
   return {
-    shop: { name: tenant.name, at: depot ? [depot.lng, depot.lat] : null, timezone },
+    shop: { name: (tenant.branding as { companyName?: string } | null)?.companyName || tenant.name, at: depot ? [depot.lng, depot.lat] : null, timezone },
     vans,
     needs,
     delivered: ended.filter((e) => e.order.status === 'delivered').length,

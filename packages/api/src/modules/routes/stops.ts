@@ -51,6 +51,5 @@ export async function arrivals(routeId: string, van: [lng: number, lat: number],
   const points = placed.map((o) => ({ orderId: o.id, sequence: o.stopSequence ?? 0, lat: Number(o.deliveryLat), lng: Number(o.deliveryLng), serviceDurationMinutes: door(o) }));
   if (home) points.push({ orderId: HOME, sequence: points.length + 1, lat: home[1], lng: home[0], serviceDurationMinutes: 0 });
   const { stops } = await getOsrmETAs(routeId, [van[1], van[0]], points, vehicleType);
-  // The estimate counts the time at the door; a customer waits for the van to arrive.
-  return new Map(stops.flatMap((s, i) => (s.etaMinutes === null ? [] : [[s.orderId, new Date(now + (s.etaMinutes - points[i].serviceDurationMinutes) * MINUTE)] as const])));
+  return new Map(stops.flatMap((s) => (s.etaMinutes === null ? [] : [[s.orderId, new Date(now + s.etaMinutes * MINUTE)] as const])));
 }

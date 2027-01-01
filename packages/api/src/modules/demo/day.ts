@@ -63,7 +63,7 @@ export async function startDay(tenantId: string, now = Date.now()): Promise<void
   ]);
   const busy = new Set(active.map((r) => r.driverId));
   // A driver with an account of their own drives for real.
-  const free = fleet.filter((d) => !busy.has(d.id) && !d.userId);
+  const free = fleet.filter((d) => !busy.has(d.id));
   const leaving = active.length === 0 ? free.slice(0, Math.max(0, free.length - FREE_VANS)) : [];
 
   const taken = new Set(open.map((o) => (o.address as { street?: string }).street));

@@ -28,16 +28,13 @@ export function MessagesPage() {
         <h1 style={{ margin: 0, fontFamily: F.display, fontSize: 28, color: C.text }}>
           Messages
         </h1>
-        <p style={{ margin: 0, color: C.dim, fontSize: 14 }}>
-          Review tenant conversations in one place. Route-specific replies still belong in the route detail flow.
-        </p>
       </header>
 
       {messages.length === 0 ? (
         <EmptyState
-          icon="💬"
+          icon=""
           title="No messages yet"
-          description="Messages from route activity will appear here as dispatch and driver conversations start."
+          description="What drivers write to the office shows up here."
         />
       ) : (
         <div style={{ display: 'grid', gap: 12 }}>
@@ -56,7 +53,7 @@ export function MessagesPage() {
               <div style={{ display: 'flex', justifyContent: 'space-between', gap: 12, alignItems: 'flex-start' }}>
                 <div style={{ display: 'grid', gap: 4 }}>
                   <strong style={{ color: C.text, fontSize: 14 }}>
-                    {message.senderName || 'Unknown sender'}
+                    {message.senderName || 'Somebody'}
                   </strong>
                   <span style={{ color: C.dim, fontSize: 12 }}>
                     {new Date(message.createdAt).toLocaleString()}
@@ -74,7 +71,7 @@ export function MessagesPage() {
                         color: C.accentText,
                       }}
                     >
-                      Route thread
+                      From the road
                     </span>
                   )}
                   {!message.readAt && (

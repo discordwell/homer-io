@@ -1,7 +1,10 @@
 import { useState, useRef } from 'react';
 import Papa from 'papaparse';
 import { Modal } from './Modal.js';
+import { readOrders } from './orders/read-file.js';
 import { C, F, alpha } from '../theme.js';
+
+const COLUMN: Record<string, string> = { packages: 'parcels', notes: 'note', time_window_start: 'from', time_window_end: 'until', gift_message: 'card', sender_name: 'sender', external_id: 'order', service_duration: 'minutes' };
 
 interface CsvImportWizardProps {
   open: boolean;
@@ -13,6 +16,7 @@ export function CsvImportWizard({ open, onClose, onImport }: CsvImportWizardProp
   const [step, setStep] = useState<1 | 2 | 3>(1);
   const [rows, setRows] = useState<Record<string, string>[]>([]);
   const [headers, setHeaders] = useState<string[]>([]);
+  const [unused, setUnused] = useState<string[]>([]);
   const [importing, setImporting] = useState(false);
   const [error, setError] = useState('');
   const fileRef = useRef<HTMLInputElement>(null);
@@ -29,8 +33,11 @@ export function CsvImportWizard({ open, onClose, onImport }: CsvImportWizardProp
         }
         const data = result.data as Record<string, string>[];
         if (data.length === 0) { setError('CSV file is empty'); return; }
-        setHeaders(Object.keys(data[0]));
-        setRows(data);
+        const read = readOrders(data);
+        if (read.missing.length) { setError(`This file has no column for ${read.missing.join(', ')}.`); return; }
+        setHeaders([...new Set(read.rows.slice(0, 50).flatMap((r) => Object.keys(r)))]);
+        setUnused(read.unused);
+        setRows(read.rows);
         setStep(2);
       },
     });
@@ -77,7 +84,7 @@ export function CsvImportWizard({ open, onClose, onImport }: CsvImportWizardProp
           >
             <p style={{ color: C.text, fontSize: 16, fontWeight: 600 }}>Drop a CSV file here, or choose one</p>
             <p style={{ color: C.dim, fontSize: 12, marginTop: 8 }}>
-              Columns: name, phone, street, city, state, zip, packages, notes
+              Name, street, city, state, zip. If you have them: phone, parcels, date, from, until, note, card message.
             </p>
           </div>
           <input ref={fileRef} type="file" accept=".csv" style={{ display: 'none' }}
@@ -88,19 +95,19 @@ export function CsvImportWizard({ open, onClose, onImport }: CsvImportWizardProp
       {step === 2 && (
         <div>
           <p style={{ color: C.dim, fontSize: 14, marginBottom: 12 }}>
-            {rows.length} {rows.length === 1 ? 'order' : 'orders'} in this file
+            {rows.length} {rows.length === 1 ? 'order' : 'orders'} in this file{unused.length > 0 && `. Not used: ${unused.join(', ')}`}
           </p>
           <div style={{ overflowX: 'auto', maxHeight: 300, marginBottom: 20 }}>
             <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12, fontFamily: F.mono }}>
               <thead>
                 <tr>{headers.map(h => (
-                  <th key={h} style={{ padding: '6px 8px', textAlign: 'left', color: C.dim, borderBottom: `1px solid ${C.borderStrong}`, whiteSpace: 'nowrap' }}>{h}</th>
+                  <th key={h} style={{ padding: '6px 8px', textAlign: 'left', color: C.dim, borderBottom: `1px solid ${C.borderStrong}`, whiteSpace: 'nowrap' }}>{COLUMN[h] ?? h}</th>
                 ))}</tr>
               </thead>
               <tbody>
                 {rows.slice(0, 10).map((row, i) => (
                   <tr key={i}>{headers.map(h => (
-                    <td key={h} style={{ padding: '6px 8px', color: C.text, borderBottom: `1px solid ${C.border}`, whiteSpace: 'nowrap' }}>{row[h]}</td>
+                    <td key={h} style={{ padding: '6px 8px', color: C.text, borderBottom: `1px solid ${C.border}`, whiteSpace: 'nowrap' }}>{h.startsWith('time_window') && row[h] ? new Date(row[h]).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' }) : row[h]}</td>
                   ))}</tr>
                 ))}
               </tbody>

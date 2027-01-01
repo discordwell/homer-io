@@ -19,16 +19,21 @@ import { useSettingsStore } from '../stores/settings.js';
 import { C, F } from '../theme.js';
 
 const BASE_TABS = [
-  { id: 'organization', label: 'Organization' },
+  { id: 'organization', label: 'Shop' },
   { id: 'team', label: 'Team' },
+  { id: 'notifications', label: 'Texts to customers' },
+  { id: 'integrations', label: 'Connected shops' },
   { id: 'billing', label: 'Billing' },
-  { id: 'integrations', label: 'Integrations' },
-  { id: 'api-keys', label: 'API Keys' },
-  { id: 'notifications', label: 'Notifications' },
-  { id: 'webhooks', label: 'Webhooks' },
   { id: 'privacy', label: 'Privacy' },
-  { id: 'health', label: 'Health' },
+  { id: 'api-keys', label: 'API keys' },
+  { id: 'webhooks', label: 'Webhooks' },
+  { id: 'health', label: 'System' },
 ] as const;
+
+const INDUSTRY_TABS: Record<string, { id: TabId; label: string }> = {
+  cannabis: { id: 'cannabis', label: 'Compliance' }, florist: { id: 'florist', label: 'Flowers' }, pharmacy: { id: 'pharmacy', label: 'Pharmacy' },
+  restaurant: { id: 'restaurant', label: 'Restaurant' }, grocery: { id: 'grocery', label: 'Groceries' }, furniture: { id: 'furniture', label: 'Furniture' },
+};
 
 type TabId = (typeof BASE_TABS)[number]['id'] | 'cannabis' | 'florist' | 'pharmacy' | 'restaurant' | 'grocery' | 'furniture';
 
@@ -37,37 +42,8 @@ export function SettingsPage() {
   const [showLog, setShowLog] = useState(false);
   const { orgSettings } = useSettingsStore();
 
-  const tabs = useMemo(() => {
-    const all: Array<{ id: TabId; label: string }> = [...BASE_TABS];
-    if (orgSettings?.industry === 'cannabis') {
-      // Insert cannabis tab after integrations
-      const idx = all.findIndex(t => t.id === 'integrations');
-      all.splice(idx + 1, 0, { id: 'cannabis', label: 'Cannabis Compliance' });
-    }
-    if (orgSettings?.industry === 'florist') {
-      // Insert florist tab after integrations
-      const idx = all.findIndex(t => t.id === 'integrations');
-      all.splice(idx + 1, 0, { id: 'florist', label: 'Florist' });
-    }
-    if (orgSettings?.industry === 'pharmacy') {
-      // Insert pharmacy tab after integrations
-      const idx = all.findIndex(t => t.id === 'integrations');
-      all.splice(idx + 1, 0, { id: 'pharmacy', label: 'Pharmacy' });
-    }
-    if (orgSettings?.industry === 'restaurant') {
-      const idx = all.findIndex(t => t.id === 'integrations');
-      all.splice(idx + 1, 0, { id: 'restaurant', label: 'Restaurant' });
-    }
-    if (orgSettings?.industry === 'grocery') {
-      const idx = all.findIndex(t => t.id === 'integrations');
-      all.splice(idx + 1, 0, { id: 'grocery', label: 'Grocery' });
-    }
-    if (orgSettings?.industry === 'furniture') {
-      const idx = all.findIndex(t => t.id === 'integrations');
-      all.splice(idx + 1, 0, { id: 'furniture', label: 'Furniture' });
-    }
-    return all;
-  }, [orgSettings?.industry]);
+  const own = INDUSTRY_TABS[orgSettings?.industry ?? ''];
+  const tabs = useMemo(() => (own ? [BASE_TABS[0], own, ...BASE_TABS.slice(1)] : [...BASE_TABS]), [own]);
 
   // When viewing the notification log, render it full-screen in the tab area
   if (activeTab === 'notifications' && showLog) {
@@ -75,8 +51,7 @@ export function SettingsPage() {
       <div>
         <div style={{ marginBottom: 24 }}>
           <h2 style={{ fontFamily: F.display, fontSize: 24, marginBottom: 4 }}>Settings</h2>
-          <p style={{ color: C.dim, fontSize: 14 }}>Manage your organization, team, and integrations</p>
-        </div>
+          </div>
         <CustomerNotificationLog onBack={() => setShowLog(false)} />
       </div>
     );
@@ -86,7 +61,6 @@ export function SettingsPage() {
     <div>
       <div style={{ marginBottom: 24 }}>
         <h2 style={{ fontFamily: F.display, fontSize: 24, marginBottom: 4 }}>Settings</h2>
-        <p style={{ color: C.dim, fontSize: 14 }}>Manage your organization, team, and integrations</p>
       </div>
 
       <div className="settings-tabs" style={{
