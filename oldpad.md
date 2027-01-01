@@ -2,6 +2,18 @@
 
 Older entries rotated out of claudepad.md (20-summary cap). Newest first.
 
+### 2026-03-22T01:45 UTC — Cannabis Delivery Vertical Phase 1
+- **ID Verification**: New IDVerification.tsx mobile component (camera capture, DOB picker, age check, name match)
+- **POD Flow Extended**: PODFlow.tsx now conditionally adds id_verification step for cannabis tenants
+- **Delivery Manifests**: New table, service (CRUD + PDF generation), routes (/api/cannabis/*)
+- **Manifest PDF**: Legal-grade PDFKit document with products, tracking tags, recipients, signature lines
+- **Cannabis Settings**: CannabisTab.tsx in web settings (license, state, limits, toggles, manifest prefix)
+- **Industry gating**: requireIndustry('cannabis') middleware gates all cannabis routes
+- **Order hook**: Cannabis tenants auto-get requiresSignature=true, requiresPhoto=true on every order
+- **Auth response**: industry field now included in user response for client-side feature gating
+- **Migration**: 0004_add_cannabis_support.sql (POD ID columns + delivery_manifests table)
+- **21 new tests**, 542 total passing, TypeScript clean
+
 ### 2026-03-21T19:00 UTC — Industry Selection & Sample Data
 - Added industry field to tenant model (8 industries: courier, restaurant, florist, pharmacy, cannabis, grocery, furniture, other)
 - Created industry-specific order templates (industry-data.ts) with realistic items, notes, flags per vertical
