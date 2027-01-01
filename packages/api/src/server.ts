@@ -69,7 +69,8 @@ app.setErrorHandler(answerError);
 await app.register(cors, { origin: config.cors.origin, credentials: true });
 await app.register(jwt, { secret: config.jwt.secret });
 await app.register(sensible);
-await app.register(rateLimit, { max: 100, timeWindow: '1 minute' });
+// By address, and a whole office has one. The first screen alone asks again with every delivery.
+await app.register(rateLimit, { max: 300, timeWindow: '1 minute' });
 
 // Security headers
 app.addHook('onSend', async (_request, reply) => {
@@ -108,11 +109,8 @@ await app.register(async (api) => {
   await api.register(orderRoutes, { prefix: '/orders' });
   await api.register(routeRoutes, { prefix: '/routes' });
   await api.register(dashboardRoutes, { prefix: '/dashboard' });
-  // AI endpoints — tighter rate limit (20/min to accommodate voice: transcribe + ops + tts per interaction)
-  await api.register(async (aiScope) => {
-    await aiScope.register(rateLimit, { max: 20, timeWindow: '1 minute' });
-    await aiScope.register(aiRoutes);
-  }, { prefix: '/ai' });
+  // Counts questions by workspace itself: a whole office behind one address is not one person.
+  await api.register(aiRoutes, { prefix: '/ai' });
   // Tracking endpoints — 60/min for driver location POST
   await api.register(async (trackingScope) => {
     await trackingScope.register(rateLimit, { max: 60, timeWindow: '1 minute' });

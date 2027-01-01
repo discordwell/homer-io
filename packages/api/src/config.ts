@@ -158,7 +158,9 @@ export const config = {
   },
 
   nlops: {
-    provider: (['anthropic', 'openai'].includes(process.env.NLOPS_PROVIDER || '') ? process.env.NLOPS_PROVIDER : 'anthropic') as 'anthropic' | 'openai',
+    // Without a choice, the one that has a key.
+    provider: (['anthropic', 'openai'].includes(process.env.NLOPS_PROVIDER || '') ? process.env.NLOPS_PROVIDER
+      : process.env.OPENAI_API_KEY && !process.env.ANTHROPIC_API_KEY ? 'openai' : 'anthropic') as 'anthropic' | 'openai',
     anthropicModel: process.env.NLOPS_ANTHROPIC_MODEL || 'claude-opus-4-6',
     openaiModel: process.env.NLOPS_OPENAI_MODEL || 'gpt-5.4',
     maxLoopIterations: Number(process.env.NLOPS_MAX_ITERATIONS) || 10,

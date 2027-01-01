@@ -446,7 +446,7 @@ Job queues processed by `packages/worker/`:
 
 | Endpoint | Limit |
 |----------|-------|
-| Global | 100/min |
+| Global | 300/min |
 | Auth | 10/min |
 | AI | 5/min |
 | Dispatch | 5/min |

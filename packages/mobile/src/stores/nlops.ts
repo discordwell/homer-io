@@ -1,25 +1,22 @@
 import { create } from 'zustand';
 import { getTokens } from '@/api/client';
 import { API_BASE } from '@/constants';
-import type { SSEEvent } from '@homer-io/shared';
+import type { AskCard, SSEEvent } from '@homer-io/shared';
 
 export interface NLOpsToolActivity {
   toolCallId: string;
   name: string;
   input: Record<string, unknown>;
   status: 'running' | 'done' | 'error';
-  summary?: string;
-  durationMs?: number;
+  /** What goes on or was done, for people. */
+  words: string;
 }
 
 export interface NLOpsConfirmation {
   actionId: string;
   /** Single-use token from the SSE event; echoed on confirm (finding M1). */
   confirmationToken: string;
-  toolName: string;
-  toolInput: Record<string, unknown>;
-  explanation: string;
-  preview: unknown;
+  card: AskCard;
 }
 
 export interface NLOpsMessage {
@@ -88,14 +85,14 @@ export const useNLOpsStore = create<NLOpsState>()((set, get) => ({
     set((s) => ({
       messages: s.messages.map((m) =>
         m.confirmation?.actionId === actionId
-          ? { ...m, confirmation: undefined, content: `Confirmed: ${m.confirmation?.toolName}` }
+          ? { ...m, confirmation: undefined, content: m.confirmation.card.title }
           : m,
       ),
     }));
     await streamOps(
       get,
       set,
-      { message: '', history: get().history, confirm: { actionId, confirmationToken } },
+      { message: 'yes', history: get().history, confirm: { actionId, confirmationToken } },
       controller.signal,
     );
   },
@@ -214,7 +211,7 @@ function handleSSEEvent(
       updateAssistant(set, msgId, (msg) => ({
         toolActivities: [
           ...(msg.toolActivities || []),
-          { toolCallId: event.toolCallId, name: event.name, input: event.input, status: 'running' as const },
+          { toolCallId: event.toolCallId, name: event.name, input: event.input, status: 'running' as const, words: event.words },
         ],
       }));
       break;
@@ -222,7 +219,7 @@ function handleSSEEvent(
       updateAssistant(set, msgId, (msg) => ({
         toolActivities: (msg.toolActivities || []).map((ta) =>
           ta.toolCallId === event.toolCallId
-            ? { ...ta, status: 'done' as const, summary: event.summary, durationMs: event.durationMs }
+            ? { ...ta, status: event.ok ? 'done' as const : 'error' as const, words: event.summary }
             : ta,
         ),
       }));
@@ -240,10 +237,7 @@ function handleSSEEvent(
           confirmation: {
             actionId: event.actionId,
             confirmationToken: event.confirmationToken,
-            toolName: event.toolName,
-            toolInput: event.toolInput,
-            explanation: event.explanation,
-            preview: event.preview,
+            card: event.card,
           },
           timestamp: Date.now(),
         }],

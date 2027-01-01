@@ -198,7 +198,7 @@ function answerPlan({ day, got }: Talk): Move {
   return day.toSendOut ? { say: 'Everything is planned.', use: ['send_out', {}] } : { say: 'No order waits for a plan.' };
 }
 
-const afterSending = ({ value, why }: { value?: unknown; why?: string }): Move => ({ say: value ? 'They have it on their phones and leave now.' : why });
+const afterSending = ({ value, why }: { value?: unknown; why?: string }): Move => ({ say: value ? 'They have it on their phones now.' : why });
 
 function answerSend(t: Talk): Move {
   const sent = t.got('send_out');

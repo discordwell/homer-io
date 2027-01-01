@@ -1,4 +1,5 @@
 import { C, F } from '../../theme.js';
+import { Icon, type IconName } from '../icons.js';
 import type { Insight } from '@homer-io/shared';
 import { useAskStore } from '../../stores/ask.js';
 
@@ -6,11 +7,11 @@ interface InsightCardProps {
   insight: Insight;
 }
 
-const TYPE_CONFIG: Record<string, { borderColor: string; icon: string }> = {
-  positive: { borderColor: C.green, icon: '✔' },
-  warning: { borderColor: C.red, icon: '⚠' },
-  anomaly: { borderColor: C.orange, icon: '⚡' },
-  suggestion: { borderColor: C.accent, icon: '💡' },
+const TYPE_CONFIG: Record<string, { borderColor: string; icon: IconName }> = {
+  positive: { borderColor: C.green, icon: 'check' },
+  warning: { borderColor: C.red, icon: 'careful' },
+  anomaly: { borderColor: C.orange, icon: 'careful' },
+  suggestion: { borderColor: C.accent, icon: 'numbers' },
 };
 
 export function InsightCard({ insight }: InsightCardProps) {
@@ -31,7 +32,7 @@ export function InsightCard({ insight }: InsightCardProps) {
       padding: '14px 16px', minWidth: 260, maxWidth: 320, flex: '0 0 auto',
     }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 8 }}>
-        <span style={{ fontSize: 14 }}>{config.icon}</span>
+        <Icon name={config.icon} size={16} />
         <span style={{ fontFamily: F.display, fontSize: 13, fontWeight: 600, color: C.text }}>
           {insight.headline}
         </span>

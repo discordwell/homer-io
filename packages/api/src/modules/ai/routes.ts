@@ -25,6 +25,9 @@ const MAX_PER_MINUTE = 20;
 // is almost certainly an attack.
 const MAX_YES_PER_MINUTE = 10;
 
+/** Speech costs money each time. */
+const SPOKEN = { max: 20, timeWindow: '1 minute' };
+
 const activeKey = (tenantId: string) => `nlops:active:${tenantId}`;
 const thisMinute = () => Math.floor(Date.now() / 60000);
 
@@ -33,7 +36,7 @@ async function takeTurn(tenantId: string, userId: string, saysYes: boolean): Pro
   const active = await cacheIncr(activeKey(tenantId), 120);
   try {
     if (active > MAX_AT_ONCE) throw new HttpError(429, 'One moment, the last questions are still being answered.');
-    if (await cacheIncr(`nlops:rate:${tenantId}:${thisMinute()}`, 60) > MAX_PER_MINUTE) throw new HttpError(429, 'That was fast. Try again in a minute.');
+    if (!saysYes && await cacheIncr(`nlops:rate:${tenantId}:${thisMinute()}`, 60) > MAX_PER_MINUTE) throw new HttpError(429, 'That was fast. Try again in a minute.');
     if (saysYes && await cacheIncr(`nlops:confirm:${userId}:${thisMinute()}`, 60) > MAX_YES_PER_MINUTE) throw new HttpError(429, 'That was fast. Try again in a minute.');
   } catch (err) {
     await cacheDecr(activeKey(tenantId));
@@ -119,7 +122,7 @@ export async function aiRoutes(app: FastifyInstance) {
   // --- Voice endpoints ---
 
   // POST /transcribe — audio file -> text via Whisper
-  app.post('/transcribe', async (request, reply) => {
+  app.post('/transcribe', { config: { rateLimit: SPOKEN } }, async (request, reply) => {
     if (!isVoiceConfigured()) {
       reply.status(503);
       return { error: 'Voice features require OPENAI_API_KEY to be configured' };
@@ -147,7 +150,7 @@ export async function aiRoutes(app: FastifyInstance) {
   });
 
   // POST /tts — text -> audio/mpeg via OpenAI TTS
-  app.post('/tts', async (request, reply) => {
+  app.post('/tts', { config: { rateLimit: SPOKEN } }, async (request, reply) => {
     if (!isVoiceConfigured()) {
       reply.status(503);
       return { error: 'Voice features require OPENAI_API_KEY to be configured' };

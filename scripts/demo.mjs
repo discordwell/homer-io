@@ -184,7 +184,9 @@ function settings(ports) {
   }
   const known = parseEnv(readFileSync(file, 'utf8'));
   const missing = Object.fromEntries(Object.entries(secrets).filter(([key]) => !known[key]));
-  return { ...process.env, ...missing, ...here, API_URL: `http://localhost:${ports.api}`, NODE_ENV: 'development' };
+  // A key in the shell belongs to something else there and would be charged. Only one in `.env` is meant for Homer.
+  const { ANTHROPIC_API_KEY: _a, OPENAI_API_KEY: _o, ...shell } = process.env;
+  return { ...shell, ...missing, ...here, API_URL: `http://localhost:${ports.api}`, NODE_ENV: 'development' };
 }
 
 async function stop(code = 0) {

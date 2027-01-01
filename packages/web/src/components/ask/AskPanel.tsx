@@ -71,12 +71,13 @@ function Talk() {
   const view = latest && today ? viewOf(latest, today) : null;
   const shown = useRef('');
   useEffect(() => {
-    if (busy || !view?.map || !latest) return;
-    const key = `${latest.id} ${latest.parts.length} ${view.to}`;
-    if (shown.current === key || at.pathname !== '/dashboard' || !window.matchMedia(BESIDE).matches) return;
-    shown.current = key;
-    navigate(view.to);
-  }, [busy, view, latest, at.pathname, navigate]);
+    if (busy || !latest || !today) return;
+    // Once for each answer: what changes later must not move the map again.
+    const answer = `${latest.id} ${latest.parts.length} ${latest.parts.some((p) => p.is === 'result' && p.undone === 'yes')}`;
+    if (shown.current === answer) return;
+    shown.current = answer;
+    if (view?.map && at.pathname === '/dashboard' && window.matchMedia(BESIDE).matches) navigate(view.to);
+  }, [busy, latest, today, view, at.pathname, navigate]);
 
   const said = !busy && latest?.parts.filter((p) => p.is === 'text').at(-1)?.text;
   const spoken = useRef(said);
@@ -195,6 +196,9 @@ function TurnView({ turn, busy, view }: { turn: Turn; busy: boolean; view: View 
   const setOpen = useAskStore((s) => s.setOpen);
   const steps = turn.parts.filter((p) => p.is === 'step');
   const working = steps.find((p) => p.state === 'busy');
+  // What was said about a change is not true any more once it is undone.
+  const undone = turn.parts.findIndex((p) => p.is === 'result' && p.undone === 'yes');
+  const parts = undone < 0 ? turn.parts : turn.parts.slice(0, undone + 1);
   const seen = view && `${at.pathname}${at.search}` === view.to && window.matchMedia(BESIDE).matches;
   return (
     <section className="talk-turn">
@@ -202,7 +206,7 @@ function TurnView({ turn, busy, view }: { turn: Turn; busy: boolean; view: View 
       {working || (busy && steps.length === 0)
         ? <p className="talk-step" data-busy><i />{working?.words ?? 'One moment'}</p>
         : steps.length > 0 && <p className="talk-step">{steps.map((s, i) => (i ? small(s.words) : s.words)).join(', ')}</p>}
-      {turn.parts.map((part, i) => <PartView key={i} part={part} busy={busy} question={turn.question} />)}
+      {parts.map((part, i) => <PartView key={i} part={part} busy={busy} question={turn.question} />)}
       {view && !seen && (
         <button type="button" className="talk-view" onClick={() => { navigate(view.to); if (!window.matchMedia(BESIDE).matches) setOpen(false); }}>{view.text}<Icon name="forward" size={16} /></button>
       )}
@@ -214,7 +218,7 @@ function PartView({ part, busy, question }: { part: Part; busy: boolean; questio
   const { decide, undo, send } = useAskStore();
   switch (part.is) {
     case 'step': return null;
-    case 'text': return <p className="talk-answer">{withPhones(part.text)}</p>;
+    case 'text': return <p className="talk-answer">{part.text.split('\n').filter(Boolean).map((line, i) => <span key={i}>{withPhones(line)}</span>)}</p>;
     case 'card': return part.state === 'open' ? (
       <div className="talk-card" role="group" aria-label={part.card.title}>
         <strong>{part.card.title}</strong>
@@ -225,11 +229,11 @@ function PartView({ part, busy, question }: { part: Part; busy: boolean; questio
           <button type="button" className="yes" disabled={busy} onClick={() => void decide(true)}>{part.card.yes}</button>
         </div>
       </div>
-    ) : part.state === 'no' ? <p className="talk-no">Not done: {small(part.card.title)}</p> : null;
+    ) : part.state === 'no' ? <p className="talk-no">Not done: {part.card.title}</p> : null;
     case 'result': return (
       <p className="talk-result" data-ok={part.ok || undefined} data-undone={part.undone === 'yes' || undefined}>
         <Icon name={part.undone === 'yes' ? 'again' : part.ok ? 'check' : 'careful'} size={18} />
-        <span>{part.undone === 'yes' ? <>Undone: {small(part.text)}</> : part.text}{part.note && <em>{part.note}</em>}</span>
+        <span>{part.undone === 'yes' ? <>Undone: {part.text}</> : part.text}{part.note && <em>{part.note}</em>}</span>
         {part.undo && part.undone !== 'yes' && <button type="button" className="talk-undo" disabled={part.undone === 'busy'} onClick={() => void undo(part.undo!)}>Undo</button>}
       </p>
     );

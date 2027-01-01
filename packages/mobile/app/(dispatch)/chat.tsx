@@ -5,10 +5,9 @@ import { useNLOpsStore, type NLOpsMessage } from '@/stores/nlops';
 import { C, Size, Spacing, Radius, alpha, Base } from '@/theme';
 
 const SUGGESTIONS = [
-  'How many deliveries are left today?',
-  'Which drivers are available?',
-  'Show me failed deliveries',
-  'What\'s the delivery rate this week?',
+  'How is the day going?',
+  'Who is late, and what now?',
+  'Who is free?',
 ];
 
 export default function AIChatScreen() {
@@ -28,8 +27,7 @@ export default function AIChatScreen() {
     <SafeAreaView style={Base.screen} edges={['top']}>
       <View style={styles.header}>
         <View>
-          <Text style={styles.title}>AI Copilot</Text>
-          <Text style={styles.subtitle}>Talk to your fleet</Text>
+          <Text style={styles.title}>Ask</Text>
         </View>
         {messages.length > 0 && (
           <Pressable onPress={clear} hitSlop={12}>
@@ -52,10 +50,7 @@ export default function AIChatScreen() {
           renderItem={({ item }) => <MessageBubble msg={item} onConfirm={confirm} onDeny={deny} />}
           ListEmptyComponent={
             <View style={styles.empty}>
-              <Text style={styles.emptyTitle}>Ask HOMER anything</Text>
-              <Text style={styles.emptyHint}>
-                Use natural language to query your fleet, check stats, or take actions.
-              </Text>
+              <Text style={styles.emptyTitle}>What do you need?</Text>
               <View style={styles.suggestions}>
                 {SUGGESTIONS.map((s) => (
                   <Pressable key={s} onPress={() => handleSend(s)} style={styles.suggestionPill}>
@@ -72,7 +67,7 @@ export default function AIChatScreen() {
           <TextInput
             value={input}
             onChangeText={setInput}
-            placeholder="Ask HOMER..."
+            placeholder="Ask, or say what to do"
             placeholderTextColor={C.muted}
             style={styles.input}
             multiline
@@ -116,14 +111,14 @@ function MessageBubble({ msg, onConfirm, onDeny }: {
   if (msg.confirmation) {
     return (
       <View style={[bubbleStyles.bubble, bubbleStyles.confirmation]}>
-        <Text style={bubbleStyles.confirmTitle}>{msg.confirmation.toolName}</Text>
-        <Text style={bubbleStyles.confirmExplain}>{msg.confirmation.explanation}</Text>
+        <Text style={bubbleStyles.confirmTitle}>{msg.confirmation.card.title}</Text>
+        <Text style={bubbleStyles.confirmExplain}>{[...msg.confirmation.card.lines, msg.confirmation.card.warning].filter(Boolean).join('\n')}</Text>
         <View style={bubbleStyles.confirmActions}>
           <Pressable onPress={() => onDeny(msg.confirmation!.actionId)} style={bubbleStyles.denyBtn}>
-            <Text style={bubbleStyles.denyText}>Cancel</Text>
+            <Text style={bubbleStyles.denyText}>Not now</Text>
           </Pressable>
           <Pressable onPress={() => onConfirm(msg.confirmation!.actionId)} style={bubbleStyles.approveBtn}>
-            <Text style={bubbleStyles.approveText}>Confirm</Text>
+            <Text style={bubbleStyles.approveText}>{msg.confirmation.card.yes}</Text>
           </Pressable>
         </View>
       </View>
@@ -148,9 +143,7 @@ function MessageBubble({ msg, onConfirm, onDeny }: {
         <View style={bubbleStyles.tools}>
           {msg.toolActivities.map((ta) => (
             <View key={ta.toolCallId} style={bubbleStyles.toolRow}>
-              <Text style={bubbleStyles.toolDot}>{ta.status === 'running' ? '⏳' : '✓'}</Text>
-              <Text style={bubbleStyles.toolName}>{ta.name}</Text>
-              {ta.durationMs != null && <Text style={bubbleStyles.toolTime}>{ta.durationMs}ms</Text>}
+              <Text style={bubbleStyles.toolName}>{ta.words}</Text>
             </View>
           ))}
         </View>
@@ -170,9 +163,7 @@ const bubbleStyles = StyleSheet.create({
   assistantText: { color: C.text, fontSize: Size.md, lineHeight: 21 },
   tools: { marginBottom: 8, gap: 4 },
   toolRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  toolDot: { fontSize: 12 },
   toolName: { fontSize: Size.sm, color: C.dim, fontWeight: '500' },
-  toolTime: { fontSize: 10, color: C.muted },
   confirmation: { alignSelf: 'flex-start', backgroundColor: alpha(C.accent, 0.1), borderWidth: 1, borderColor: C.accent, maxWidth: '90%' },
   confirmTitle: { fontSize: Size.md, fontWeight: '700', color: C.accent, marginBottom: 4 },
   confirmExplain: { fontSize: Size.sm, color: C.text, lineHeight: 18, marginBottom: 12 },
@@ -190,12 +181,10 @@ const bubbleStyles = StyleSheet.create({
 const styles = StyleSheet.create({
   header: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: Spacing.lg, paddingBottom: Spacing.md },
   title: { fontSize: Size.xxl, fontWeight: '700', color: C.text },
-  subtitle: { fontSize: Size.sm, color: C.dim, marginTop: 2 },
   clearText: { color: C.accent, fontSize: Size.sm, fontWeight: '600' },
   list: { padding: Spacing.lg, paddingBottom: 8 },
   empty: { alignItems: 'center', paddingVertical: Spacing.xxxl },
   emptyTitle: { fontSize: Size.lg, fontWeight: '600', color: C.text, marginBottom: 8 },
-  emptyHint: { fontSize: Size.md, color: C.muted, textAlign: 'center', paddingHorizontal: Spacing.xxl, lineHeight: 20, marginBottom: Spacing.xxl },
   suggestions: { gap: 8, width: '100%', paddingHorizontal: Spacing.lg },
   suggestionPill: { backgroundColor: C.bg3, borderWidth: 1, borderColor: C.border, borderRadius: Radius.lg, paddingVertical: 12, paddingHorizontal: 16 },
   suggestionText: { color: C.dim, fontSize: Size.md },

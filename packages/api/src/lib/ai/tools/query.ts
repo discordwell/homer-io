@@ -39,8 +39,8 @@ export const getOperationalSummary: NLOpsTool<EmptyInput, DayInWords> = {
   zodSchema: emptyInputSchema,
   riskLevel: 'read',
   requiredRole: 'driver',
-  doing: () => 'Looking at today',
-  did: () => 'Looked at today',
+  doing: () => 'Looking at today’s rounds',
+  did: () => 'Looked at today’s rounds',
   execute: async (_input, ctx) => dayInWords(await today(ctx), ctx),
 };
 
