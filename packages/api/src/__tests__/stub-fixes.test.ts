@@ -54,6 +54,7 @@ vi.mock('../lib/db/schema/routes.js', () => ({
 }));
 
 vi.mock('../lib/db/schema/drivers.js', () => ({
+  freeColor: () => 0,
   drivers: {
     id: 'id', tenantId: 'tenant_id', name: 'name',
     status: 'status', createdAt: 'created_at',
